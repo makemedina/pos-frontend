@@ -1,7 +1,8 @@
 import { Icono } from './iconos';
 import { useEffect, useState } from 'react';
 import { formatoMoneda, etiquetaMetodoPago, formatoFechaHora } from './formato';
-import { obtenerDetalleVenta, cancelarVenta, obtenerUtilidadVenta, type VentaDetalle, type UtilidadVenta } from './api';
+import { obtenerDetalleVenta, cancelarVenta, obtenerUtilidadVenta, corregirRenglonVenta, type VentaDetalle, type UtilidadVenta } from './api';
+import { CorregirRenglon, ListaCorrecciones } from './CorregirRenglon';
 import { ReciboModal } from './ReciboModal';
 import type { DatosRecibo } from './construirRecibo';
 
@@ -26,6 +27,10 @@ export function VentaDetalleModal({ ventaId, esAdmin, onCerrar, onCancelada }: P
   const [utilidad, setUtilidad] = useState<UtilidadVenta | null>(null);
   const [cargandoUtilidad, setCargandoUtilidad] = useState(false);
 
+  // Corregir el producto de un renglon (se capturo uno por otro).
+  const [eligiendoRenglon, setEligiendoRenglon] = useState(false);
+  const [itemACorregir, setItemACorregir] = useState<string | null>(null);
+
   useEffect(() => {
     obtenerDetalleVenta(ventaId)
       .then(setVenta)
@@ -41,6 +46,16 @@ export function VentaDetalleModal({ ventaId, esAdmin, onCerrar, onCancelada }: P
       .catch(() => {})
       .finally(() => setCargandoUtilidad(false));
   }, [ventaId, esAdmin]);
+
+  async function guardarCorreccion(itemId: string, varianteId: string, autorizacion: { telefono: string; pin: string }) {
+    await corregirRenglonVenta(ventaId, itemId, varianteId, autorizacion);
+    setItemACorregir(null);
+    setEligiendoRenglon(false);
+    setMensaje('Corrección guardada. El inventario de los dos productos ya quedó ajustado.');
+    setVenta(await obtenerDetalleVenta(ventaId));
+    if (esAdmin) obtenerUtilidadVenta(ventaId).then(setUtilidad).catch(() => {});
+    onCancelada?.();
+  }
 
   async function confirmarCancelacion() {
     setCancelando(true);
@@ -220,6 +235,47 @@ export function VentaDetalleModal({ ventaId, esAdmin, onCerrar, onCancelada }: P
             <button className="boton-primario" onClick={() => setMostrarRecibo(true)} style={{ marginTop: 12 }}>
               <Icono nombre="recibo" size={16} /> Generar recibo
             </button>
+
+            <ListaCorrecciones correcciones={venta.correcciones} />
+
+            {!venta.cancelada && venta.items.some((it) => it.id) && !itemACorregir && !eligiendoRenglon && (
+              <button className="boton-secundario" onClick={() => setEligiendoRenglon(true)} style={{ width: '100%', marginTop: 8 }}>
+                ✏️ Corregir producto
+              </button>
+            )}
+
+            {eligiendoRenglon && !itemACorregir && (
+              <div className="bloque-autorizacion mt-8">
+                <p className="fw-600" style={{ margin: 0 }}>¿Qué renglón se capturó mal?</p>
+                {venta.items.filter((it) => it.id).map((it) => (
+                  <button
+                    key={it.id}
+                    className="boton-secundario"
+                    onClick={() => setItemACorregir(it.id!)}
+                    style={{ width: '100%', marginTop: 8, justifyContent: 'flex-start', textAlign: 'left' }}
+                  >
+                    {it.producto} {it.marca} · {it.cantidad} kg × {formatoMoneda(it.precioUnitario)}/kg
+                  </button>
+                ))}
+                <button onClick={() => setEligiendoRenglon(false)} style={{ width: '100%', marginTop: 8 }}>
+                  Regresar
+                </button>
+              </div>
+            )}
+
+            {itemACorregir && (() => {
+              const it = venta.items.find((i) => i.id === itemACorregir);
+              if (!it || !it.varianteId) return null;
+              return (
+                <CorregirRenglon
+                  key={itemACorregir}
+                  modo="venta"
+                  renglon={{ varianteId: it.varianteId, producto: it.producto, marca: it.marca, cantidad: it.cantidad }}
+                  onGuardar={(cambios, aut) => guardarCorreccion(itemACorregir, cambios.varianteId!, aut)}
+                  onCancelar={() => setItemACorregir(null)}
+                />
+              );
+            })()}
 
             {!venta.cancelada && !confirmandoCancelacion && (
               <button

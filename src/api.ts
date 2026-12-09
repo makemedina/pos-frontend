@@ -695,11 +695,57 @@ export async function obtenerMovimientosDeCliente(
 }
 
 export interface ItemVentaDetalle {
+  // id y varianteId faltan en respuestas de un servidor anterior.
+  id?: string;
+  varianteId?: string;
   producto: string;
   marca: string;
   cantidad: number;
   precioUnitario: number;
   subtotal: number;
+}
+
+// Una correccion de captura (cambio de producto o costo de un renglon).
+export interface Correccion {
+  fecha: string;
+  hizo: string;
+  autorizo: string;
+  productoAntes: string | null;
+  productoDespues: string | null;
+  costoAntes: number | null;
+  costoDespues: number | null;
+  cantidad: number | null;
+}
+
+async function postCorreccion(url: string, body: unknown) {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headerAuth() },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw { ...data, status: res.status };
+  return data;
+}
+
+// Cambia el producto y/o el costo por kg de un renglon de compra.
+export function corregirRenglonCompra(
+  compraId: string,
+  loteId: string,
+  cambios: { varianteId?: string; costoUnitario?: number },
+  autorizacion: { telefono: string; pin: string }
+) {
+  return postCorreccion(`${API_URL}/compras/${compraId}/renglones/${loteId}/corregir`, { ...cambios, ...autorizacion });
+}
+
+// Cambia el producto de un renglon de una nota (precio y total no cambian).
+export function corregirRenglonVenta(
+  ventaId: string,
+  itemId: string,
+  varianteId: string,
+  autorizacion: { telefono: string; pin: string }
+) {
+  return postCorreccion(`${API_URL}/ventas/${ventaId}/renglones/${itemId}/corregir`, { varianteId, ...autorizacion });
 }
 
 export interface VentaDetalle {
@@ -720,6 +766,7 @@ export interface VentaDetalle {
   metodosPago: string[];
   pagos: { metodoPago: string; monto: number }[];
   items: ItemVentaDetalle[];
+  correcciones?: Correccion[];
 }
 
 export async function obtenerDetalleVenta(ventaId: string): Promise<VentaDetalle> {
@@ -1671,6 +1718,11 @@ export async function eliminarCorte(id: string): Promise<void> {
 }
 
 export interface ItemCompraDetalle {
+  // Faltan en respuestas de un servidor anterior a "Corregir".
+  loteId?: string;
+  varianteId?: string;
+  cantidadVendidaOAjustada?: number;
+  renglonesVenta?: number;
   producto: string;
   marca: string;
   cantidad: number;
@@ -1692,6 +1744,7 @@ export interface CompraDetalle {
   proveedor: { id: string; nombre: string; telefono: string | null };
   metodosPago: string[];
   items: ItemCompraDetalle[];
+  correcciones?: Correccion[];
 }
 
 export async function cancelarCompra(

@@ -7,11 +7,13 @@ import {
   corregirCompraACredito,
   obtenerPagosDeCompra,
   cancelarPagoCompra,
+  corregirRenglonCompra,
   API_URL,
   headerAuth,
   type CompraDetalle,
   type PagoCompraHistorial,
 } from './api';
+import { CorregirRenglon, ListaCorrecciones } from './CorregirRenglon';
 import { generarImagenRecibo, generarPdfRecibo, compartirArchivo, CompartirCanceladoError } from './reciboExport';
 
 interface Props {
@@ -53,6 +55,10 @@ export function CompraDetalleModal({ compraId, onCerrar, onCancelada }: Props) {
   const [autorizadoPorTelefonoPago, setAutorizadoPorTelefonoPago] = useState('');
   const [autorizadoPinPago, setAutorizadoPinPago] = useState('');
   const [cancelandoPago, setCancelandoPago] = useState(false);
+
+  // Corregir un renglon (producto o costo por kg) sin cancelar la compra.
+  const [eligiendoRenglon, setEligiendoRenglon] = useState(false);
+  const [loteACorregir, setLoteACorregir] = useState<string | null>(null);
 
   useEffect(() => {
     obtenerDetalleCompra(compraId)
@@ -192,6 +198,24 @@ export function CompraDetalleModal({ compraId, onCerrar, onCancelada }: Props) {
     } finally {
       setCorrigiendo(false);
     }
+  }
+
+  async function guardarCorreccion(
+    loteId: string,
+    cambios: { varianteId?: string; costoUnitario?: number },
+    autorizacion: { telefono: string; pin: string }
+  ) {
+    const r = await corregirRenglonCompra(compraId, loteId, cambios, autorizacion);
+    setLoteACorregir(null);
+    setEligiendoRenglon(false);
+    const partes = ['Corrección guardada.'];
+    if (r.saldoAFavorGenerado > 0) partes.push(`Quedó ${formatoMoneda(r.saldoAFavorGenerado)} de saldo a favor con el proveedor.`);
+    else if (r.saldoPendienteDespues > 0) partes.push(`La compra quedó con saldo pendiente de ${formatoMoneda(r.saldoPendienteDespues)}.`);
+    setMensaje(partes.join(' '));
+    const [compraActualizada, pagosData] = await Promise.all([obtenerDetalleCompra(compraId), obtenerPagosDeCompra(compraId)]);
+    setCompra(compraActualizada);
+    setPagos(pagosData);
+    onCancelada?.();
   }
 
   async function confirmarCancelacion() {
@@ -386,6 +410,56 @@ export function CompraDetalleModal({ compraId, onCerrar, onCancelada }: Props) {
                 <button onClick={compartirPdfListo} className="flex-1"><Icono nombre="compartir" size={16} /> Compartir PDF</button>
               )}
             </div>
+
+            <ListaCorrecciones correcciones={compra.correcciones} />
+
+            {!compra.cancelada && compra.items.some((it) => it.loteId) && !loteACorregir && !eligiendoRenglon && (
+              <button className="boton-secundario" onClick={() => setEligiendoRenglon(true)} style={{ width: '100%', marginTop: 8 }}>
+                ✏️ Corregir producto o costo
+              </button>
+            )}
+
+            {eligiendoRenglon && !loteACorregir && (
+              <div className="bloque-autorizacion mt-8">
+                <p className="fw-600" style={{ margin: 0 }}>¿Qué renglón quieres corregir?</p>
+                {compra.items.filter((it) => it.loteId).map((it) => (
+                  <button
+                    key={it.loteId}
+                    className="boton-secundario"
+                    onClick={() => setLoteACorregir(it.loteId!)}
+                    style={{ width: '100%', marginTop: 8, justifyContent: 'flex-start', textAlign: 'left' }}
+                  >
+                    {it.producto} {it.marca} · {it.cantidad} kg × {formatoMoneda(it.costoUnitario)}/kg
+                  </button>
+                ))}
+                <button onClick={() => setEligiendoRenglon(false)} style={{ width: '100%', marginTop: 8 }}>
+                  Regresar
+                </button>
+              </div>
+            )}
+
+            {loteACorregir && (() => {
+              const it = compra.items.find((i) => i.loteId === loteACorregir);
+              if (!it || !it.varianteId) return null;
+              return (
+                <CorregirRenglon
+                  key={loteACorregir}
+                  modo="compra"
+                  renglon={{
+                    varianteId: it.varianteId,
+                    producto: it.producto,
+                    marca: it.marca,
+                    cantidad: it.cantidad,
+                    costoUnitario: it.costoUnitario,
+                  }}
+                  cantidadVendida={it.cantidadVendidaOAjustada}
+                  renglonesVenta={it.renglonesVenta}
+                  compra={{ total: compra.total, saldoPendiente: compra.saldoPendiente }}
+                  onGuardar={(cambios, aut) => guardarCorreccion(loteACorregir, cambios, aut)}
+                  onCancelar={() => setLoteACorregir(null)}
+                />
+              );
+            })()}
 
             {!compra.cancelada && !confirmandoCancelacion && (
               <button
