@@ -15,6 +15,7 @@ import {
   obtenerNotasAntiguas,
   obtenerLlamadasDeHoy,
   obtenerProspectosDeHoy,
+  chatsNoLeidosWhatsapp,
   obtenerSesionActual,
   hayTokenGuardado,
   type VarianteCatalogo,
@@ -40,6 +41,7 @@ import { AdminCategoriasGasto } from './AdminCategoriasGasto';
 import { AdminHerramientas } from './AdminHerramientas';
 import { AdminBackups } from './AdminBackups';
 import { AdminWhatsapp } from './AdminWhatsapp';
+import { ChatsWhatsapp } from './ChatsWhatsapp';
 import { AdminGastos } from './AdminGastos';
 import { AdminDepositos } from './AdminDepositos';
 import { AdminCorteCaja } from './AdminCorteCaja';
@@ -116,6 +118,7 @@ type Pantalla =
   | 'herramientas'
   | 'respaldos'
   | 'whatsapp'
+  | 'chats'
   | 'prospeccion'
   | 'prospectos';
 
@@ -134,6 +137,7 @@ interface OpcionMenu {
 const OPCIONES_MENU: OpcionMenu[] = [
   { pantalla: 'inicio', icono: 'ventas', titulo: 'Ventas', descripcion: 'Pantalla principal: ventas y nueva venta', color: 'var(--acento-solido)' },
   { pantalla: 'clientes', icono: 'clientes', titulo: 'Clientes', descripcion: 'Lista de clientes: alta, edición y datos', color: '#ab6f47' },
+  { pantalla: 'chats', icono: 'telefono', titulo: 'Chats de WhatsApp', descripcion: 'Mensajes del número de los anuncios', color: '#1f8f4e' },
   { pantalla: 'prospectos', icono: 'objetivo', titulo: 'Prospectos', descripcion: 'Posibles clientes: bitácora y seguimientos', color: '#8a5a6e' },
   { pantalla: 'clientesMenu', icono: 'cobranza', titulo: 'Cobranza', descripcion: 'Cartera, notas antiguas, llamadas y pendientes', color: '#4f7a5f' },
   { pantalla: 'proveedoresMenu', icono: 'proveedores', titulo: 'Proveedores', descripcion: 'Compras, facturas y cuentas por pagar', color: '#3f6b73' },
@@ -319,6 +323,9 @@ export default function App() {
   // todavia no se marcan como llamados -- checklist diario.
   const [llamadasPendientesHoyCount, setLlamadasPendientesHoyCount] = useState(0);
 
+  // Mensajes sin leer en Chats de WhatsApp (numero de los anuncios).
+  const [chatsNoLeidos, setChatsNoLeidos] = useState(0);
+
   // Prospecto a abrir directo al entrar a Prospectos (desde Llamadas de hoy).
   const [prospectoAbrirId, setProspectoAbrirId] = useState<string | null>(null);
   useEffect(() => {
@@ -360,6 +367,21 @@ export default function App() {
       cargarLlamadasPendientesHoyCount();
     }
   }, [usuario]);
+
+  // Revisa cada minuto si hay mensajes nuevos de WhatsApp (y al volver a la pestaña).
+  useEffect(() => {
+    if (!usuario) return;
+    const revisar = () => {
+      if (!document.hidden) chatsNoLeidosWhatsapp().then(setChatsNoLeidos).catch(() => {});
+    };
+    revisar();
+    const t = window.setInterval(revisar, 60_000);
+    document.addEventListener('visibilitychange', revisar);
+    return () => {
+      window.clearInterval(t);
+      document.removeEventListener('visibilitychange', revisar);
+    };
+  }, [usuario, pantallaActiva]);
 
   // Detecta cuando se pierde/recupera la conexion. Al recuperarla, intenta
   // subir las ventas que quedaron guardadas localmente y refresca la
@@ -898,6 +920,9 @@ export default function App() {
     if (pantallaActiva === 'respaldos') {
       return <AdminBackups onCerrar={() => abrirPantalla('configuracionMenu')} />;
     }
+    if (pantallaActiva === 'chats') {
+      return <ChatsWhatsapp onCerrar={volverAlInicio} />;
+    }
     if (pantallaActiva === 'whatsapp') {
       return <AdminWhatsapp onCerrar={() => abrirPantalla('configuracionMenu')} />;
     }
@@ -1126,6 +1151,8 @@ export default function App() {
         llamadasPendientesHoyCount={llamadasPendientesHoyCount}
         onVerNotasAntiguas={() => abrirPantalla('notasAntiguas')}
         notasAntiguasCount={notasAntiguasCount}
+        onVerChats={() => abrirPantalla('chats')}
+        chatsNoLeidos={chatsNoLeidos}
         mensajeGlobal={mensaje}
         onCerrarMensajeGlobal={() => setMensaje(null)}
       />
@@ -1149,6 +1176,7 @@ export default function App() {
             >
               <span className="sidebar-desktop-icono" style={{ background: o.color }}><Icono nombre={o.icono} size={16} /></span>
               <span>{o.titulo}</span>
+              {o.pantalla === 'chats' && chatsNoLeidos > 0 && <span className="chats-no-leidos" style={{ marginLeft: 'auto' }}>{chatsNoLeidos}</span>}
             </div>
           ))}
         </nav>
@@ -1304,10 +1332,11 @@ export default function App() {
                 >
                   <Icono nombre={o.icono} size={18} />
                 </span>
-                <div>
+                <div style={{ flex: 1 }}>
                   <div style={{ fontWeight: 600, fontSize: 14 }}>{o.titulo}</div>
                   <div className="t-tenue-12">{o.descripcion}</div>
                 </div>
+                {o.pantalla === 'chats' && chatsNoLeidos > 0 && <span className="chats-no-leidos">{chatsNoLeidos}</span>}
               </div>
             ))}
 

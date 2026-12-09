@@ -5,8 +5,11 @@ import {
   conectarWhatsapp,
   conectarWhatsappConToken,
   completarConexionWhatsapp,
+  obtenerEstadoNumeroWhatsapp,
+  registrarNumeroWhatsapp,
   type ConexionWhatsapp,
   type EstadoWhatsapp,
+  type EstadoNumeroWhatsapp,
 } from './api';
 
 // Para un numero que esta en el mismo portafolio que la app de Meta: ahi
@@ -15,6 +18,7 @@ import {
 function ConectarConToken({ onConectado }: { onConectado: (c: ConexionWhatsapp, aviso: string) => void }) {
   const [token, setToken] = useState('');
   const [wabaId, setWabaId] = useState('');
+  const [phoneNumberId, setPhoneNumberId] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -23,7 +27,7 @@ function ConectarConToken({ onConectado }: { onConectado: (c: ConexionWhatsapp, 
     setOcupado(true);
     setError(null);
     try {
-      const conexion = await conectarWhatsappConToken(token.trim(), wabaId.trim());
+      const conexion = await conectarWhatsappConToken(token.trim(), wabaId.trim(), phoneNumberId.trim());
       setToken('');
       onConectado(
         conexion,
@@ -57,6 +61,13 @@ function ConectarConToken({ onConectado }: { onConectado: (c: ConexionWhatsapp, 
         placeholder="ID de la cuenta de WhatsApp (opcional)"
         value={wabaId}
         onChange={(e) => setWabaId(e.target.value.replace(/\D/g, ''))}
+        style={{ width: '100%', boxSizing: 'border-box' }}
+      />
+      <input
+        inputMode="numeric"
+        placeholder="Identificador del número de teléfono (opcional)"
+        value={phoneNumberId}
+        onChange={(e) => setPhoneNumberId(e.target.value.replace(/\D/g, ''))}
         style={{ width: '100%', boxSizing: 'border-box' }}
       />
       {error && <div className="aviso-alerta">{error}</div>}
@@ -100,6 +111,103 @@ function cargarSdkFacebook(appId: string, apiVersion: string): Promise<void> {
     script.onerror = () => reject(new Error('No se pudo cargar Facebook. Revisa tu conexión.'));
     document.body.appendChild(script);
   });
+}
+
+const ESTADOS_NUMERO: Record<string, string> = {
+  CONNECTED: 'Conectado',
+  PENDING: 'Pendiente',
+  DISCONNECTED: 'Desconectado',
+  FLAGGED: 'Con advertencia de Meta',
+  RESTRICTED: 'Restringido',
+  BANNED: 'Bloqueado',
+};
+
+// Numero dado de alta directo en la API: aqui se ve como lo tiene Meta y,
+// si todavia no esta registrado, se registra con un PIN de 6 digitos.
+function NumeroApi() {
+  const [numero, setNumero] = useState<EstadoNumeroWhatsapp | null>(null);
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [pin, setPin] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+
+  async function cargar() {
+    setCargando(true);
+    try {
+      setNumero(await obtenerEstadoNumeroWhatsapp());
+      setError(null);
+    } catch (err: any) {
+      setError(err.error || 'No se pudo consultar el número en Meta.');
+    } finally {
+      setCargando(false);
+    }
+  }
+
+  useEffect(() => {
+    cargar();
+  }, []);
+
+  async function registrar(e: React.FormEvent) {
+    e.preventDefault();
+    setOcupado(true);
+    setError(null);
+    try {
+      setNumero(await registrarNumeroWhatsapp(pin));
+      setPin('');
+    } catch (err: any) {
+      setError(err.error || 'Meta no registró el número.');
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  if (cargando) return <div className="t-tenue-12">Consultando el número en Meta...</div>;
+  const enApi = numero?.platform_type === 'CLOUD_API';
+  return (
+    <div style={{ marginTop: 10, display: 'grid', gap: 4 }}>
+      {numero && (
+        <>
+          <div className="t-tenue-12">
+            Número: <strong>{numero.display_phone_number ?? '—'}</strong>
+            {numero.verified_name ? ` · ${numero.verified_name}` : ''}
+          </div>
+          <div className="t-tenue-12">
+            Estado en Meta: {ESTADOS_NUMERO[numero.status ?? ''] ?? numero.status ?? '—'}
+            {numero.name_status && numero.name_status !== 'APPROVED' ? ` · Nombre: ${numero.name_status}` : ''}
+          </div>
+          <div className="t-tenue-12">{enApi ? '✅ Dado de alta en la API: los mensajes llegan a Chats.' : '⚠️ Todavía no está dado de alta en la API.'}</div>
+        </>
+      )}
+      {error && <div className="aviso-alerta">{error}</div>}
+      {!enApi && (
+        <form onSubmit={registrar} style={{ display: 'grid', gap: 6, marginTop: 6 }}>
+          <p className="t-tenue-12" style={{ margin: 0 }}>
+            Para darlo de alta, inventa un PIN de 6 números y guárdalo: es la verificación en dos pasos del número
+            y Meta lo pide si algún día se vuelve a registrar. Ojo: un número dado de alta en la API deja de
+            funcionar en la app de WhatsApp del celular.
+          </p>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <input
+              inputMode="numeric"
+              placeholder="PIN de 6 números"
+              value={pin}
+              maxLength={6}
+              onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
+              style={{ flex: 1 }}
+            />
+            <button type="submit" disabled={ocupado || pin.length !== 6}>
+              {ocupado ? 'Registrando...' : 'Dar de alta'}
+            </button>
+          </div>
+        </form>
+      )}
+      <div>
+        <button onClick={cargar} style={{ marginTop: 4 }}>
+          Actualizar
+        </button>
+      </div>
+    </div>
+  );
 }
 
 export function AdminWhatsapp({ onCerrar }: Props) {
@@ -240,7 +348,7 @@ export function AdminWhatsapp({ onCerrar }: Props) {
   }
 
   const conexion = estado?.conexion;
-  const completa = !!conexion && !!conexion.sincronizadoEn && !!conexion.datasetId;
+  const completa = !!conexion && (!!conexion.sincronizadoEn || !conexion.coexistencia) && !!conexion.datasetId;
 
   return (
     <div className="pantalla-centrada pantalla-arriba">
@@ -273,7 +381,11 @@ export function AdminWhatsapp({ onCerrar }: Props) {
                 <div className="t-tenue-12">Desde {formatoFechaHora(new Date(conexion.conectadoEn))}</div>
                 <div className="t-tenue-12">
                   Contactos e historial:{' '}
-                  {conexion.sincronizadoEn ? formatoFechaHora(new Date(conexion.sincronizadoEn)) : 'pendiente'}
+                  {!conexion.coexistencia
+                    ? 'no aplica (número de la API)'
+                    : conexion.sincronizadoEn
+                      ? formatoFechaHora(new Date(conexion.sincronizadoEn))
+                      : 'pendiente'}
                 </div>
                 <div className="t-tenue-12">Dataset de Meta: {conexion.datasetId ?? 'pendiente'}</div>
                 {conexion.ultimoError && <div className="aviso-alerta">{conexion.ultimoError}</div>}
@@ -282,8 +394,9 @@ export function AdminWhatsapp({ onCerrar }: Props) {
                     {ocupado ? 'Reintentando...' : 'Reintentar'}
                   </button>
                 )}
+                {!conexion.coexistencia && <NumeroApi />}
                 <details style={{ marginTop: 12 }}>
-                  <summary className="t-tenue-12">Cambiar el token</summary>
+                  <summary className="t-tenue-12">Cambiar el token o el número</summary>
                   <ConectarConToken onConectado={alConectarConToken} />
                 </details>
               </>

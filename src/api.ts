@@ -2685,6 +2685,8 @@ export interface ConexionWhatsapp {
   conectadoEn: string;
   sincronizadoEn: string | null;
   ultimoError: string | null;
+  // false = numero dado de alta directo en la API (sin app del celular).
+  coexistencia: boolean;
 }
 
 export interface EstadoWhatsapp {
@@ -2711,11 +2713,11 @@ export async function conectarWhatsapp(codigo: string, wabaId: string, phoneNumb
   return data;
 }
 
-export async function conectarWhatsappConToken(token: string, wabaId: string): Promise<ConexionWhatsapp> {
+export async function conectarWhatsappConToken(token: string, wabaId: string, phoneNumberId: string): Promise<ConexionWhatsapp> {
   const res = await fetch(`${API_URL}/admin/whatsapp/conectar-token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...headerAuth() },
-    body: JSON.stringify({ token, wabaId }),
+    body: JSON.stringify({ token, wabaId, phoneNumberId }),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw { ...data, status: res.status };
@@ -2727,4 +2729,105 @@ export async function completarConexionWhatsapp(): Promise<ConexionWhatsapp> {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw { ...data, status: res.status };
   return data;
+}
+
+// Como ve Meta el numero conectado (campos de Graph API).
+export interface EstadoNumeroWhatsapp {
+  display_phone_number?: string;
+  verified_name?: string;
+  name_status?: string;
+  status?: string;
+  platform_type?: string;
+  quality_rating?: string;
+  code_verification_status?: string;
+}
+
+export async function obtenerEstadoNumeroWhatsapp(): Promise<EstadoNumeroWhatsapp | null> {
+  const res = await fetch(`${API_URL}/admin/whatsapp/numero`, { headers: headerAuth() });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw { ...data, status: res.status };
+  return data;
+}
+
+export async function registrarNumeroWhatsapp(pin: string): Promise<EstadoNumeroWhatsapp | null> {
+  const res = await fetch(`${API_URL}/admin/whatsapp/registrar`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headerAuth() },
+    body: JSON.stringify({ pin }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw { ...data, status: res.status };
+  return data;
+}
+
+// ---------- CHATS DE WHATSAPP (numero de los anuncios) ----------
+
+export interface ResumenChat {
+  id: string;
+  telefono: string;
+  nombre: string | null;
+  cliente: { id: string; nombre: string } | null;
+  ultimoMensajeEn: string;
+  ultimoTexto: string | null;
+  noLeidos: number;
+  anuncio: string | null;
+  // null = pasaron mas de 24 h desde el ultimo mensaje del cliente.
+  ventanaHasta: string | null;
+}
+
+export interface MensajeChat {
+  id: string;
+  entrante: boolean;
+  tipo: string;
+  texto: string | null;
+  mediaId: string | null;
+  mediaMime: string | null;
+  nombreArchivo: string | null;
+  estado: string | null;
+  error: string | null;
+  usuarioNombre: string | null;
+  enviadoEn: string;
+}
+
+export interface ChatAbierto {
+  chat: Omit<ResumenChat, 'ultimoMensajeEn' | 'ultimoTexto' | 'noLeidos'>;
+  mensajes: MensajeChat[];
+}
+
+export async function listarChatsWhatsapp(): Promise<ResumenChat[]> {
+  const res = await fetch(`${API_URL}/whatsapp/chats`, { headers: headerAuth() });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw { ...data, status: res.status };
+  return data;
+}
+
+export async function chatsNoLeidosWhatsapp(): Promise<number> {
+  const res = await fetch(`${API_URL}/whatsapp/no-leidos`, { headers: headerAuth() });
+  const data = await res.json().catch(() => ({}));
+  return res.ok ? Number(data.total) || 0 : 0;
+}
+
+export async function abrirChatWhatsapp(id: string): Promise<ChatAbierto> {
+  const res = await fetch(`${API_URL}/whatsapp/chats/${encodeURIComponent(id)}`, { headers: headerAuth() });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw { ...data, status: res.status };
+  return data;
+}
+
+export async function enviarMensajeWhatsapp(id: string, texto: string): Promise<MensajeChat> {
+  const res = await fetch(`${API_URL}/whatsapp/chats/${encodeURIComponent(id)}/mensajes`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headerAuth() },
+    body: JSON.stringify({ texto }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw { ...data, status: res.status };
+  return data;
+}
+
+/** Foto/audio/documento de un mensaje como URL local (blob:), porque necesita el token. */
+export async function mediaWhatsappUrl(mediaId: string): Promise<string> {
+  const res = await fetch(`${API_URL}/whatsapp/media/${encodeURIComponent(mediaId)}`, { headers: headerAuth() });
+  if (!res.ok) throw new Error('No se pudo cargar el archivo.');
+  return URL.createObjectURL(await res.blob());
 }

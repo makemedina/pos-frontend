@@ -31,6 +31,8 @@ interface Props {
   llamadasPendientesHoyCount?: number;
   onVerNotasAntiguas?: () => void;
   notasAntiguasCount?: number;
+  onVerChats?: () => void;
+  chatsNoLeidos?: number;
   mensajeGlobal?: string | null;
   onCerrarMensajeGlobal?: () => void;
 }
@@ -72,6 +74,8 @@ export function AdminHistorialVentas({
   llamadasPendientesHoyCount = 0,
   onVerNotasAntiguas,
   notasAntiguasCount = 0,
+  onVerChats,
+  chatsNoLeidos = 0,
   mensajeGlobal,
   onCerrarMensajeGlobal,
 }: Props) {
@@ -258,8 +262,18 @@ export function AdminHistorialVentas({
           </div>
         )}
 
-        {esInicio && (ventasPendientesCount > 0 || lotesAntiguosCount > 0 || clientesEnRiesgoCount > 0 || llamadasPendientesHoyCount > 0 || notasAntiguasCount > 0) && (
+        {esInicio && (ventasPendientesCount > 0 || lotesAntiguosCount > 0 || clientesEnRiesgoCount > 0 || llamadasPendientesHoyCount > 0 || notasAntiguasCount > 0 || chatsNoLeidos > 0) && (
           <div className="avisos">
+            {chatsNoLeidos > 0 && (
+              <button
+                type="button"
+                className="aviso aviso-advertencia"
+                onClick={onVerChats}
+                title={`Tienes ${chatsNoLeidos} mensaje${chatsNoLeidos !== 1 ? 's' : ''} de WhatsApp sin leer — toca para verlos`}
+              >
+                <Icono nombre="telefono" size={16} /> {chatsNoLeidos} mensaje{chatsNoLeidos !== 1 ? 's' : ''} de WhatsApp
+              </button>
+            )}
             {ventasPendientesCount > 0 && (
               <button
                 type="button"
