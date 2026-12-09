@@ -2711,6 +2711,17 @@ export async function conectarWhatsapp(codigo: string, wabaId: string, phoneNumb
   return data;
 }
 
+export async function conectarWhatsappConToken(token: string, wabaId: string): Promise<ConexionWhatsapp> {
+  const res = await fetch(`${API_URL}/admin/whatsapp/conectar-token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headerAuth() },
+    body: JSON.stringify({ token, wabaId }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw { ...data, status: res.status };
+  return data;
+}
+
 export async function completarConexionWhatsapp(): Promise<ConexionWhatsapp> {
   const res = await fetch(`${API_URL}/admin/whatsapp/completar`, { method: 'POST', headers: headerAuth() });
   const data = await res.json().catch(() => ({}));

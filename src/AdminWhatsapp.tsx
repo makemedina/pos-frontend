@@ -3,9 +3,71 @@ import { formatoFechaHora } from './formato';
 import {
   obtenerEstadoWhatsapp,
   conectarWhatsapp,
+  conectarWhatsappConToken,
   completarConexionWhatsapp,
+  type ConexionWhatsapp,
   type EstadoWhatsapp,
 } from './api';
+
+// Para un numero que esta en el mismo portafolio que la app de Meta: ahi
+// Meta no deja usar la ventana de conexion, y se conecta con el token de un
+// usuario del sistema (que ademas no vence).
+function ConectarConToken({ onConectado }: { onConectado: (c: ConexionWhatsapp, aviso: string) => void }) {
+  const [token, setToken] = useState('');
+  const [wabaId, setWabaId] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function enviar(e: React.FormEvent) {
+    e.preventDefault();
+    setOcupado(true);
+    setError(null);
+    try {
+      const conexion = await conectarWhatsappConToken(token.trim(), wabaId.trim());
+      setToken('');
+      onConectado(
+        conexion,
+        conexion.ultimoError
+          ? 'Número conectado con el token, pero faltó un paso (ver detalle).'
+          : 'Listo: tu WhatsApp quedó conectado con el token.',
+      );
+    } catch (err: any) {
+      setError(err.error || 'Meta no aceptó el token.');
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  return (
+    <form onSubmit={enviar} style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+      <p className="t-tenue-12" style={{ margin: 0 }}>
+        Genera el token en Configuración del negocio → Usuarios del sistema, con la cuenta de WhatsApp
+        y la app "Mr Carnes POS" asignadas y vencimiento "Nunca". Se guarda cifrado.
+      </p>
+      <input
+        type="password"
+        autoComplete="off"
+        placeholder="Token del usuario del sistema"
+        value={token}
+        onChange={(e) => setToken(e.target.value)}
+        style={{ width: '100%', boxSizing: 'border-box' }}
+      />
+      <input
+        inputMode="numeric"
+        placeholder="ID de la cuenta de WhatsApp (opcional)"
+        value={wabaId}
+        onChange={(e) => setWabaId(e.target.value.replace(/\D/g, ''))}
+        style={{ width: '100%', boxSizing: 'border-box' }}
+      />
+      {error && <div className="aviso-alerta">{error}</div>}
+      <div>
+        <button type="submit" disabled={ocupado || token.trim().length < 50}>
+          {ocupado ? 'Conectando...' : 'Conectar con token'}
+        </button>
+      </div>
+    </form>
+  );
+}
 
 // Conecta el numero de WhatsApp del negocio con la app de Meta usando el
 // "Embedded Signup" de Meta en modo coexistencia: el numero sigue
@@ -172,6 +234,11 @@ export function AdminWhatsapp({ onCerrar }: Props) {
     }
   }
 
+  function alConectarConToken(conexion: ConexionWhatsapp, aviso: string) {
+    setEstado((e) => (e ? { ...e, conexion } : e));
+    setMensaje(aviso);
+  }
+
   const conexion = estado?.conexion;
   const completa = !!conexion && !!conexion.sincronizadoEn && !!conexion.datasetId;
 
@@ -215,6 +282,10 @@ export function AdminWhatsapp({ onCerrar }: Props) {
                     {ocupado ? 'Reintentando...' : 'Reintentar'}
                   </button>
                 )}
+                <details style={{ marginTop: 12 }}>
+                  <summary className="t-tenue-12">Cambiar el token</summary>
+                  <ConectarConToken onConectado={alConectarConToken} />
+                </details>
               </>
             ) : (
               <>
@@ -232,6 +303,10 @@ export function AdminWhatsapp({ onCerrar }: Props) {
                     Cancelar
                   </button>
                 )}
+                <details style={{ marginTop: 16 }}>
+                  <summary>¿El número ya está en el portafolio de Mr Carnes? Conecta con token</summary>
+                  <ConectarConToken onConectado={alConectarConToken} />
+                </details>
               </>
             )}
           </div>
