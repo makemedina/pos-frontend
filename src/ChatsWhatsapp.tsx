@@ -5,6 +5,8 @@ import {
   enviarMensajeWhatsapp,
   enviarArchivoWhatsapp,
   reaccionarWhatsapp,
+  marcarMensajeWhatsapp,
+  reenviarMensajeWhatsapp,
   mediaWhatsappUrl,
   type ResumenChat,
   type ChatAbierto,
@@ -161,14 +163,17 @@ function textoDeCita(m: MensajeChat): string {
   return etiquetas[m.tipo] ?? 'Mensaje';
 }
 
+type AccionMensaje = 'responder' | 'reenviar' | 'copiar' | 'guardar' | 'fijar' | 'destacar' | 'info' | 'eliminar';
+
 function Burbuja({
   m,
   primeraDelGrupo,
   citado,
   autorCitado,
   menuAbierto,
+  puedeEscribir,
   onMenu,
-  onResponder,
+  onAccion,
   onReaccionar,
   onIrACita,
 }: {
@@ -177,15 +182,29 @@ function Burbuja({
   citado: MensajeChat | null;
   autorCitado: string;
   menuAbierto: boolean;
+  puedeEscribir: boolean;
   onMenu: () => void;
-  onResponder: () => void;
+  onAccion: (accion: AccionMensaje) => void;
   onReaccionar: (emoji: string) => void;
   onIrACita: () => void;
 }) {
   const reacciones = [m.reaccionCliente, m.reaccionNegocio].filter(Boolean) as string[];
+  const opcion = (accion: AccionMensaje, icono: string, texto: string, peligro = false) => (
+    <button className={`wa-menu-opcion ${peligro ? 'peligro' : ''}`} onClick={() => onAccion(accion)}>
+      <span className="wa-menu-icono">{icono}</span>
+      {texto}
+    </button>
+  );
   return (
     <div id={`msg-${m.id}`} className={`wa-fila ${m.entrante ? 'entrante' : 'saliente'} ${primeraDelGrupo ? 'primera' : ''} ${reacciones.length ? 'con-reaccion' : ''}`}>
-      <div className={`wa-burbuja ${m.entrante ? 'entrante' : 'saliente'}`} onDoubleClick={onResponder}>
+      <div
+        className={`wa-burbuja ${m.entrante ? 'entrante' : 'saliente'}`}
+        onDoubleClick={() => puedeEscribir && onAccion('responder')}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          onMenu();
+        }}
+      >
         <button
           className="wa-burbuja-menu"
           onClick={(e) => {
@@ -198,19 +217,23 @@ function Burbuja({
         </button>
         {menuAbierto && (
           <div className={`wa-menu-mensaje ${m.entrante ? 'entrante' : 'saliente'}`} onClick={(e) => e.stopPropagation()}>
-            <div className="wa-menu-reacciones">
-              {REACCIONES_RAPIDAS.map((e) => (
-                <button key={e} className={m.reaccionNegocio === e ? 'activa' : ''} onClick={() => onReaccionar(m.reaccionNegocio === e ? '' : e)}>
-                  {e}
-                </button>
-              ))}
-            </div>
-            <button className="wa-menu-opcion" onClick={onResponder}>↩︎ Responder</button>
-            {m.texto && (
-              <button className="wa-menu-opcion" onClick={() => { navigator.clipboard?.writeText(m.texto ?? ''); onMenu(); }}>
-                ⧉ Copiar
-              </button>
+            {puedeEscribir && (
+              <div className="wa-menu-reacciones">
+                {REACCIONES_RAPIDAS.map((e) => (
+                  <button key={e} className={m.reaccionNegocio === e ? 'activa' : ''} onClick={() => onReaccionar(m.reaccionNegocio === e ? '' : e)}>
+                    {e}
+                  </button>
+                ))}
+              </div>
             )}
+            {puedeEscribir && opcion('responder', '↩︎', 'Responder')}
+            {opcion('reenviar', '↪︎', 'Reenviar')}
+            {m.texto && opcion('copiar', '⧉', 'Copiar')}
+            {m.mediaId && opcion('guardar', '⤓', 'Guardar archivo')}
+            {opcion('fijar', '📌', m.fijadoEn ? 'Desfijar' : 'Fijar')}
+            {opcion('destacar', m.destacado ? '☆' : '★', m.destacado ? 'Quitar destacado' : 'Destacar')}
+            {opcion('info', 'ⓘ', 'Info del mensaje')}
+            {opcion('eliminar', '🗑', 'Eliminar', true)}
           </div>
         )}
         {!m.entrante && m.usuarioNombre && primeraDelGrupo && <div className="wa-autor">{m.usuarioNombre}</div>}
@@ -223,6 +246,8 @@ function Burbuja({
         {m.mediaId && <MediaMensaje mensaje={m} />}
         {m.texto && <span className="wa-texto">{m.texto}</span>}
         <span className="wa-meta">
+          {m.fijadoEn && <span title="Fijado">📌</span>}
+          {m.destacado && <span className="wa-estrella" title="Destacado">★</span>}
           {hora(m.enviadoEn)}
           {!m.entrante && <Palomitas estado={m.estado} />}
         </span>
@@ -232,6 +257,8 @@ function Burbuja({
     </div>
   );
 }
+
+const NOMBRES_ESTADO: Record<string, string> = { sent: 'Enviado', delivered: 'Entregado', read: 'Leído', failed: 'No se entregó' };
 
 function PanelEmojis({ onElegir }: { onElegir: (e: string) => void }) {
   const [categoria, setCategoria] = useState(0);
@@ -305,6 +332,12 @@ export function ChatsWhatsapp({ onCerrar }: Props) {
   const [grabando, setGrabando] = useState<{ inicio: number } | null>(null);
   const [segundos, setSegundos] = useState(0);
   const [arrastrando, setArrastrando] = useState(false);
+  const [reenviando, setReenviando] = useState<MensajeChat | null>(null);
+  const [buscarDestino, setBuscarDestino] = useState('');
+  const [infoMensaje, setInfoMensaje] = useState<MensajeChat | null>(null);
+  const [verDestacados, setVerDestacados] = useState(false);
+  const [fijadoVisible, setFijadoVisible] = useState(0);
+  const [aviso, setAviso] = useState<string | null>(null);
   const mensajesRef = useRef<HTMLDivElement | null>(null);
   const cajaRef = useRef<HTMLTextAreaElement | null>(null);
   const fotoRef = useRef<HTMLInputElement | null>(null);
@@ -366,6 +399,8 @@ export function ChatsWhatsapp({ onCerrar }: Props) {
     setTexto('');
     setRespondiendo(null);
     setMenuMensaje(null);
+    setVerDestacados(false);
+    setFijadoVisible(0);
     quitarAdjunto();
     ultimoConteo.current = 0;
     if (!abiertoId) return;
@@ -497,6 +532,85 @@ export function ChatsWhatsapp({ onCerrar }: Props) {
     }
   }
 
+  function avisar(texto: string) {
+    setAviso(texto);
+    window.setTimeout(() => setAviso((a) => (a === texto ? null : a)), 3000);
+  }
+
+  async function guardarArchivo(m: MensajeChat) {
+    if (!m.mediaId) return;
+    try {
+      const url = await mediaWhatsappUrl(m.mediaId);
+      const a = document.createElement('a');
+      const extension = (m.mediaMime ?? '').split('/')[1]?.split(';')[0] ?? 'bin';
+      a.href = url;
+      a.download = m.nombreArchivo ?? `whatsapp-${m.tipo}-${m.id.slice(0, 6)}.${extension}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch {
+      setErrorEnvio('No se pudo descargar el archivo.');
+    }
+  }
+
+  async function accionMensaje(m: MensajeChat, accion: AccionMensaje) {
+    if (!abiertoId) return;
+    setMenuMensaje(null);
+    try {
+      switch (accion) {
+        case 'responder':
+          setRespondiendo(m);
+          cajaRef.current?.focus();
+          return;
+        case 'reenviar':
+          setBuscarDestino('');
+          setReenviando(m);
+          return;
+        case 'copiar':
+          await navigator.clipboard?.writeText(m.texto ?? '');
+          avisar('Mensaje copiado');
+          return;
+        case 'guardar':
+          await guardarArchivo(m);
+          return;
+        case 'info':
+          setInfoMensaje(m);
+          return;
+        case 'fijar':
+          await marcarMensajeWhatsapp(abiertoId, m.id, { fijado: !m.fijadoEn });
+          avisar(m.fijadoEn ? 'Mensaje desfijado' : 'Mensaje fijado');
+          break;
+        case 'destacar':
+          await marcarMensajeWhatsapp(abiertoId, m.id, { destacado: !m.destacado });
+          avisar(m.destacado ? 'Ya no está destacado' : 'Mensaje destacado');
+          break;
+        case 'eliminar':
+          if (!window.confirm('¿Eliminar este mensaje? Solo se borra del POS: el cliente lo sigue viendo en su WhatsApp.')) return;
+          await marcarMensajeWhatsapp(abiertoId, m.id, { eliminado: true });
+          avisar('Mensaje eliminado del POS');
+          break;
+      }
+      await cargarChat(abiertoId);
+    } catch (err: any) {
+      setErrorEnvio(err?.error || 'No se pudo hacer el cambio.');
+    }
+  }
+
+  async function reenviarA(destino: ResumenChat) {
+    if (!abiertoId || !reenviando) return;
+    const m = reenviando;
+    setReenviando(null);
+    try {
+      await reenviarMensajeWhatsapp(abiertoId, m.id, destino.id);
+      avisar(`Reenviado a ${nombreChat(destino)}`);
+      cargarLista();
+      if (destino.id === abiertoId) await cargarChat(abiertoId);
+    } catch (err: any) {
+      setErrorEnvio(err?.error || 'No se pudo reenviar.');
+    }
+  }
+
   function insertarEmoji(e: string) {
     const caja = cajaRef.current;
     if (!caja) {
@@ -536,6 +650,14 @@ export function ChatsWhatsapp({ onCerrar }: Props) {
   const nombreCliente = abierto ? nombreChat(abierto.chat) : '';
   const autorDe = (m: MensajeChat) => (m.entrante ? nombreCliente : 'Tú');
   const hayAlgoQueEnviar = !!texto.trim() || !!adjunto;
+  const fijados = (abierto?.mensajes ?? [])
+    .filter((m) => m.fijadoEn)
+    .sort((a, b) => new Date(b.fijadoEn!).getTime() - new Date(a.fijadoEn!).getTime());
+  const fijado = fijados.length ? fijados[fijadoVisible % fijados.length]! : null;
+  const mensajesVisibles = verDestacados ? (abierto?.mensajes ?? []).filter((m) => m.destacado) : abierto?.mensajes ?? [];
+  const destinos = (chats ?? []).filter(
+    (c) => !buscarDestino.trim() || nombreChat(c).toLowerCase().includes(buscarDestino.trim().toLowerCase()) || c.telefono.includes(buscarDestino.replace(/\D/g, '') || '-'),
+  );
   const tipoAdjunto = adjunto?.archivo.type ?? '';
 
   return (
@@ -626,11 +748,53 @@ export function ChatsWhatsapp({ onCerrar }: Props) {
                     {abierto.chat.anuncio ? ` · Anuncio: ${abierto.chat.anuncio}` : ''}
                   </span>
                 </div>
+                <button
+                  className={`wa-boton-icono wa-boton-destacados ${verDestacados ? 'activo' : ''}`}
+                  onClick={() => setVerDestacados((v) => !v)}
+                  title={verDestacados ? 'Ver todos los mensajes' : 'Ver mensajes destacados'}
+                  aria-label="Mensajes destacados"
+                >
+                  {verDestacados ? '★' : '☆'}
+                </button>
               </header>
 
+              {fijado && !verDestacados && (
+                <div className="wa-fijado">
+                  <button
+                    className="wa-fijado-texto"
+                    onClick={() => {
+                      irAMensaje(fijado.id);
+                      setFijadoVisible((n) => n + 1);
+                    }}
+                    title={fijados.length > 1 ? 'Toca para ver el siguiente fijado' : 'Ir al mensaje'}
+                  >
+                    <span>📌</span>
+                    <span className="wa-fijado-contenido">
+                      {fijados.length > 1 && <small>Fijado {(fijadoVisible % fijados.length) + 1} de {fijados.length}</small>}
+                      {textoDeCita(fijado)}
+                    </span>
+                  </button>
+                  <button className="wa-boton-icono" onClick={() => accionMensaje(fijado, 'fijar')} title="Desfijar" aria-label="Desfijar">
+                    ✕
+                  </button>
+                </div>
+              )}
+
+              {verDestacados && (
+                <div className="wa-fijado">
+                  <span className="wa-fijado-texto">★ Mensajes destacados ({mensajesVisibles.length})</span>
+                  <button className="wa-boton-icono" onClick={() => setVerDestacados(false)} aria-label="Ver todos">
+                    ✕
+                  </button>
+                </div>
+              )}
+
               <div className="wa-mensajes" ref={mensajesRef}>
-                {abierto.mensajes.map((m, i) => {
-                  const previo = abierto.mensajes[i - 1];
+                {verDestacados && mensajesVisibles.length === 0 && (
+                  <div className="wa-dia">No hay mensajes destacados en este chat</div>
+                )}
+                {mensajesVisibles.map((m, i) => {
+                  const previo = mensajesVisibles[i - 1];
                   const fecha = new Date(m.enviadoEn);
                   const nuevoDia = !previo || !mismoDia(new Date(previo.enviadoEn), fecha);
                   const primera = nuevoDia || !previo || previo.entrante !== m.entrante;
@@ -644,15 +808,15 @@ export function ChatsWhatsapp({ onCerrar }: Props) {
                         citado={citado}
                         autorCitado={citado ? autorDe(citado) : ''}
                         menuAbierto={menuMensaje === m.id}
+                        puedeEscribir={ventanaAbierta}
                         onMenu={() => setMenuMensaje((actual) => (actual === m.id ? null : m.id))}
-                        onResponder={() => {
-                          if (!ventanaAbierta) return;
-                          setRespondiendo(m);
-                          setMenuMensaje(null);
-                          cajaRef.current?.focus();
-                        }}
+                        onAccion={(accion) => accionMensaje(m, accion)}
                         onReaccionar={(e) => reaccionar(m, e)}
-                        onIrACita={() => citado && irAMensaje(citado.id)}
+                        onIrACita={() => {
+                          if (!citado) return;
+                          setVerDestacados(false);
+                          requestAnimationFrame(() => irAMensaje(citado.id));
+                        }}
                       />
                     </Fragment>
                   );
@@ -808,6 +972,87 @@ export function ChatsWhatsapp({ onCerrar }: Props) {
           )}
         </section>
       </div>
+
+      {aviso && <div className="wa-toast">{aviso}</div>}
+
+      {reenviando && (
+        <div className="wa-modal-fondo" onClick={() => setReenviando(null)}>
+          <div className="wa-modal" onClick={(e) => e.stopPropagation()}>
+            <header>
+              <button className="wa-boton-icono" onClick={() => setReenviando(null)} aria-label="Cancelar">
+                ✕
+              </button>
+              <strong>Reenviar mensaje a</strong>
+            </header>
+            <div className="wa-buscar">
+              <input autoFocus placeholder="Buscar un chat" value={buscarDestino} onChange={(e) => setBuscarDestino(e.target.value)} />
+            </div>
+            <div className="wa-modal-lista">
+              {destinos.map((c) => (
+                <button key={c.id} className="wa-item" onClick={() => reenviarA(c)} disabled={!c.ventanaHasta}>
+                  <Avatar nombre={nombreChat(c)} telefono={c.telefono} />
+                  <span className="wa-item-cuerpo">
+                    <span className="wa-item-nombre">{nombreChat(c)}</span>
+                    <span className="wa-item-texto">
+                      {c.ventanaHasta ? telefonoLegible(c.telefono) : 'No se puede: pasaron más de 24 h desde su último mensaje'}
+                    </span>
+                  </span>
+                </button>
+              ))}
+              {destinos.length === 0 && <p className="wa-vacio">Sin resultados.</p>}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {infoMensaje && (
+        <div className="wa-modal-fondo" onClick={() => setInfoMensaje(null)}>
+          <div className="wa-modal" onClick={(e) => e.stopPropagation()}>
+            <header>
+              <button className="wa-boton-icono" onClick={() => setInfoMensaje(null)} aria-label="Cerrar">
+                ✕
+              </button>
+              <strong>Info del mensaje</strong>
+            </header>
+            <div className="wa-info">
+              <div className="wa-info-vista">{textoDeCita(infoMensaje)}</div>
+              <dl>
+                <dt>{infoMensaje.entrante ? 'Lo mandó' : 'Lo mandó (del equipo)'}</dt>
+                <dd>{infoMensaje.entrante ? nombreCliente : infoMensaje.usuarioNombre ?? '—'}</dd>
+                <dt>Fecha y hora</dt>
+                <dd>{new Date(infoMensaje.enviadoEn).toLocaleString('es-MX', { dateStyle: 'full', timeStyle: 'short' })}</dd>
+                {!infoMensaje.entrante && (
+                  <>
+                    <dt>Estado</dt>
+                    <dd>{NOMBRES_ESTADO[infoMensaje.estado ?? ''] ?? '—'}{infoMensaje.error ? ` — ${infoMensaje.error}` : ''}</dd>
+                  </>
+                )}
+                {infoMensaje.mediaMime && (
+                  <>
+                    <dt>Archivo</dt>
+                    <dd>{infoMensaje.nombreArchivo ?? infoMensaje.mediaMime}</dd>
+                  </>
+                )}
+                {(infoMensaje.reaccionCliente || infoMensaje.reaccionNegocio) && (
+                  <>
+                    <dt>Reacciones</dt>
+                    <dd>
+                      {infoMensaje.reaccionCliente ? `Cliente ${infoMensaje.reaccionCliente}  ` : ''}
+                      {infoMensaje.reaccionNegocio ? `Nosotros ${infoMensaje.reaccionNegocio}` : ''}
+                    </dd>
+                  </>
+                )}
+                {infoMensaje.fijadoEn && (
+                  <>
+                    <dt>Fijado</dt>
+                    <dd>{new Date(infoMensaje.fijadoEn).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })}</dd>
+                  </>
+                )}
+              </dl>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

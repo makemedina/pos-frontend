@@ -2791,6 +2791,9 @@ export interface MensajeChat {
   contextoWaId: string | null;
   reaccionCliente: string | null;
   reaccionNegocio: string | null;
+  // Solo en el POS: fijado arriba del chat y destacado con estrella.
+  fijadoEn: string | null;
+  destacado: boolean;
   enviadoEn: string;
 }
 
@@ -2867,6 +2870,34 @@ export async function reaccionarWhatsapp(chatId: string, mensajeId: string, emoj
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...headerAuth() },
       body: JSON.stringify({ emoji }),
+    },
+  );
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw { ...data, status: res.status };
+}
+
+/** Fijar, destacar o eliminar (solo en el POS) un mensaje. */
+export async function marcarMensajeWhatsapp(
+  chatId: string,
+  mensajeId: string,
+  cambios: { fijado?: boolean; destacado?: boolean; eliminado?: boolean },
+): Promise<void> {
+  const res = await fetch(`${API_URL}/whatsapp/chats/${encodeURIComponent(chatId)}/mensajes/${encodeURIComponent(mensajeId)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...headerAuth() },
+    body: JSON.stringify(cambios),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw { ...data, status: res.status };
+}
+
+export async function reenviarMensajeWhatsapp(chatId: string, mensajeId: string, destinoChatId: string): Promise<void> {
+  const res = await fetch(
+    `${API_URL}/whatsapp/chats/${encodeURIComponent(chatId)}/mensajes/${encodeURIComponent(mensajeId)}/reenviar`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headerAuth() },
+      body: JSON.stringify({ destinoChatId }),
     },
   );
   const data = await res.json().catch(() => ({}));
