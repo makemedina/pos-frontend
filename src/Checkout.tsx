@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { formatoMoneda } from './formato';
 import { obtenerSaldoAFavor, type Cliente } from './api';
 import type { ItemCarrito } from './Carrito';
+import { CampoFoto } from './CampoFoto';
 
 interface Props {
   items: ItemCarrito[];
@@ -19,6 +20,8 @@ interface Props {
     autorizadoPorTelefono?: string;
     autorizadoPin?: string;
     motivoAutorizacion?: string;
+    // Foto opcional del comprobante si se cobro algo por transferencia.
+    fotoComprobante?: File;
   }) => void;
   // true mientras la venta se esta mandando al servidor -- deshabilita el
   // boton de confirmar para que un doble click (o un click de mas por
@@ -76,6 +79,7 @@ export function Checkout({
   const [motivoAutorizacion, setMotivoAutorizacion] = useState('');
   const [errorAutorizacion, setErrorAutorizacion] = useState<string | null>(null);
   const [errorMontos, setErrorMontos] = useState<string | null>(null);
+  const [fotoComprobante, setFotoComprobante] = useState<File | null>(null);
 
   const montoPagado = montoEfectivo + montoTransferencia + montoSaldoFavor;
   const saldoPendiente = Math.max(total - montoPagado, 0);
@@ -160,6 +164,7 @@ export function Checkout({
       autorizadoPorTelefono: autorizadoPorTelefono.trim() || undefined,
       autorizadoPin: autorizadoPin.trim() || undefined,
       motivoAutorizacion: motivoAutorizacion.trim() || undefined,
+      fotoComprobante: montoTransferencia > 0 && fotoComprobante ? fotoComprobante : undefined,
     });
   }
 
@@ -262,6 +267,14 @@ export function Checkout({
             />
           </div>
         </label>
+        {montoTransferencia > 0 && (
+          <CampoFoto
+            id="foto-comprobante-venta"
+            etiqueta="Foto de la transferencia (opcional, también se puede agregar después desde Cartera)"
+            archivo={fotoComprobante}
+            onCambio={setFotoComprobante}
+          />
+        )}
 
         {saldoFavorDisponible > 0 && (
           <label className="fs-13">

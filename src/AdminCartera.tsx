@@ -25,6 +25,7 @@ import {
   obtenerSaldoAFavor,
   obtenerComprobantePagoPorGrupo,
   obtenerComprobanteFotoPago,
+  subirComprobantePagoVenta,
   type ClienteCartera,
   type NotaCartera,
   type PagoNota,
@@ -89,6 +90,7 @@ export function AdminCartera({ onCerrar }: Props) {
   const [fotoComprobantePago, setFotoComprobantePago] = useState<File | null>(null);
   const [comprobanteFotoAbierto, setComprobanteFotoAbierto] = useState<string | null>(null);
   const [cargandoComprobanteFoto, setCargandoComprobanteFoto] = useState(false);
+  const [subiendoFotoPagoId, setSubiendoFotoPagoId] = useState<string | null>(null);
 
   // Nivel 3: pagos de una nota + formulario de abono
   const [notaElegida, setNotaElegida] = useState<NotaCartera | null>(null);
@@ -398,6 +400,23 @@ export function AdminCartera({ onCerrar }: Props) {
   // completo (no solo la parte de la nota que se esta viendo). Los pagos
   // de antes de que existiera grupoPagoId no tienen ese dato, asi que
   // caen al comportamiento viejo: solo la parte de esta nota.
+  // Pega la foto a un pago por transferencia que no la tenia (cobrado al
+  // hacer la venta, o sin conexion). Si el pago se repartio entre varias
+  // notas, la foto queda en todas.
+  async function agregarFotoAPago(pagoId: string, archivo: File) {
+    setSubiendoFotoPagoId(pagoId);
+    setMensaje(null);
+    try {
+      await subirComprobantePagoVenta(pagoId, archivo);
+      if (notaElegida) setPagos(await obtenerPagosDeNota(notaElegida.id));
+      setMensaje('Foto de la transferencia guardada.');
+    } catch (err: any) {
+      setMensaje(err?.error || 'No se pudo guardar la foto de la transferencia.');
+    } finally {
+      setSubiendoFotoPagoId(null);
+    }
+  }
+
   async function verComprobanteFoto(pagoId: string) {
     setCargandoComprobanteFoto(true);
     try {
@@ -1116,6 +1135,30 @@ export function AdminCartera({ onCerrar }: Props) {
                         >
                           <Icono nombre="camara" size={16} /> Ver foto de la transferencia
                         </button>
+                      )}
+                      {!p.fotoComprobanteKey && p.metodoPago === 'transferencia' && (
+                        <>
+                          <label
+                            htmlFor={`agregar-foto-${p.id}`}
+                            className="boton-secundario"
+                            style={{ marginTop: 6, width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, cursor: 'pointer', opacity: subiendoFotoPagoId ? 0.6 : 1 }}
+                          >
+                            <Icono nombre="camara" size={16} />{' '}
+                            {subiendoFotoPagoId === p.id ? 'Subiendo foto...' : 'Agregar foto de la transferencia'}
+                          </label>
+                          <input
+                            id={`agregar-foto-${p.id}`}
+                            type="file"
+                            accept="image/*"
+                            disabled={!!subiendoFotoPagoId}
+                            onChange={(e) => {
+                              const archivo = e.target.files?.[0];
+                              e.target.value = '';
+                              if (archivo) agregarFotoAPago(p.id, archivo);
+                            }}
+                            style={{ position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }}
+                          />
+                        </>
                       )}
                     </>
                   )}

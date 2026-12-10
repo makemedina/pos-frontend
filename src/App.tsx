@@ -5,6 +5,7 @@ import SelectorTema from './SelectorTema';
 import {
   obtenerCatalogo,
   registrarVenta,
+  subirComprobanteTransferenciaVenta,
   logout,
   obtenerUltimosPreciosCliente,
   crearCotizacion,
@@ -567,6 +568,7 @@ export default function App() {
     autorizadoPorTelefono?: string;
     autorizadoPin?: string;
     motivoAutorizacion?: string;
+    fotoComprobante?: File;
   }) {
     // Evita que un doble click (o un click de mas mientras la primera
     // peticion sigue esperando respuesta, ej. conexion lenta) mande dos
@@ -615,7 +617,18 @@ export default function App() {
             pagos: datos.pagos,
             cargoDomicilio: datos.cargoDomicilio,
           });
-      setMensaje(`Venta #${resultado.venta.folio} registrada. Total: $${resultado.venta.total}`);
+      // La foto de la transferencia se sube aparte, ya con la venta guardada:
+      // si falla, la venta no se pierde y la foto se agrega despues en Cartera.
+      let avisoFoto = '';
+      if (datos.fotoComprobante && datos.pagos.some((p) => p.metodoPago === 'transferencia' && p.monto > 0)) {
+        try {
+          await subirComprobanteTransferenciaVenta(resultado.venta.id, datos.fotoComprobante);
+          avisoFoto = ' Foto de la transferencia guardada.';
+        } catch {
+          avisoFoto = ' No se pudo subir la foto de la transferencia: agrégala desde Cartera, en el historial de pagos de la nota.';
+        }
+      }
+      setMensaje(`Venta #${resultado.venta.folio} registrada. Total: $${resultado.venta.total}.${avisoFoto}`);
       setCotizacionActivaId(null);
       setMensajeCotizacion(null);
       if (cotizacionesPendientesCount > 0) cargarCotizacionesPendientesCount();
@@ -703,7 +716,10 @@ export default function App() {
         descontarStockLocal(carrito.map((i) => ({ varianteId: i.varianteId, cantidad: i.cantidad })));
         setVentasPendientesCount(contarVentasPendientes());
 
-        setMensaje('Sin conexión: la venta se guardó en este celular y se subirá sola cuando vuelva internet.');
+        setMensaje(
+          'Sin conexión: la venta se guardó en este celular y se subirá sola cuando vuelva internet.' +
+            (datos.fotoComprobante ? ' La foto de la transferencia no se guardó: agrégala desde Cartera cuando la nota ya esté subida.' : '')
+        );
         setReciboActivo({
           folio: 'pendiente',
           fecha: formatoFechaHora(new Date()),

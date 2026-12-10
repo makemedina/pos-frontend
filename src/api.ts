@@ -2363,6 +2363,25 @@ export async function obtenerComprobanteFotoPago(pagoId: string): Promise<Blob> 
   return res.blob();
 }
 
+async function subirFotoA(url: string, foto: File): Promise<{ actualizados: number }> {
+  const cuerpo = new FormData();
+  cuerpo.append('foto', foto);
+  const res = await fetch(url, { method: 'POST', headers: headerAuth(), body: cuerpo });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw { ...data, status: res.status };
+  return data;
+}
+
+// Foto de la transferencia cobrada al hacer la venta (se sube despues de guardarla).
+export function subirComprobanteTransferenciaVenta(ventaId: string, foto: File) {
+  return subirFotoA(`${API_URL}/ventas/${ventaId}/comprobante-transferencia`, foto);
+}
+
+// Agregar la foto a un pago por transferencia que no la tiene.
+export function subirComprobantePagoVenta(pagoId: string, foto: File) {
+  return subirFotoA(`${API_URL}/ventas/pagos/${pagoId}/comprobante`, foto);
+}
+
 export async function obtenerComprobanteFotoPagoCompra(pagoId: string): Promise<Blob> {
   const res = await fetch(`${API_URL}/compras/pagos/${pagoId}/comprobante`, { headers: headerAuth() });
   if (!res.ok) throw new Error('No se pudo cargar la foto del comprobante.');
