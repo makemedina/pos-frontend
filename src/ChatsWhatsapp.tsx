@@ -7,11 +7,13 @@ import {
   reaccionarWhatsapp,
   marcarMensajeWhatsapp,
   reenviarMensajeWhatsapp,
+  renombrarChatWhatsapp,
   mediaWhatsappUrl,
   type ResumenChat,
   type ChatAbierto,
   type MensajeChat,
 } from './api';
+import { AdministrarPlantillas, MandarPlantilla, NuevoChat } from './WhatsappContactos';
 
 // Chats del numero de WhatsApp de los anuncios. Ese numero esta dado de
 // alta en la API de Meta, asi que no funciona en la app del celular: los
@@ -338,6 +340,9 @@ export function ChatsWhatsapp({ onCerrar }: Props) {
   const [verDestacados, setVerDestacados] = useState(false);
   const [fijadoVisible, setFijadoVisible] = useState(0);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [verNuevoChat, setVerNuevoChat] = useState(false);
+  const [verPlantillas, setVerPlantillas] = useState(false);
+  const [verMandarPlantilla, setVerMandarPlantilla] = useState(false);
   const mensajesRef = useRef<HTMLDivElement | null>(null);
   const cajaRef = useRef<HTMLTextAreaElement | null>(null);
   const fotoRef = useRef<HTMLInputElement | null>(null);
@@ -666,9 +671,17 @@ export function ChatsWhatsapp({ onCerrar }: Props) {
         <aside className="wa-lista">
           <header className="wa-lista-encabezado">
             <strong>Chats</strong>
-            <button className="wa-boton-icono" onClick={onCerrar} aria-label="Cerrar chats" title="Cerrar">
-              ✕
-            </button>
+            <span className="wa-lista-acciones">
+              <button className="wa-boton-icono" onClick={() => setVerNuevoChat(true)} aria-label="Nuevo chat" title="Nuevo chat o contacto">
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden><path fill="currentColor" d="M19 3H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V5a2 2 0 00-2-2zm-2 10h-4v4h-2v-4H7v-2h4V7h2v4h4v2z" /></svg>
+              </button>
+              <button className="wa-boton-icono" onClick={() => setVerPlantillas(true)} aria-label="Plantillas" title="Plantillas para escribir primero">
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden><path fill="currentColor" d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z" /></svg>
+              </button>
+              <button className="wa-boton-icono" onClick={onCerrar} aria-label="Cerrar chats" title="Cerrar">
+                ✕
+              </button>
+            </span>
           </header>
           <div className="wa-buscar">
             <input placeholder="Buscar un chat" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
@@ -749,7 +762,25 @@ export function ChatsWhatsapp({ onCerrar }: Props) {
                   </span>
                 </div>
                 <button
-                  className={`wa-boton-icono wa-boton-destacados ${verDestacados ? 'activo' : ''}`}
+                  className="wa-boton-icono wa-boton-destacados"
+                  onClick={async () => {
+                    const nuevo = window.prompt('Nombre del contacto', nombreCliente);
+                    if (nuevo === null || !abiertoId) return;
+                    try {
+                      await renombrarChatWhatsapp(abiertoId, nuevo);
+                      await cargarChat(abiertoId);
+                      cargarLista();
+                    } catch (err: any) {
+                      setErrorEnvio(err?.error || 'No se pudo guardar el nombre.');
+                    }
+                  }}
+                  title="Cambiar nombre del contacto"
+                  aria-label="Cambiar nombre del contacto"
+                >
+                  ✎
+                </button>
+                <button
+                  className={`wa-boton-icono ${verDestacados ? 'activo' : ''}`}
                   onClick={() => setVerDestacados((v) => !v)}
                   title={verDestacados ? 'Ver todos los mensajes' : 'Ver mensajes destacados'}
                   aria-label="Mensajes destacados"
@@ -790,6 +821,9 @@ export function ChatsWhatsapp({ onCerrar }: Props) {
               )}
 
               <div className="wa-mensajes" ref={mensajesRef}>
+                {!verDestacados && abierto.mensajes.length === 0 && (
+                  <div className="wa-dia">Este contacto todavía no te escribe. Para iniciar la conversación mándale una plantilla.</div>
+                )}
                 {verDestacados && mensajesVisibles.length === 0 && (
                   <div className="wa-dia">No hay mensajes destacados en este chat</div>
                 )}
@@ -918,6 +952,9 @@ export function ChatsWhatsapp({ onCerrar }: Props) {
                             <button onClick={() => documentoRef.current?.click()}>
                               <span style={{ background: '#7f66ff' }}>📄</span> Documento
                             </button>
+                            <button onClick={() => { setVerAdjuntar(false); setVerMandarPlantilla(true); }}>
+                              <span style={{ background: '#02a698' }}>📝</span> Plantilla
+                            </button>
                           </div>
                         )}
                       </div>
@@ -963,9 +1000,13 @@ export function ChatsWhatsapp({ onCerrar }: Props) {
               ) : (
                 <footer className="wa-escribir">
                   <div className="wa-ventana cerrada">
-                    Pasaron más de 24 horas desde el último mensaje del cliente. WhatsApp no deja escribirle hasta que
-                    vuelva a escribir. Si necesitas contactarlo, llámale o escríbele desde el WhatsApp del negocio.
+                    {abierto.mensajes.some((m) => m.entrante)
+                      ? 'Pasaron más de 24 horas desde el último mensaje del cliente. WhatsApp solo deja escribirle con una plantilla aprobada.'
+                      : 'Para escribirle primero, WhatsApp pide usar una plantilla aprobada.'}
                   </div>
+                  <button className="wa-boton-verde ancho" onClick={() => setVerMandarPlantilla(true)}>
+                    📝 Mandar plantilla
+                  </button>
                 </footer>
               )}
             </>
@@ -974,6 +1015,38 @@ export function ChatsWhatsapp({ onCerrar }: Props) {
       </div>
 
       {aviso && <div className="wa-toast">{aviso}</div>}
+
+      {verNuevoChat && (
+        <NuevoChat
+          onCerrar={() => setVerNuevoChat(false)}
+          onListo={(id) => {
+            setVerNuevoChat(false);
+            setBusqueda('');
+            cargarLista();
+            setAbiertoId(id);
+          }}
+        />
+      )}
+
+      {verPlantillas && <AdministrarPlantillas onCerrar={() => setVerPlantillas(false)} />}
+
+      {verMandarPlantilla && abiertoId && (
+        <MandarPlantilla
+          chatId={abiertoId}
+          nombreContacto={abierto ? nombreCliente : ''}
+          onCerrar={() => setVerMandarPlantilla(false)}
+          onAdministrar={() => {
+            setVerMandarPlantilla(false);
+            setVerPlantillas(true);
+          }}
+          onEnviada={async () => {
+            setVerMandarPlantilla(false);
+            avisar('Plantilla enviada');
+            await cargarChat(abiertoId);
+            cargarLista();
+          }}
+        />
+      )}
 
       {reenviando && (
         <div className="wa-modal-fondo" onClick={() => setReenviando(null)}>

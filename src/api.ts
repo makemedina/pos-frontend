@@ -2766,6 +2766,8 @@ export interface ResumenChat {
   id: string;
   telefono: string;
   nombre: string | null;
+  // Nombre de perfil de WhatsApp (nombre es el guardado por nosotros, si hay).
+  nombrePerfil?: string | null;
   cliente: { id: string; nombre: string } | null;
   ultimoMensajeEn: string;
   ultimoTexto: string | null;
@@ -2900,6 +2902,78 @@ export async function reenviarMensajeWhatsapp(chatId: string, mensajeId: string,
       body: JSON.stringify({ destinoChatId }),
     },
   );
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw { ...data, status: res.status };
+}
+
+// ---------- CONTACTOS Y PLANTILLAS DE WHATSAPP ----------
+
+/** Agrega un contacto (o renombra uno existente) y devuelve el id de su chat. */
+export async function agregarContactoWhatsapp(telefono: string, nombre: string): Promise<{ id: string }> {
+  const res = await fetch(`${API_URL}/whatsapp/contactos`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headerAuth() },
+    body: JSON.stringify({ telefono, nombre }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw { ...data, status: res.status };
+  return data;
+}
+
+export async function renombrarChatWhatsapp(id: string, nombre: string): Promise<void> {
+  const res = await fetch(`${API_URL}/whatsapp/chats/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...headerAuth() },
+    body: JSON.stringify({ nombre }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw { ...data, status: res.status };
+}
+
+export interface PlantillaWhatsapp {
+  nombre: string;
+  idioma: string;
+  // APPROVED | PENDING | REJECTED | PAUSED | DISABLED ...
+  estado: string;
+  categoria: string;
+  encabezado: string | null;
+  cuerpo: string;
+  pie: string | null;
+  botones: string[];
+  variables: number;
+  soportada: boolean;
+  motivoRechazo: string | null;
+}
+
+export async function listarPlantillasWhatsapp(): Promise<PlantillaWhatsapp[]> {
+  const res = await fetch(`${API_URL}/whatsapp/plantillas`, { headers: headerAuth() });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw { ...data, status: res.status };
+  return data;
+}
+
+export async function crearPlantillaWhatsapp(datos: {
+  nombre: string;
+  categoria: 'MARKETING' | 'UTILITY';
+  cuerpo: string;
+  ejemplos: string[];
+}): Promise<{ nombre: string; estado: string }> {
+  const res = await fetch(`${API_URL}/whatsapp/plantillas`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headerAuth() },
+    body: JSON.stringify(datos),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw { ...data, status: res.status };
+  return data;
+}
+
+export async function enviarPlantillaWhatsapp(chatId: string, nombre: string, idioma: string, parametros: string[]): Promise<void> {
+  const res = await fetch(`${API_URL}/whatsapp/chats/${encodeURIComponent(chatId)}/plantilla`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headerAuth() },
+    body: JSON.stringify({ nombre, idioma, parametros }),
+  });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw { ...data, status: res.status };
 }
