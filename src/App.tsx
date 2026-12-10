@@ -56,6 +56,7 @@ import { AdminTablaPrecios } from './AdminTablaPrecios';
 import { AdminMovimientosInventario } from './AdminMovimientosInventario';
 import { AdminAntiguedadStock } from './AdminAntiguedadStock';
 import { AdminNotasAntiguas } from './AdminNotasAntiguas';
+import { AdminPagosRecibidos } from './AdminPagosRecibidos';
 import { AdminAnaliticaVentas } from './AdminAnaliticaVentas';
 import { AdminHistorialVentas } from './AdminHistorialVentas';
 import { AdminHistorialCortes } from './AdminHistorialCortes';
@@ -86,6 +87,7 @@ type Pantalla =
   | 'compra'
   | 'cartera'
   | 'notasAntiguas'
+  | 'pagosRecibidos'
   | 'cuentas'
   | 'proveedoresMenu'
   | 'usuarios'
@@ -154,6 +156,7 @@ const SECCION_DE_PANTALLA: Partial<Record<Pantalla, Pantalla>> = {
   catalogo: 'inicio',
   cartera: 'clientesMenu',
   notasAntiguas: 'clientesMenu',
+  pagosRecibidos: 'clientesMenu',
   llamadasHoy: 'clientesMenu',
   pendientes: 'clientesMenu',
   proveedores: 'proveedoresMenu',
@@ -189,6 +192,7 @@ function puedeVer(pantalla: Pantalla, usuario: UsuarioSesion): boolean {
       return !!usuario.permisos?.puedeRegistrarCompras;
     case 'cartera':
     case 'notasAntiguas':
+    case 'pagosRecibidos':
     case 'cuentas':
     case 'facturasPendientes':
       return !!usuario.permisos?.puedeVerCarteraGeneral;
@@ -834,6 +838,7 @@ export default function App() {
         { pantalla: 'clientes', icono: 'clientes', titulo: 'Clientes', descripcion: 'Alta, edición y datos', clase: 'boton-flotante-cartera' },
         { pantalla: 'cartera', icono: 'cobranza', titulo: 'Cartera (cuentas por cobrar)', descripcion: 'Clientes con saldo pendiente', clase: 'boton-flotante-cartera' },
         { pantalla: 'notasAntiguas', icono: 'calendario', titulo: 'Notas antiguas', descripcion: 'Notas con más de 7 días sin liquidarse', clase: 'boton-flotante-cartera' },
+        { pantalla: 'pagosRecibidos', icono: 'documento', titulo: 'Pagos recibidos', descripcion: 'Detalle de cobranza: cada pago, a qué nota y cuándo', clase: 'boton-flotante-cartera' },
         { pantalla: 'llamadasHoy', icono: 'telefono', titulo: 'Llamadas de hoy', descripcion: 'A quién hablarle hoy para ofrecer producto', clase: 'boton-flotante-cartera' },
         { pantalla: 'pendientes', icono: 'tarea', titulo: 'Pendientes', descripcion: 'Recordatorios y tareas programadas', clase: 'boton-flotante-cartera' },
       ]);
@@ -889,6 +894,9 @@ export default function App() {
     }
     if (pantallaActiva === 'notasAntiguas') {
       return <AdminNotasAntiguas onCerrar={() => abrirPantalla('clientesMenu')} />;
+    }
+    if (pantallaActiva === 'pagosRecibidos') {
+      return <AdminPagosRecibidos onCerrar={() => abrirPantalla('clientesMenu')} esAdmin={usuario.rolBase === 'administrador'} />;
     }
     if (pantallaActiva === 'cuentas') {
       return <AdminCuentasPorPagar onCerrar={() => abrirPantalla('proveedoresMenu')} />;

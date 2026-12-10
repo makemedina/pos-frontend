@@ -2190,6 +2190,45 @@ export async function obtenerHistorialVentas(filtros: FiltrosHistorial): Promise
   return res.json();
 }
 
+// ---------- COBRANZA: PAGOS RECIBIDOS ----------
+
+export interface PagoRecibido {
+  id: string;
+  fecha: string;
+  monto: number;
+  metodoPago: string;
+  cancelado: boolean;
+  canceladoEn: string | null;
+  grupoPagoId: string | null;
+  registradoPor: string | null;
+  diasDespuesDeLaNota: number;
+  venta: { id: string; folio: number; fecha: string; total: number; saldoPendiente: number; estadoPago: string };
+  cliente: { id: string; nombre: string; telefono: string };
+}
+
+export async function obtenerPagosRecibidos(filtros: {
+  periodo?: string;
+  desde?: string;
+  hasta?: string;
+  clienteId?: string;
+  metodoPago?: string;
+  incluirCancelados?: boolean;
+}): Promise<PagoRecibido[]> {
+  const params = new URLSearchParams();
+  if (filtros.periodo) params.set('periodo', filtros.periodo);
+  if (filtros.desde) params.set('desde', filtros.desde);
+  if (filtros.hasta) params.set('hasta', filtros.hasta);
+  if (filtros.clienteId) params.set('clienteId', filtros.clienteId);
+  if (filtros.metodoPago) params.set('metodoPago', filtros.metodoPago);
+  if (filtros.incluirCancelados) params.set('incluirCancelados', 'true');
+  const res = await fetch(`${API_URL}/cobranza/pagos?${params.toString()}`, { headers: headerAuth() });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || 'No se pudieron cargar los pagos recibidos');
+  }
+  return res.json();
+}
+
 // ---------- CARTERA ----------
 
 export interface ClienteCartera {
