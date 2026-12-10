@@ -3,6 +3,8 @@ import {
   listarChatsWhatsapp,
   abrirChatWhatsapp,
   enviarMensajeWhatsapp,
+  enviarArchivoWhatsapp,
+  reaccionarWhatsapp,
   mediaWhatsappUrl,
   type ResumenChat,
   type ChatAbierto,
@@ -138,11 +140,86 @@ function MediaMensaje({ mensaje }: { mensaje: MensajeChat }) {
   }
 }
 
-function Burbuja({ m, primeraDelGrupo }: { m: MensajeChat; primeraDelGrupo: boolean }) {
+const REACCIONES_RAPIDAS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+
+const EMOJIS: { nombre: string; lista: string }[] = [
+  { nombre: 'Caras', lista: '😀😃😄😁😆😅🤣😂🙂🙃😉😊😇🥰😍🤩😘😗😚😋😛😜🤪😝🤑🤗🤭🤫🤔🤐🤨😐😑😶😏😒🙄😬😌😔😪🤤😴😷🤒🤕🤢🤮🥵🥶🥴😵🤯🤠🥳😎🤓🧐😕😟🙁😮😯😲😳🥺😦😧😨😰😥😢😭😱😖😣😞😓😩😫🥱😤😡😠🤬' },
+  { nombre: 'Manos', lista: '👍👎👌✌️🤞🤟🤘🤙👈👉👆👇☝️✋🤚🖐️🖖👋🤝🙏✍️💪👏🙌👐🤲🫶' },
+  { nombre: 'Corazones', lista: '❤️🧡💛💚💙💜🖤🤍🤎💔❣️💕💞💓💗💖💘💝✨⭐🌟🔥💯✅❌⚠️❗❓' },
+  { nombre: 'Comida', lista: '🥩🍖🍗🥓🌭🍔🌮🌯🫔🥙🍕🍟🥪🍳🥚🧀🥗🍲🍜🍝🍚🥘🧆🌶️🫑🧅🧄🥑🍅🥔🌽🍋🍺🍻🥤🧃☕🍷🥃🧊' },
+  { nombre: 'Cosas', lista: '🚚🛻🚗📦🛒🏪🏭💵💰💳🧾📄📋📅⏰⏱️📞📱💬📍🗺️🏠🔪🧊❄️🌡️⚖️🧮🎉🎁📸🔔' },
+];
+
+/** Separa una cadena de emojis (algunos llevan el selector U+FE0F o se unen con U+200D). */
+function separarEmojis(lista: string): string[] {
+  return lista.match(/\p{Extended_Pictographic}\uFE0F?(?:\u200D\p{Extended_Pictographic}\uFE0F?)*/gu) ?? [];
+}
+
+function textoDeCita(m: MensajeChat): string {
+  if (m.texto) return m.texto;
+  const etiquetas: Record<string, string> = { image: '📷 Foto', video: '🎥 Video', audio: '🎤 Audio', document: '📄 Documento', sticker: 'Sticker' };
+  return etiquetas[m.tipo] ?? 'Mensaje';
+}
+
+function Burbuja({
+  m,
+  primeraDelGrupo,
+  citado,
+  autorCitado,
+  menuAbierto,
+  onMenu,
+  onResponder,
+  onReaccionar,
+  onIrACita,
+}: {
+  m: MensajeChat;
+  primeraDelGrupo: boolean;
+  citado: MensajeChat | null;
+  autorCitado: string;
+  menuAbierto: boolean;
+  onMenu: () => void;
+  onResponder: () => void;
+  onReaccionar: (emoji: string) => void;
+  onIrACita: () => void;
+}) {
+  const reacciones = [m.reaccionCliente, m.reaccionNegocio].filter(Boolean) as string[];
   return (
-    <div className={`wa-fila ${m.entrante ? 'entrante' : 'saliente'} ${primeraDelGrupo ? 'primera' : ''}`}>
-      <div className={`wa-burbuja ${m.entrante ? 'entrante' : 'saliente'}`}>
+    <div id={`msg-${m.id}`} className={`wa-fila ${m.entrante ? 'entrante' : 'saliente'} ${primeraDelGrupo ? 'primera' : ''} ${reacciones.length ? 'con-reaccion' : ''}`}>
+      <div className={`wa-burbuja ${m.entrante ? 'entrante' : 'saliente'}`} onDoubleClick={onResponder}>
+        <button
+          className="wa-burbuja-menu"
+          onClick={(e) => {
+            e.stopPropagation();
+            onMenu();
+          }}
+          aria-label="Opciones del mensaje"
+        >
+          <svg viewBox="0 0 18 18" width="16" height="16" aria-hidden><path fill="currentColor" d="M3.3 4.6L9 10.3l5.7-5.7 1.6 1.6L9 13.4 1.7 6.2z" /></svg>
+        </button>
+        {menuAbierto && (
+          <div className={`wa-menu-mensaje ${m.entrante ? 'entrante' : 'saliente'}`} onClick={(e) => e.stopPropagation()}>
+            <div className="wa-menu-reacciones">
+              {REACCIONES_RAPIDAS.map((e) => (
+                <button key={e} className={m.reaccionNegocio === e ? 'activa' : ''} onClick={() => onReaccionar(m.reaccionNegocio === e ? '' : e)}>
+                  {e}
+                </button>
+              ))}
+            </div>
+            <button className="wa-menu-opcion" onClick={onResponder}>↩︎ Responder</button>
+            {m.texto && (
+              <button className="wa-menu-opcion" onClick={() => { navigator.clipboard?.writeText(m.texto ?? ''); onMenu(); }}>
+                ⧉ Copiar
+              </button>
+            )}
+          </div>
+        )}
         {!m.entrante && m.usuarioNombre && primeraDelGrupo && <div className="wa-autor">{m.usuarioNombre}</div>}
+        {m.contextoWaId && (
+          <button className="wa-cita" onClick={onIrACita} disabled={!citado}>
+            <strong>{citado ? autorCitado : 'Mensaje'}</strong>
+            <span>{citado ? textoDeCita(citado) : 'Mensaje anterior'}</span>
+          </button>
+        )}
         {m.mediaId && <MediaMensaje mensaje={m} />}
         {m.texto && <span className="wa-texto">{m.texto}</span>}
         <span className="wa-meta">
@@ -150,10 +227,66 @@ function Burbuja({ m, primeraDelGrupo }: { m: MensajeChat; primeraDelGrupo: bool
           {!m.entrante && <Palomitas estado={m.estado} />}
         </span>
         {m.estado === 'failed' && m.error && <div className="wa-error">No se entregó: {m.error}</div>}
+        {reacciones.length > 0 && <span className="wa-reacciones">{reacciones.join('')}</span>}
       </div>
     </div>
   );
 }
+
+function PanelEmojis({ onElegir }: { onElegir: (e: string) => void }) {
+  const [categoria, setCategoria] = useState(0);
+  return (
+    <div className="wa-emojis" onMouseDown={(e) => e.preventDefault()}>
+      <div className="wa-emojis-pestanas">
+        {EMOJIS.map((c, i) => (
+          <button key={c.nombre} className={i === categoria ? 'activa' : ''} onClick={() => setCategoria(i)} title={c.nombre}>
+            {Array.from(c.lista)[0]}
+          </button>
+        ))}
+      </div>
+      <div className="wa-emojis-rejilla">
+        {separarEmojis(EMOJIS[categoria]!.lista).map((e, i) => (
+          <button key={i} onClick={() => onElegir(e)}>
+            {e}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Formato de grabacion que WhatsApp acepta sin convertir: ogg/opus (Firefox) o mp4/aac (Chrome, Safari). */
+function formatoGrabacion(): { mime: string; ext: string } | null {
+  if (typeof MediaRecorder === 'undefined') return null;
+  const opciones = [
+    { mime: 'audio/ogg;codecs=opus', ext: 'ogg' },
+    { mime: 'audio/mp4;codecs=mp4a.40.2', ext: 'm4a' },
+    { mime: 'audio/mp4', ext: 'm4a' },
+  ];
+  return opciones.find((o) => MediaRecorder.isTypeSupported(o.mime)) ?? null;
+}
+
+function duracion(segundos: number) {
+  return `${Math.floor(segundos / 60)}:${String(segundos % 60).padStart(2, '0')}`;
+}
+
+const Icono = {
+  emoji: (
+    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden><path fill="currentColor" d="M12 2a10 10 0 100 20 10 10 0 000-20zm0 18.2A8.2 8.2 0 1112 3.8a8.2 8.2 0 010 16.4zM8.5 11a1.5 1.5 0 100-3 1.5 1.5 0 000 3zm7 0a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM12 17.5c2.3 0 4.3-1.4 5.1-3.5H6.9c.8 2.1 2.8 3.5 5.1 3.5z" /></svg>
+  ),
+  clip: (
+    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden><path fill="currentColor" d="M16.5 6.5v10.6a4.5 4.5 0 01-9 0V5.6a3 3 0 016 0v10.2a1.5 1.5 0 01-3 0V6.5H9v9.3a3 3 0 006 0V5.6a4.5 4.5 0 00-9 0v11.5a6 6 0 0012 0V6.5h-1.5z" /></svg>
+  ),
+  mic: (
+    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden><path fill="currentColor" d="M12 15a3.5 3.5 0 003.5-3.5v-6a3.5 3.5 0 00-7 0v6A3.5 3.5 0 0012 15zm6-3.5h-1.6a4.4 4.4 0 01-8.8 0H6a6 6 0 005.2 5.9V21h1.6v-3.6a6 6 0 005.2-5.9z" /></svg>
+  ),
+  enviar: (
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden><path fill="currentColor" d="M3.4 20.4l17.45-7.48a1 1 0 000-1.84L3.4 3.6a.993.993 0 00-1.39.91L2 9.12c0 .5.37.93.87.99L17 12 2.87 13.88c-.5.07-.87.5-.87 1l.01 4.61c0 .71.73 1.2 1.39.91z" /></svg>
+  ),
+  basura: (
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden><path fill="currentColor" d="M6 19a2 2 0 002 2h8a2 2 0 002-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" /></svg>
+  ),
+};
 
 export function ChatsWhatsapp({ onCerrar }: Props) {
   const [chats, setChats] = useState<ResumenChat[] | null>(null);
@@ -164,8 +297,20 @@ export function ChatsWhatsapp({ onCerrar }: Props) {
   const [enviando, setEnviando] = useState(false);
   const [errorEnvio, setErrorEnvio] = useState<string | null>(null);
   const [busqueda, setBusqueda] = useState('');
+  const [verEmojis, setVerEmojis] = useState(false);
+  const [verAdjuntar, setVerAdjuntar] = useState(false);
+  const [adjunto, setAdjunto] = useState<{ archivo: File; url: string } | null>(null);
+  const [respondiendo, setRespondiendo] = useState<MensajeChat | null>(null);
+  const [menuMensaje, setMenuMensaje] = useState<string | null>(null);
+  const [grabando, setGrabando] = useState<{ inicio: number } | null>(null);
+  const [segundos, setSegundos] = useState(0);
+  const [arrastrando, setArrastrando] = useState(false);
   const mensajesRef = useRef<HTMLDivElement | null>(null);
   const cajaRef = useRef<HTMLTextAreaElement | null>(null);
+  const fotoRef = useRef<HTMLInputElement | null>(null);
+  const documentoRef = useRef<HTMLInputElement | null>(null);
+  const camaraRef = useRef<HTMLInputElement | null>(null);
+  const grabadora = useRef<{ recorder: MediaRecorder; partes: Blob[]; stream: MediaStream; ext: string; mime: string; cancelado: boolean } | null>(null);
   const ultimoConteo = useRef(0);
   const abiertoRef = useRef<string | null>(null);
 
@@ -188,6 +333,26 @@ export function ChatsWhatsapp({ onCerrar }: Props) {
     }
   }
 
+  function quitarAdjunto() {
+    setAdjunto((a) => {
+      if (a) URL.revokeObjectURL(a.url);
+      return null;
+    });
+  }
+
+  function elegirArchivo(archivo: File | undefined | null) {
+    if (!archivo) return;
+    if (archivo.size > 25 * 1024 * 1024) {
+      setErrorEnvio('El archivo pesa más de 25 MB.');
+      return;
+    }
+    quitarAdjunto();
+    setAdjunto({ archivo, url: URL.createObjectURL(archivo) });
+    setVerAdjuntar(false);
+    setVerEmojis(false);
+    cajaRef.current?.focus();
+  }
+
   useEffect(() => {
     cargarLista();
     const t = window.setInterval(() => !document.hidden && cargarLista(), REFRESCO_LISTA_MS);
@@ -199,6 +364,9 @@ export function ChatsWhatsapp({ onCerrar }: Props) {
     setAbierto(null);
     setErrorEnvio(null);
     setTexto('');
+    setRespondiendo(null);
+    setMenuMensaje(null);
+    quitarAdjunto();
     ultimoConteo.current = 0;
     if (!abiertoId) return;
     cargarChat(abiertoId).then(() => cargarLista());
@@ -221,24 +389,136 @@ export function ChatsWhatsapp({ onCerrar }: Props) {
     if (!caja) return;
     caja.style.height = 'auto';
     caja.style.height = `${Math.min(caja.scrollHeight, 140)}px`;
-  }, [texto, abierto?.chat.id]);
+  }, [texto, abierto?.chat.id, adjunto]);
+
+  // Contador mientras se graba un audio.
+  useEffect(() => {
+    if (!grabando) return;
+    const t = window.setInterval(() => setSegundos(Math.floor((Date.now() - grabando.inicio) / 1000)), 250);
+    return () => window.clearInterval(t);
+  }, [grabando]);
+
+  // Cierra menus al tocar fuera; al salir de la pantalla, suelta el microfono.
+  useEffect(() => {
+    const cerrar = () => {
+      setMenuMensaje(null);
+      setVerAdjuntar(false);
+    };
+    document.addEventListener('click', cerrar);
+    return () => {
+      document.removeEventListener('click', cerrar);
+      grabadora.current?.stream.getTracks().forEach((t) => t.stop());
+    };
+  }, []);
+
+  async function trasEnviar() {
+    setTexto('');
+    setRespondiendo(null);
+    quitarAdjunto();
+    if (abiertoId) await cargarChat(abiertoId);
+    cargarLista();
+  }
 
   async function enviar() {
+    if (!abiertoId || enviando) return;
     const limpio = texto.trim();
-    if (!abiertoId || !limpio || enviando) return;
+    if (!limpio && !adjunto) return;
     setEnviando(true);
     setErrorEnvio(null);
+    setVerEmojis(false);
     try {
-      await enviarMensajeWhatsapp(abiertoId, limpio);
-      setTexto('');
-      await cargarChat(abiertoId);
-      cargarLista();
+      if (adjunto) {
+        await enviarArchivoWhatsapp(abiertoId, adjunto.archivo, adjunto.archivo.name, { texto: limpio, respondeA: respondiendo?.id });
+      } else {
+        await enviarMensajeWhatsapp(abiertoId, limpio, respondiendo?.id);
+      }
+      await trasEnviar();
       cajaRef.current?.focus();
     } catch (err: any) {
       setErrorEnvio(err?.error || 'WhatsApp no aceptó el mensaje.');
     } finally {
       setEnviando(false);
     }
+  }
+
+  async function empezarGrabacion() {
+    const formato = formatoGrabacion();
+    if (!formato || !navigator.mediaDevices?.getUserMedia) {
+      setErrorEnvio('Este navegador no puede grabar audios para WhatsApp. Usa Chrome o Safari actualizados.');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream, { mimeType: formato.mime });
+      const g = { recorder, partes: [] as Blob[], stream, ext: formato.ext, mime: formato.mime.split(';')[0]!, cancelado: false };
+      recorder.ondataavailable = (e) => e.data.size && g.partes.push(e.data);
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        grabadora.current = null;
+        setGrabando(null);
+        if (g.cancelado || !abiertoRef.current) return;
+        const audio = new Blob(g.partes, { type: g.mime });
+        if (audio.size < 1000) return; // un toque sin grabar nada
+        setEnviando(true);
+        try {
+          await enviarArchivoWhatsapp(abiertoRef.current, audio, `nota-de-voz.${g.ext}`, { notaDeVoz: true, respondeA: respondiendo?.id });
+          await trasEnviar();
+        } catch (err: any) {
+          setErrorEnvio(err?.error || 'WhatsApp no aceptó el audio.');
+        } finally {
+          setEnviando(false);
+        }
+      };
+      grabadora.current = g;
+      recorder.start();
+      setSegundos(0);
+      setGrabando({ inicio: Date.now() });
+      setErrorEnvio(null);
+    } catch {
+      setErrorEnvio('No se pudo usar el micrófono. Revisa que el navegador tenga permiso.');
+    }
+  }
+
+  function terminarGrabacion(cancelar: boolean) {
+    const g = grabadora.current;
+    if (!g) return;
+    g.cancelado = cancelar;
+    g.recorder.stop();
+  }
+
+  async function reaccionar(m: MensajeChat, emoji: string) {
+    if (!abiertoId) return;
+    setMenuMensaje(null);
+    try {
+      await reaccionarWhatsapp(abiertoId, m.id, emoji);
+      await cargarChat(abiertoId);
+    } catch (err: any) {
+      setErrorEnvio(err?.error || 'WhatsApp no aceptó la reacción.');
+    }
+  }
+
+  function insertarEmoji(e: string) {
+    const caja = cajaRef.current;
+    if (!caja) {
+      setTexto((t) => t + e);
+      return;
+    }
+    const inicio = caja.selectionStart ?? texto.length;
+    const fin = caja.selectionEnd ?? texto.length;
+    const nuevo = texto.slice(0, inicio) + e + texto.slice(fin);
+    setTexto(nuevo);
+    requestAnimationFrame(() => {
+      caja.focus();
+      caja.setSelectionRange(inicio + e.length, inicio + e.length);
+    });
+  }
+
+  function irAMensaje(id: string) {
+    const el = document.getElementById(`msg-${id}`);
+    if (!el) return;
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    el.classList.add('resaltado');
+    window.setTimeout(() => el.classList.remove('resaltado'), 1500);
   }
 
   const filtro = busqueda.trim().toLowerCase();
@@ -252,6 +532,11 @@ export function ChatsWhatsapp({ onCerrar }: Props) {
   const horasRestantes = abierto?.chat.ventanaHasta
     ? (new Date(abierto.chat.ventanaHasta).getTime() - Date.now()) / 3_600_000
     : 0;
+  const porWaId = new Map((abierto?.mensajes ?? []).filter((m) => m.waId).map((m) => [m.waId!, m]));
+  const nombreCliente = abierto ? nombreChat(abierto.chat) : '';
+  const autorDe = (m: MensajeChat) => (m.entrante ? nombreCliente : 'Tú');
+  const hayAlgoQueEnviar = !!texto.trim() || !!adjunto;
+  const tipoAdjunto = adjunto?.archivo.type ?? '';
 
   return (
     <div className="wa-pantalla">
@@ -301,7 +586,23 @@ export function ChatsWhatsapp({ onCerrar }: Props) {
           </div>
         </aside>
 
-        <section className="wa-chat">
+        <section
+          className={`wa-chat ${arrastrando ? 'arrastrando' : ''}`}
+          onDragOver={(e) => {
+            if (!ventanaAbierta || !e.dataTransfer.types.includes('Files')) return;
+            e.preventDefault();
+            setArrastrando(true);
+          }}
+          onDragLeave={(e) => {
+            if (e.currentTarget === e.target) setArrastrando(false);
+          }}
+          onDrop={(e) => {
+            if (!ventanaAbierta) return;
+            e.preventDefault();
+            setArrastrando(false);
+            elegirArchivo(e.dataTransfer.files?.[0]);
+          }}
+        >
           {!abiertoId ? (
             <div className="wa-portada">
               <div className="wa-portada-icono">💬</div>
@@ -316,9 +617,9 @@ export function ChatsWhatsapp({ onCerrar }: Props) {
                 <button className="wa-boton-icono wa-volver" onClick={() => setAbiertoId(null)} aria-label="Volver a la lista">
                   ←
                 </button>
-                <Avatar nombre={nombreChat(abierto.chat)} telefono={abierto.chat.telefono} grande />
+                <Avatar nombre={nombreCliente} telefono={abierto.chat.telefono} grande />
                 <div className="wa-chat-titulo">
-                  <strong>{nombreChat(abierto.chat)}</strong>
+                  <strong>{nombreCliente}</strong>
                   <span>
                     {telefonoLegible(abierto.chat.telefono)}
                     {abierto.chat.cliente ? ' · Cliente registrado' : ' · No está registrado como cliente'}
@@ -333,14 +634,32 @@ export function ChatsWhatsapp({ onCerrar }: Props) {
                   const fecha = new Date(m.enviadoEn);
                   const nuevoDia = !previo || !mismoDia(new Date(previo.enviadoEn), fecha);
                   const primera = nuevoDia || !previo || previo.entrante !== m.entrante;
+                  const citado = m.contextoWaId ? porWaId.get(m.contextoWaId) ?? null : null;
                   return (
                     <Fragment key={m.id}>
                       {nuevoDia && <div className="wa-dia">{etiquetaDia(fecha)}</div>}
-                      <Burbuja m={m} primeraDelGrupo={primera} />
+                      <Burbuja
+                        m={m}
+                        primeraDelGrupo={primera}
+                        citado={citado}
+                        autorCitado={citado ? autorDe(citado) : ''}
+                        menuAbierto={menuMensaje === m.id}
+                        onMenu={() => setMenuMensaje((actual) => (actual === m.id ? null : m.id))}
+                        onResponder={() => {
+                          if (!ventanaAbierta) return;
+                          setRespondiendo(m);
+                          setMenuMensaje(null);
+                          cajaRef.current?.focus();
+                        }}
+                        onReaccionar={(e) => reaccionar(m, e)}
+                        onIrACita={() => citado && irAMensaje(citado.id)}
+                      />
                     </Fragment>
                   );
                 })}
               </div>
+
+              {arrastrando && <div className="wa-soltar">Suelta el archivo para mandarlo</div>}
 
               {errorEnvio && (
                 <div className="wa-aviso" onClick={() => setErrorEnvio(null)}>
@@ -351,36 +670,131 @@ export function ChatsWhatsapp({ onCerrar }: Props) {
               {ventanaAbierta ? (
                 <footer className="wa-escribir">
                   {horasRestantes < 3 && (
-                    <div className="wa-ventana">
-                      Puedes contestarle hasta las {hora(abierto.chat.ventanaHasta!)}
+                    <div className="wa-ventana">Puedes contestarle hasta las {hora(abierto.chat.ventanaHasta!)}</div>
+                  )}
+
+                  {respondiendo && (
+                    <div className="wa-respondiendo">
+                      <div className="wa-cita fija">
+                        <strong>{autorDe(respondiendo)}</strong>
+                        <span>{textoDeCita(respondiendo)}</span>
+                      </div>
+                      <button className="wa-boton-icono" onClick={() => setRespondiendo(null)} aria-label="No responder a ese mensaje">
+                        ✕
+                      </button>
                     </div>
                   )}
-                  <div className="wa-escribir-fila">
-                    <textarea
-                      ref={cajaRef}
-                      rows={1}
-                      placeholder="Escribe un mensaje"
-                      value={texto}
-                      onChange={(e) => setTexto(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' && !e.shiftKey && window.matchMedia('(min-width: 900px)').matches) {
-                          e.preventDefault();
-                          enviar();
-                        }
-                      }}
-                    />
-                    <button
-                      className="wa-enviar"
-                      onClick={enviar}
-                      disabled={enviando || !texto.trim()}
-                      aria-label="Enviar"
-                      title="Enviar"
-                    >
-                      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
-                        <path fill="currentColor" d="M3.4 20.4l17.45-7.48a1 1 0 000-1.84L3.4 3.6a.993.993 0 00-1.39.91L2 9.12c0 .5.37.93.87.99L17 12 2.87 13.88c-.5.07-.87.5-.87 1l.01 4.61c0 .71.73 1.2 1.39.91z" />
-                      </svg>
-                    </button>
-                  </div>
+
+                  {adjunto && (
+                    <div className="wa-adjunto">
+                      {tipoAdjunto.startsWith('image/') ? (
+                        <img src={adjunto.url} alt="Vista previa" />
+                      ) : tipoAdjunto.startsWith('video/') ? (
+                        <video src={adjunto.url} muted />
+                      ) : (
+                        <span className="wa-adjunto-icono">📄</span>
+                      )}
+                      <div className="wa-adjunto-datos">
+                        <strong>{adjunto.archivo.name}</strong>
+                        <span>
+                          {(adjunto.archivo.size / 1024 / 1024).toFixed(1)} MB
+                          {tipoAdjunto.startsWith('image/') || tipoAdjunto.startsWith('video/') ? ' · Escribe un pie de foto si quieres' : ''}
+                        </span>
+                      </div>
+                      <button className="wa-boton-icono" onClick={quitarAdjunto} aria-label="Quitar archivo">
+                        ✕
+                      </button>
+                    </div>
+                  )}
+
+                  {verEmojis && <PanelEmojis onElegir={insertarEmoji} />}
+
+                  {grabando ? (
+                    <div className="wa-escribir-fila wa-grabando">
+                      <button className="wa-boton-icono" onClick={() => terminarGrabacion(true)} aria-label="Cancelar audio" title="Cancelar">
+                        {Icono.basura}
+                      </button>
+                      <span className="wa-grabando-punto" />
+                      <span className="wa-grabando-tiempo">{duracion(segundos)}</span>
+                      <span className="wa-grabando-texto">Grabando audio...</span>
+                      <button className="wa-enviar" onClick={() => terminarGrabacion(false)} aria-label="Enviar audio" title="Enviar audio">
+                        {Icono.enviar}
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="wa-escribir-fila">
+                      <button
+                        className={`wa-boton-icono ${verEmojis ? 'activo' : ''}`}
+                        onClick={() => setVerEmojis((v) => !v)}
+                        aria-label="Emojis"
+                        title="Emojis"
+                      >
+                        {Icono.emoji}
+                      </button>
+                      <div className="wa-adjuntar">
+                        <button
+                          className={`wa-boton-icono ${verAdjuntar ? 'activo' : ''}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setVerAdjuntar((v) => !v);
+                          }}
+                          aria-label="Adjuntar"
+                          title="Adjuntar"
+                        >
+                          {Icono.clip}
+                        </button>
+                        {verAdjuntar && (
+                          <div className="wa-menu-adjuntar" onClick={(e) => e.stopPropagation()}>
+                            <button onClick={() => fotoRef.current?.click()}>
+                              <span style={{ background: '#007bfc' }}>🖼️</span> Fotos y videos
+                            </button>
+                            <button onClick={() => camaraRef.current?.click()}>
+                              <span style={{ background: '#ff2e74' }}>📷</span> Cámara
+                            </button>
+                            <button onClick={() => documentoRef.current?.click()}>
+                              <span style={{ background: '#7f66ff' }}>📄</span> Documento
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                      <input ref={fotoRef} type="file" accept="image/*,video/*" hidden onChange={(e) => { elegirArchivo(e.target.files?.[0]); e.target.value = ''; }} />
+                      <input ref={camaraRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { elegirArchivo(e.target.files?.[0]); e.target.value = ''; }} />
+                      <input ref={documentoRef} type="file" hidden onChange={(e) => { elegirArchivo(e.target.files?.[0]); e.target.value = ''; }} />
+                      <textarea
+                        ref={cajaRef}
+                        rows={1}
+                        placeholder={adjunto ? 'Añade un comentario' : 'Escribe un mensaje'}
+                        value={texto}
+                        onChange={(e) => setTexto(e.target.value)}
+                        onPaste={(e) => {
+                          const archivo = e.clipboardData.files?.[0];
+                          if (archivo) {
+                            e.preventDefault();
+                            elegirArchivo(archivo);
+                          }
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && !e.shiftKey && window.matchMedia('(min-width: 900px)').matches) {
+                            e.preventDefault();
+                            enviar();
+                          }
+                          if (e.key === 'Escape') {
+                            setRespondiendo(null);
+                            setVerEmojis(false);
+                          }
+                        }}
+                      />
+                      {hayAlgoQueEnviar ? (
+                        <button className="wa-enviar" onClick={enviar} disabled={enviando} aria-label="Enviar" title="Enviar">
+                          {enviando ? <span className="wa-girando" /> : Icono.enviar}
+                        </button>
+                      ) : (
+                        <button className="wa-enviar" onClick={empezarGrabacion} disabled={enviando} aria-label="Grabar audio" title="Grabar audio">
+                          {enviando ? <span className="wa-girando" /> : Icono.mic}
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </footer>
               ) : (
                 <footer className="wa-escribir">

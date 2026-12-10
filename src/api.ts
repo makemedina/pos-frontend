@@ -2786,6 +2786,11 @@ export interface MensajeChat {
   estado: string | null;
   error: string | null;
   usuarioNombre: string | null;
+  waId: string | null;
+  // wamid del mensaje al que responde (para mostrar la cita).
+  contextoWaId: string | null;
+  reaccionCliente: string | null;
+  reaccionNegocio: string | null;
   enviadoEn: string;
 }
 
@@ -2814,11 +2819,11 @@ export async function abrirChatWhatsapp(id: string): Promise<ChatAbierto> {
   return data;
 }
 
-export async function enviarMensajeWhatsapp(id: string, texto: string): Promise<MensajeChat> {
+export async function enviarMensajeWhatsapp(id: string, texto: string, respondeA?: string | null): Promise<MensajeChat> {
   const res = await fetch(`${API_URL}/whatsapp/chats/${encodeURIComponent(id)}/mensajes`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...headerAuth() },
-    body: JSON.stringify({ texto }),
+    body: JSON.stringify({ texto, respondeA: respondeA ?? null }),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw { ...data, status: res.status };
@@ -2830,4 +2835,40 @@ export async function mediaWhatsappUrl(mediaId: string): Promise<string> {
   const res = await fetch(`${API_URL}/whatsapp/media/${encodeURIComponent(mediaId)}`, { headers: headerAuth() });
   if (!res.ok) throw new Error('No se pudo cargar el archivo.');
   return URL.createObjectURL(await res.blob());
+}
+
+/** Foto, video, documento o nota de voz. */
+export async function enviarArchivoWhatsapp(
+  id: string,
+  archivo: Blob,
+  nombre: string,
+  opciones: { texto?: string; respondeA?: string | null; notaDeVoz?: boolean } = {},
+): Promise<MensajeChat> {
+  const form = new FormData();
+  form.append('archivo', archivo, nombre);
+  if (opciones.texto) form.append('texto', opciones.texto);
+  if (opciones.respondeA) form.append('respondeA', opciones.respondeA);
+  if (opciones.notaDeVoz) form.append('notaDeVoz', '1');
+  const res = await fetch(`${API_URL}/whatsapp/chats/${encodeURIComponent(id)}/archivo`, {
+    method: 'POST',
+    headers: headerAuth(),
+    body: form,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw { ...data, status: res.status };
+  return data;
+}
+
+/** Pone una reaccion (emoji) a un mensaje; con '' se quita. */
+export async function reaccionarWhatsapp(chatId: string, mensajeId: string, emoji: string): Promise<void> {
+  const res = await fetch(
+    `${API_URL}/whatsapp/chats/${encodeURIComponent(chatId)}/mensajes/${encodeURIComponent(mensajeId)}/reaccion`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headerAuth() },
+      body: JSON.stringify({ emoji }),
+    },
+  );
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw { ...data, status: res.status };
 }
