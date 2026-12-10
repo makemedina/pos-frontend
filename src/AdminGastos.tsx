@@ -98,6 +98,8 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
 
   // 'menu' = los dos botones (Registrar / Histórico) al entrar a Gastos.
   const [pestana, setPestana] = useState<'menu' | 'registrar' | 'historico'>('menu');
+  // A donde regresar al guardar o salir del registro (menu o historico).
+  const [origenRegistro, setOrigenRegistro] = useState<'menu' | 'historico'>('menu');
   const [paso, setPaso] = useState<PasoRegistro>('categoria');
   const [automoviles, setAutomoviles] = useState<Automovil[]>([]);
   const [automovilId, setAutomovilId] = useState('');
@@ -378,7 +380,7 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
       if (!res.ok) throw new Error(data.error || 'No se pudo guardar');
       setMensaje(`Gasto registrado.${avisoCortesRecalculados([data.corteRecalculado])}`);
       reiniciarRegistro();
-      setPestana('menu');
+      setPestana(origenRegistro);
       setFecha(formatDateInput(new Date()));
       setProveedorElegido(null);
       if (previaFoto) URL.revokeObjectURL(previaFoto);
@@ -413,15 +415,16 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
     setPreviaFoto(null);
   }
 
-  function empezarRegistro() {
+  function empezarRegistro(desde: 'menu' | 'historico' = 'menu') {
     reiniciarRegistro();
+    setOrigenRegistro(desde);
     setPestana('registrar');
   }
 
   function pasoAnterior() {
     const i = pasosActivos.indexOf(paso);
     if (i <= 0) {
-      setPestana('menu');
+      setPestana(origenRegistro);
       return;
     }
     setMostrarNuevaCategoria(false);
@@ -551,6 +554,15 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
         <div className="fila-entre-centro">
           <h2>Gastos</h2>
           <div className="fila-gap-8">
+            {pestana === 'historico' && (
+              <button
+                onClick={() => empezarRegistro('historico')}
+                title="Registrar un gasto nuevo"
+                style={{ background: 'var(--acento-solido)', color: 'var(--sobre-acento)', fontWeight: 600 }}
+              >
+                + Nuevo gasto
+              </button>
+            )}
             {pestana === 'historico' && <button onClick={exportar}><Icono nombre="tabla" size={16} /> Exportar Excel</button>}
             <button onClick={onCerrar}>Cerrar</button>
           </div>
@@ -560,7 +572,7 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
 
         {pestana === 'menu' && (
           <div className="grid-menu">
-            <div className="tarjeta-menu" onClick={empezarRegistro}>
+            <div className="tarjeta-menu" onClick={() => empezarRegistro()}>
               <div className="icono-menu" style={{ background: '#b8892f' }}><Icono nombre="cartera" size={22} /></div>
               <div>
                 <p className="titulo-menu">Registrar gasto</p>
