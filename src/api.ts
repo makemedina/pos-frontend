@@ -1618,6 +1618,8 @@ export interface ResumenCorteDia {
     detalle: DepositoDetalleCorte[];
   };
   cartera: number;
+  // Parte de cartera que ya es vencida (sigue sumando en la balanza).
+  carteraVencida?: number;
   cuentasPorPagar: number;
   facturasPendientesPorProveedor: FacturaPendientePorProveedor[];
   saldoBancoSistema: number;
@@ -2247,6 +2249,8 @@ export interface NotaCartera {
   total: number;
   saldoPendiente: number;
   estadoPago: string;
+  // Cartera vencida: +1 año o saldo heredado (sin productos).
+  vencida?: boolean;
 }
 
 export interface PagoNota {
@@ -2284,8 +2288,8 @@ export async function obtenerComprobantePagoPorGrupo(grupoPagoId: string): Promi
   return data;
 }
 
-export async function obtenerResumenCartera(): Promise<ClienteCartera[]> {
-  const res = await fetch(`${API_URL}/cartera/clientes`, { headers: headerAuth() });
+export async function obtenerResumenCartera(vencida = false): Promise<ClienteCartera[]> {
+  const res = await fetch(`${API_URL}/cartera/${vencida ? 'vencida' : 'clientes'}`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
     throw new Error(data.error || 'No se pudo cargar la cartera');

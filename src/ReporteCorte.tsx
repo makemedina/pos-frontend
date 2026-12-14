@@ -690,7 +690,14 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
           </div>
           <div>Efectivo{!yaGuardado && ' (lo que vas escribiendo)'}: {formatoMoneda(efectivoUsado)}</div>
           <div>Banco{!yaGuardado && ' (lo que vas escribiendo)'}: {formatoMoneda(bancoUsado)}</div>
-          {!yaGuardado && <div>Cartera por cobrar: {formatoMoneda(resumen.cartera)}</div>}
+          {!yaGuardado && (
+            <div>
+              Cartera por cobrar: {formatoMoneda(resumen.cartera)}
+              {!!resumen.carteraVencida && (
+                <span className="t-tenue"> (de la cual vencida: {formatoMoneda(resumen.carteraVencida)})</span>
+              )}
+            </div>
+          )}
           <div>Valor de inventario: {formatoMoneda(yaGuardado ? yaGuardado.valorInventario! : resumen.valorInventario!)}</div>
           {!yaGuardado && <div>Cuentas por pagar: {formatoMoneda(resumen.cuentasPorPagar)}</div>}
           <div style={{ fontWeight: 700, fontSize: 16 }}>

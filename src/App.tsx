@@ -92,6 +92,7 @@ type Pantalla =
   | 'cotizacionesPendientes'
   | 'compra'
   | 'cartera'
+  | 'carteraVencida'
   | 'notasAntiguas'
   | 'pagosRecibidos'
   | 'cuentas'
@@ -149,7 +150,7 @@ const OPCIONES_MENU: OpcionMenu[] = [
   { pantalla: 'clientes', icono: 'clientes', titulo: 'Clientes', descripcion: 'Lista de clientes: alta, edición y datos', color: '#ab6f47' },
   { pantalla: 'chats', icono: 'telefono', titulo: 'Chats de WhatsApp', descripcion: 'Mensajes del número de los anuncios', color: '#1f8f4e' },
   { pantalla: 'prospectos', icono: 'objetivo', titulo: 'Prospectos', descripcion: 'Posibles clientes: bitácora y seguimientos', color: '#8a5a6e' },
-  { pantalla: 'clientesMenu', icono: 'cobranza', titulo: 'Cobranza', descripcion: 'Cartera, notas antiguas y llamadas', color: '#4f7a5f' },
+  { pantalla: 'clientesMenu', icono: 'cobranza', titulo: 'Cobranza', descripcion: 'Cartera, cartera vencida, notas antiguas y llamadas', color: '#4f7a5f' },
   { pantalla: 'proveedoresMenu', icono: 'proveedores', titulo: 'Proveedores', descripcion: 'Compras, facturas y cuentas por pagar', color: '#3f6b73' },
   { pantalla: 'inventarioMenu', icono: 'inventario', titulo: 'Inventario', descripcion: 'Productos, stock y movimientos', color: '#6b7f4e' },
   { pantalla: 'finanzasMenu', icono: 'finanzas', titulo: 'Finanzas', descripcion: 'Corte, gastos y estadísticas', color: '#b8892f' },
@@ -163,6 +164,7 @@ const OPCIONES_MENU: OpcionMenu[] = [
 const SECCION_DE_PANTALLA: Partial<Record<Pantalla, Pantalla>> = {
   catalogo: 'inicio',
   cartera: 'clientesMenu',
+  carteraVencida: 'clientesMenu',
   notasAntiguas: 'clientesMenu',
   pagosRecibidos: 'clientesMenu',
   llamadasHoy: 'clientesMenu',
@@ -199,6 +201,7 @@ function puedeVer(pantalla: Pantalla, usuario: UsuarioSesion): boolean {
     case 'compra':
       return !!usuario.permisos?.puedeRegistrarCompras;
     case 'cartera':
+    case 'carteraVencida':
     case 'notasAntiguas':
     case 'pagosRecibidos':
     case 'cuentas':
@@ -902,6 +905,7 @@ export default function App() {
       return renderSubmenu('Cobranza', [
         { pantalla: 'clientes', icono: 'clientes', titulo: 'Clientes', descripcion: 'Alta, edición y datos', clase: 'boton-flotante-cartera' },
         { pantalla: 'cartera', icono: 'cobranza', titulo: 'Cartera (cuentas por cobrar)', descripcion: 'Clientes con saldo pendiente', clase: 'boton-flotante-cartera' },
+        { pantalla: 'carteraVencida', icono: 'reloj', titulo: 'Cartera vencida', descripcion: 'Notas de más de 1 año y saldos heredados', clase: 'boton-flotante-historial' },
         { pantalla: 'notasAntiguas', icono: 'calendario', titulo: 'Notas antiguas', descripcion: 'Notas con más de 7 días sin liquidarse', clase: 'boton-flotante-cartera' },
         { pantalla: 'pagosRecibidos', icono: 'documento', titulo: 'Pagos recibidos', descripcion: 'Detalle de cobranza: cada pago, a qué nota y cuándo', clase: 'boton-flotante-cartera' },
         { pantalla: 'llamadasHoy', icono: 'telefono', titulo: 'Llamadas de hoy', descripcion: 'A quién hablarle hoy para ofrecer producto', clase: 'boton-flotante-cartera' },
@@ -955,6 +959,9 @@ export default function App() {
     }
     if (pantallaActiva === 'cartera') {
       return <AdminCartera onCerrar={() => abrirPantalla('clientesMenu')} />;
+    }
+    if (pantallaActiva === 'carteraVencida') {
+      return <AdminCartera key="vencida" vencida onCerrar={() => abrirPantalla('clientesMenu')} />;
     }
     if (pantallaActiva === 'notasAntiguas') {
       return <AdminNotasAntiguas onCerrar={() => abrirPantalla('clientesMenu')} />;

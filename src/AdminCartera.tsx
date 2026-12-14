@@ -34,6 +34,8 @@ import {
 
 interface Props {
   onCerrar: () => void;
+  // Cartera vencida: misma pantalla, pero solo notas de +1 año o saldo heredado.
+  vencida?: boolean;
 }
 
 type Nivel = 'clientes' | 'notas' | 'pagos' | 'historialPagos';
@@ -41,7 +43,14 @@ type Nivel = 'clientes' | 'notas' | 'pagos' | 'historialPagos';
 const ELEMENT_ID_REPORTE_CARTERA = 'cartera-reporte';
 const ELEMENT_ID_REPORTE_NOTAS_CLIENTE = 'cartera-notas-cliente-reporte';
 
-export function AdminCartera({ onCerrar }: Props) {
+export function AdminCartera({ onCerrar, vencida = false }: Props) {
+  // Cada modo muestra solo sus notas: Cartera las vigentes (y pagadas) y
+  // Cartera vencida solo las vencidas (ver whereNotaVencida en el backend).
+  async function notasDelCliente(clienteId: string, incluirPagadas: boolean) {
+    const lista = await obtenerNotasCliente(clienteId, incluirPagadas);
+    return lista.filter((n) => !!n.vencida === vencida);
+  }
+
   const [nivel, setNivel] = useState<Nivel>('clientes');
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [busquedaCartera, setBusquedaCartera] = useState('');
@@ -148,7 +157,7 @@ export function AdminCartera({ onCerrar }: Props) {
   async function cargarClientes() {
     setCargando(true);
     try {
-      const data = await obtenerResumenCartera();
+      const data = await obtenerResumenCartera(vencida);
       setClientes(data);
     } catch {
       setMensaje('No se pudo cargar la cartera.');
@@ -165,7 +174,7 @@ export function AdminCartera({ onCerrar }: Props) {
     setNivel('notas');
     setCargando(true);
     try {
-      const data = await obtenerNotasCliente(c.id, false);
+      const data = await notasDelCliente(c.id, false);
       setNotas(data);
     } catch {
       setMensaje('No se pudieron cargar las notas de este cliente.');
@@ -178,7 +187,7 @@ export function AdminCartera({ onCerrar }: Props) {
     if (!clienteElegido) return;
     setCargando(true);
     try {
-      const data = await obtenerNotasCliente(clienteElegido.id, verPagadas);
+      const data = await notasDelCliente(clienteElegido.id, verPagadas);
       setNotas(data);
     } catch {
       setMensaje('No se pudieron cargar las notas de este cliente.');
@@ -503,7 +512,7 @@ export function AdminCartera({ onCerrar }: Props) {
       // por el resultado del pago en vez de dejar la nota en null (eso
       // rompia la pantalla mostrando "Venta #undefined").
       const [notaData, pagosData] = await Promise.all([
-        obtenerNotasCliente(clienteElegido!.id, verPagadas),
+        notasDelCliente(clienteElegido!.id, verPagadas),
         obtenerPagosDeNota(notaElegida.id),
       ]);
       const saldoNotaRestante = Number(resultado.saldoNotaRestante ?? 0);
@@ -552,7 +561,7 @@ export function AdminCartera({ onCerrar }: Props) {
       setAutorizadoPorTelefonoPago('');
       setAutorizadoPinPago('');
       const [notaData, pagosData] = await Promise.all([
-        obtenerNotasCliente(clienteElegido.id, verPagadas),
+        notasDelCliente(clienteElegido.id, verPagadas),
         obtenerPagosDeNota(notaElegida.id),
       ]);
       const notaActualizada = notaData.find((n) => n.id === notaElegida.id) ?? null;
@@ -588,7 +597,7 @@ export function AdminCartera({ onCerrar }: Props) {
       // cada cliente con deuda y se piden sus notas una por una.
       const clientesConDeuda = clientes.filter((c) => c.saldoTotal > 0);
       const listasDeNotas = await Promise.all(
-        clientesConDeuda.map((c) => obtenerNotasCliente(c.id, false))
+        clientesConDeuda.map((c) => notasDelCliente(c.id, false))
       );
 
       const filas = clientesConDeuda.flatMap((c, idx) =>
@@ -603,7 +612,7 @@ export function AdminCartera({ onCerrar }: Props) {
         }))
       );
 
-      await exportarAExcel(filas, 'cartera-notas-pendientes');
+      await exportarAExcel(filas, vencida ? 'cartera-vencida-notas' : 'cartera-notas-pendientes');
     } catch {
       setMensaje('No se pudo generar el reporte de cartera.');
     } finally {
@@ -757,7 +766,7 @@ export function AdminCartera({ onCerrar }: Props) {
       <div className="contenido-pantalla contenido-760">
         <div className="fila-entre-centro">
           <h2>
-            {nivel === 'clientes' && 'Cartera'}
+            {nivel === 'clientes' && (vencida ? 'Cartera vencida' : 'Cartera')}
             {nivel === 'notas' && `Notas de ${clienteElegido?.nombre}`}
             {nivel === 'pagos' && `Venta #${notaElegida?.folio}`}
             {nivel === 'historialPagos' && `Pagos de ${clienteElegido?.nombre}`}
@@ -822,6 +831,12 @@ export function AdminCartera({ onCerrar }: Props) {
         {/* ---------- NIVEL 1: CLIENTES ---------- */}
         {!cargando && nivel === 'clientes' && (
           <>
+            {vencida && (
+              <p className="t-tenue-13-m0">
+                Notas a crédito con más de 1 año sin liquidarse y saldos heredados de antes del sistema. Se les
+                puede seguir abonando; siguen contando en el saldo del cliente y en el corte.
+              </p>
+            )}
             <input
               className="buscador"
               placeholder="Buscar por cliente, teléfono o importe"
@@ -876,7 +891,7 @@ export function AdminCartera({ onCerrar }: Props) {
                     fontWeight: 700,
                   }}
                 >
-                  <span>{busquedaCartera.trim() || ocultarSinSaldo ? 'Total filtrado' : 'Total en cartera'}</span>
+                  <span>{busquedaCartera.trim() || ocultarSinSaldo ? 'Total filtrado' : vencida ? 'Total vencido' : 'Total en cartera'}</span>
                   <span>{formatoMoneda(totalCartera)}</span>
                 </div>
               )}
