@@ -1701,6 +1701,7 @@ textarea:focus {
 /* ---------- Pantalla de inicio (landing) ---------- */
 .inicio {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
 }
 
@@ -1796,4 +1797,144 @@ textarea:focus {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* Fichas de pendientes en Inicio: una por tipo, con vista previa */
+.inicio-fichas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+@media (min-width: 720px) {
+  .inicio-fichas {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.inicio-ficha {
+  min-width: 0;
+  --color-ficha: var(--acento-solido);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 16px;
+  border: none;
+  border-left: 5px solid var(--color-ficha);
+  border-radius: 16px;
+  background: var(--superficie);
+  color: var(--ios-label);
+  box-shadow: var(--sombra-tarjeta);
+  text-align: left;
+  font-weight: 400;
+  cursor: pointer;
+  transition: transform 0.15s var(--spring);
+}
+
+.inicio-ficha:active {
+  transform: scale(0.985);
+}
+
+.inicio-ficha-cabecera {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.inicio-ficha-icono {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  border-radius: 12px;
+  background: var(--color-ficha);
+  color: white;
+}
+
+.inicio-ficha-titulo {
+  flex: 1;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.inicio-ficha-total {
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--color-ficha);
+}
+
+.inicio-ficha-urgente .inicio-ficha-total::after {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 4px;
+  vertical-align: top;
+  border-radius: 50%;
+  background: #dc2626;
+}
+
+.inicio-ficha-filas {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--borde-suave);
+}
+
+.inicio-ficha-fila {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--borde-suave);
+}
+
+.inicio-ficha-fila-texto {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.inicio-ficha-principal,
+.inicio-ficha-secundario {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.inicio-ficha-principal {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.inicio-ficha-secundario {
+  font-size: 12px;
+  color: var(--ios-secondary-label);
+}
+
+.inicio-ficha-derecha {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.inicio-ficha-pie {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--ios-secondary-label);
+}
+
+.inicio-ficha-ver {
+  margin-left: auto;
+  font-weight: 600;
+  color: var(--color-ficha);
 }

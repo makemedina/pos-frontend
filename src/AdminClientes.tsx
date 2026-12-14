@@ -28,6 +28,7 @@ import { obtenerClientesCache } from './offline';
 
 interface Props {
   onCerrar: () => void;
+  onVerPendientes?: () => void;
   esAdmin: boolean;
   usuarioId: string;
 }
@@ -143,7 +144,7 @@ const DIAS_SEMANA = [
   { valor: 0, etiqueta: 'Dom' },
 ];
 
-export function AdminClientes({ onCerrar, esAdmin, usuarioId }: Props) {
+export function AdminClientes({ onCerrar, onVerPendientes, esAdmin, usuarioId }: Props) {
   const [filtro, setFiltro] = useState<Filtro>('todos');
   const [busquedaCliente, setBusquedaCliente] = useState('');
   // Switch entre clientes activos (compraron en el ultimo mes) e inactivos.
@@ -517,6 +518,7 @@ export function AdminClientes({ onCerrar, esAdmin, usuarioId }: Props) {
         <div className="fila-entre-centro">
           <h2>{cliente ? cliente.nombre : 'Clientes'}</h2>
           <div className="fila-gap-8">
+            {!clienteId && onVerPendientes && <button onClick={onVerPendientes}><Icono nombre="tarea" size={16} /> Pendientes</button>}
             {!clienteId && <button onClick={exportar}><Icono nombre="tabla" size={16} /> Exportar Excel</button>}
             <button onClick={clienteId ? volverALista : onCerrar}>
               {clienteId ? '← Clientes' : 'Cerrar'}

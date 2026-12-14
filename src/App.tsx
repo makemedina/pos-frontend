@@ -16,7 +16,9 @@ import {
   obtenerNotasAntiguas,
   obtenerLlamadasDeHoy,
   obtenerProspectosDeHoy,
+  obtenerPendientes,
   chatsNoLeidosWhatsapp,
+  listarChatsWhatsapp,
   obtenerSesionActual,
   hayTokenGuardado,
   type VarianteCatalogo,
@@ -60,7 +62,7 @@ import { AdminNotasAntiguas } from './AdminNotasAntiguas';
 import { AdminPagosRecibidos } from './AdminPagosRecibidos';
 import { AdminAnaliticaVentas } from './AdminAnaliticaVentas';
 import { AdminHistorialVentas } from './AdminHistorialVentas';
-import { Inicio } from './Inicio';
+import { Inicio, PREVIAS_VACIAS, type PreviasInicio } from './Inicio';
 import { AdminHistorialCortes } from './AdminHistorialCortes';
 import { AdminConfiguracion } from './AdminConfiguracion';
 import { AdminProspeccion } from './AdminProspeccion';
@@ -78,6 +80,7 @@ import {
   refrescarCacheOffline,
   sincronizarVentasPendientes,
   contarVentasPendientes,
+  obtenerVentasPendientes,
 } from './offline';
 import { VentasOffline } from './VentasOffline';
 
@@ -146,7 +149,7 @@ const OPCIONES_MENU: OpcionMenu[] = [
   { pantalla: 'clientes', icono: 'clientes', titulo: 'Clientes', descripcion: 'Lista de clientes: alta, edición y datos', color: '#ab6f47' },
   { pantalla: 'chats', icono: 'telefono', titulo: 'Chats de WhatsApp', descripcion: 'Mensajes del número de los anuncios', color: '#1f8f4e' },
   { pantalla: 'prospectos', icono: 'objetivo', titulo: 'Prospectos', descripcion: 'Posibles clientes: bitácora y seguimientos', color: '#8a5a6e' },
-  { pantalla: 'clientesMenu', icono: 'cobranza', titulo: 'Cobranza', descripcion: 'Cartera, notas antiguas, llamadas y pendientes', color: '#4f7a5f' },
+  { pantalla: 'clientesMenu', icono: 'cobranza', titulo: 'Cobranza', descripcion: 'Cartera, notas antiguas y llamadas', color: '#4f7a5f' },
   { pantalla: 'proveedoresMenu', icono: 'proveedores', titulo: 'Proveedores', descripcion: 'Compras, facturas y cuentas por pagar', color: '#3f6b73' },
   { pantalla: 'inventarioMenu', icono: 'inventario', titulo: 'Inventario', descripcion: 'Productos, stock y movimientos', color: '#6b7f4e' },
   { pantalla: 'finanzasMenu', icono: 'finanzas', titulo: 'Finanzas', descripcion: 'Corte, gastos y estadísticas', color: '#b8892f' },
@@ -163,7 +166,7 @@ const SECCION_DE_PANTALLA: Partial<Record<Pantalla, Pantalla>> = {
   notasAntiguas: 'clientesMenu',
   pagosRecibidos: 'clientesMenu',
   llamadasHoy: 'clientesMenu',
-  pendientes: 'clientesMenu',
+  pendientes: 'clientes',
   proveedores: 'proveedoresMenu',
   compra: 'proveedoresMenu',
   historialCompras: 'proveedoresMenu',
@@ -252,8 +255,7 @@ function puedeVer(pantalla: Pantalla, usuario: UsuarioSesion): boolean {
         puedeVer('clientes', usuario) ||
         puedeVer('cartera', usuario) ||
         puedeVer('notasAntiguas', usuario) ||
-        puedeVer('llamadasHoy', usuario) ||
-        puedeVer('pendientes', usuario)
+        puedeVer('llamadasHoy', usuario)
       );
     case 'proveedoresMenu':
       return (
@@ -335,6 +337,13 @@ export default function App() {
   // Mensajes sin leer en Chats de WhatsApp (numero de los anuncios).
   const [chatsNoLeidos, setChatsNoLeidos] = useState(0);
 
+  // Listas detras de cada contador, para la vista previa de las fichas de
+  // pendientes en la pantalla de inicio.
+  const [previasInicio, setPreviasInicio] = useState<PreviasInicio>(PREVIAS_VACIAS);
+  function guardarPrevia<K extends keyof PreviasInicio>(clave: K, lista: PreviasInicio[K]) {
+    setPreviasInicio((prev) => ({ ...prev, [clave]: lista }));
+  }
+
   // Prospecto a abrir directo al entrar a Prospectos (desde Llamadas de hoy).
   const [prospectoAbrirId, setProspectoAbrirId] = useState<string | null>(null);
   useEffect(() => {
@@ -366,6 +375,7 @@ export default function App() {
       cargarCatalogo();
       refrescarCacheOffline();
       cargarCotizacionesPendientesCount();
+      cargarPendientesHoy();
       if (usuario.rolBase === 'administrador' || usuario.permisos?.puedeVerCostos) {
         cargarLotesAntiguosCount();
       }
@@ -381,7 +391,16 @@ export default function App() {
   useEffect(() => {
     if (!usuario) return;
     const revisar = () => {
-      if (!document.hidden) chatsNoLeidosWhatsapp().then(setChatsNoLeidos).catch(() => {});
+      if (document.hidden) return;
+      chatsNoLeidosWhatsapp()
+        .then((total) => {
+          setChatsNoLeidos(total);
+          // La vista previa solo hace falta en inicio y si hay algo sin leer.
+          if (total > 0 && pantallaActiva === 'inicio') {
+            listarChatsWhatsapp().then((chats) => guardarPrevia('chats', chats)).catch(() => {});
+          }
+        })
+        .catch(() => {});
     };
     revisar();
     const t = window.setInterval(revisar, 60_000);
@@ -457,6 +476,7 @@ export default function App() {
     try {
       const pendientes = await obtenerCotizacionesPendientes();
       setCotizacionesPendientesCount(pendientes.length);
+      guardarPrevia('cotizaciones', pendientes);
     } catch {
       // Sin conexion: se deja el contador como estaba, no es critico.
     }
@@ -466,6 +486,7 @@ export default function App() {
     try {
       const lotes = await obtenerAntiguedadStock();
       setLotesAntiguosCount(lotes.filter((l) => l.critico).length);
+      guardarPrevia('lotes', lotes);
     } catch {
       // Sin conexion o sin permiso: se deja el contador como estaba.
     }
@@ -475,6 +496,7 @@ export default function App() {
     try {
       const clientes = await obtenerClientesEnRiesgo();
       setClientesEnRiesgoCount(clientes.length);
+      guardarPrevia('clientesRiesgo', clientes);
     } catch {
       // Sin conexion o sin permiso: se deja el contador como estaba.
     }
@@ -484,8 +506,21 @@ export default function App() {
     try {
       const notas = await obtenerNotasAntiguas();
       setNotasAntiguasCount(notas.length);
+      guardarPrevia('notas', notas);
     } catch {
       // Sin conexion o sin permiso: se deja el contador como estaba.
+    }
+  }
+
+  // Recordatorios/tareas (Pendientes) que ya tocan: de hoy o vencidos.
+  async function cargarPendientesHoy() {
+    try {
+      const ahora = new Date();
+      const hoy = `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, '0')}-${String(ahora.getDate()).padStart(2, '0')}`;
+      const todos = await obtenerPendientes(false);
+      guardarPrevia('pendientes', todos.filter((p) => !p.hecho && p.fecha.slice(0, 10) <= hoy));
+    } catch {
+      // Sin conexion: se deja como estaba.
     }
   }
 
@@ -494,6 +529,8 @@ export default function App() {
       // Cuenta tambien los prospectos con seguimiento para hoy o vencido.
       const [llamadas, prospectos] = await Promise.all([obtenerLlamadasDeHoy(), obtenerProspectosDeHoy().catch(() => [])]);
       setLlamadasPendientesHoyCount(llamadas.filter((l) => !l.hecha).length + prospectos.length);
+      guardarPrevia('llamadas', llamadas);
+      guardarPrevia('prospectosHoy', prospectos);
     } catch {
       // Sin conexion: se deja el contador como estaba.
     }
@@ -778,7 +815,15 @@ export default function App() {
     }
     if (pantalla === 'inicio') {
       cargarCotizacionesPendientesCount();
+      cargarPendientesHoy();
     }
+  }
+
+  // Pendientes se abre desde Inicio o desde Clientes; al cerrar regresa ahi.
+  const [regresoPendientes, setRegresoPendientes] = useState<Pantalla>('inicio');
+  function verPendientes(desde: Pantalla) {
+    setRegresoPendientes(desde);
+    abrirPantalla('pendientes');
   }
 
   function volverAlInicio() {
@@ -860,7 +905,6 @@ export default function App() {
         { pantalla: 'notasAntiguas', icono: 'calendario', titulo: 'Notas antiguas', descripcion: 'Notas con más de 7 días sin liquidarse', clase: 'boton-flotante-cartera' },
         { pantalla: 'pagosRecibidos', icono: 'documento', titulo: 'Pagos recibidos', descripcion: 'Detalle de cobranza: cada pago, a qué nota y cuándo', clase: 'boton-flotante-cartera' },
         { pantalla: 'llamadasHoy', icono: 'telefono', titulo: 'Llamadas de hoy', descripcion: 'A quién hablarle hoy para ofrecer producto', clase: 'boton-flotante-cartera' },
-        { pantalla: 'pendientes', icono: 'tarea', titulo: 'Pendientes', descripcion: 'Recordatorios y tareas programadas', clase: 'boton-flotante-cartera' },
       ]);
     }
     if (pantallaActiva === 'inventarioMenu') {
@@ -1025,7 +1069,14 @@ export default function App() {
       );
     }
     if (pantallaActiva === 'clientes') {
-      return <AdminClientes onCerrar={() => abrirPantalla('inicio')} esAdmin={usuario.rolBase === 'administrador'} usuarioId={usuario.id} />;
+      return (
+        <AdminClientes
+          onCerrar={() => abrirPantalla('inicio')}
+          onVerPendientes={() => verPendientes('clientes')}
+          esAdmin={usuario.rolBase === 'administrador'}
+          usuarioId={usuario.id}
+        />
+      );
     }
     if (pantallaActiva === 'llamadasHoy') {
       return (
@@ -1053,7 +1104,7 @@ export default function App() {
       );
     }
     if (pantallaActiva === 'pendientes') {
-      return <AdminPendientes onCerrar={() => abrirPantalla('clientesMenu')} />;
+      return <AdminPendientes onCerrar={() => abrirPantalla(regresoPendientes)} />;
     }
     if (pantallaActiva === 'movimientosInventario') {
       return <AdminMovimientosInventario onCerrar={() => abrirPantalla('inventarioMenu')} />;
@@ -1167,15 +1218,33 @@ export default function App() {
     return (
       <Inicio
         nombreUsuario={usuario.nombre}
-        accesos={OPCIONES_MENU.filter((o) => o.pantalla !== 'inicio' && puedeVer(o.pantalla, usuario)).map((o) => ({
-          clave: o.pantalla,
-          icono: o.icono,
-          titulo: o.titulo,
-          descripcion: o.descripcion,
-          color: o.color,
-          onAbrir: () => abrirPantalla(o.pantalla),
-          contador: o.pantalla === 'chats' ? chatsNoLeidos : undefined,
-        }))}
+        previas={{ ...previasInicio, ventasOffline: ventasPendientesCount > 0 ? obtenerVentasPendientes() : [] }}
+        accesos={OPCIONES_MENU.filter((o) => o.pantalla !== 'inicio' && puedeVer(o.pantalla, usuario)).flatMap((o) => {
+          const acceso = {
+            clave: o.pantalla,
+            icono: o.icono,
+            titulo: o.titulo,
+            descripcion: o.descripcion,
+            color: o.color,
+            onAbrir: () => abrirPantalla(o.pantalla),
+            contador: o.pantalla === 'chats' ? chatsNoLeidos : undefined,
+          };
+          // Pendientes va justo despues de Clientes (ya no vive en Cobranza).
+          if (o.pantalla !== 'clientes' || !puedeVer('pendientes', usuario)) return [acceso];
+          return [
+            acceso,
+            {
+              clave: 'pendientes',
+              icono: 'tarea' as NombreIcono,
+              titulo: 'Pendientes',
+              descripcion: 'Recordatorios y tareas programadas',
+              color: '#5b6b9a',
+              onAbrir: () => verPendientes('inicio'),
+              contador: previasInicio.pendientes.length || undefined,
+            },
+          ];
+        })}
+        onVerPendientes={() => verPendientes('inicio')}
         onAbrirMenu={() => setMenuAbierto(true)}
         onNuevaVenta={iniciarNuevaVenta}
         onVerSinSincronizar={() => abrirPantalla('ventasOffline')}
