@@ -153,6 +153,8 @@ export function AdminProductos({ onCerrar, onIrAjusteGeneral, onRegistrarAjuste,
     (acc, p) => acc + p.lotes.reduce((accLote, l) => accLote + l.cantidadDisponible * l.costoUnitario, 0),
     0
   );
+  // Kilos totales de la misma lista (misma base que el valor de arriba).
+  const totalKgInventario = productosVisibles.reduce((acc, p) => acc + p.stockDisponible, 0);
 
   return (
     <div className="pantalla-centrada pantalla-arriba">
@@ -196,7 +198,9 @@ export function AdminProductos({ onCerrar, onIrAjusteGeneral, onRegistrarAjuste,
                 }}
               >
                 <span>Valor de inventario (costo)</span>
-                <span>{formatoMoneda(valorInventarioCosto)}</span>
+                <span>
+                  {formatoKg(totalKgInventario)} kg · {formatoMoneda(valorInventarioCosto)}
+                </span>
               </div>
             )}
 
