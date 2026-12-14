@@ -60,6 +60,7 @@ import { AdminNotasAntiguas } from './AdminNotasAntiguas';
 import { AdminPagosRecibidos } from './AdminPagosRecibidos';
 import { AdminAnaliticaVentas } from './AdminAnaliticaVentas';
 import { AdminHistorialVentas } from './AdminHistorialVentas';
+import { Inicio } from './Inicio';
 import { AdminHistorialCortes } from './AdminHistorialCortes';
 import { AdminConfiguracion } from './AdminConfiguracion';
 import { AdminProspeccion } from './AdminProspeccion';
@@ -82,6 +83,7 @@ import { VentasOffline } from './VentasOffline';
 
 type Pantalla =
   | 'inicio'
+  | 'ventas'
   | 'seleccionarClienteVenta'
   | 'catalogo'
   | 'cotizacionesPendientes'
@@ -134,11 +136,13 @@ interface OpcionMenu {
   color: string;
 }
 
-// Estas opciones ahora alimentan el menu desplegable (☰) de la pantalla
-// de inicio -- Ventas ya no es un grupo aparte, es la pantalla de inicio
-// misma. Cada una se filtra segun los permisos reales del usuario.
+// Estas opciones alimentan el menu desplegable (☰), la barra lateral de
+// escritorio y los accesos de la pantalla de inicio. Inicio es la landing
+// (sin historial); el historial de ventas vive en 'ventas'. Cada una se
+// filtra segun los permisos reales del usuario.
 const OPCIONES_MENU: OpcionMenu[] = [
-  { pantalla: 'inicio', icono: 'ventas', titulo: 'Ventas', descripcion: 'Pantalla principal: ventas y nueva venta', color: 'var(--acento-solido)' },
+  { pantalla: 'inicio', icono: 'casa', titulo: 'Inicio', descripcion: 'Pantalla principal: nueva venta y pendientes', color: '#475569' },
+  { pantalla: 'ventas', icono: 'ventas', titulo: 'Ventas', descripcion: 'Historial de ventas y exportar a Excel', color: 'var(--acento-solido)' },
   { pantalla: 'clientes', icono: 'clientes', titulo: 'Clientes', descripcion: 'Lista de clientes: alta, edición y datos', color: '#ab6f47' },
   { pantalla: 'chats', icono: 'telefono', titulo: 'Chats de WhatsApp', descripcion: 'Mensajes del número de los anuncios', color: '#1f8f4e' },
   { pantalla: 'prospectos', icono: 'objetivo', titulo: 'Prospectos', descripcion: 'Posibles clientes: bitácora y seguimientos', color: '#8a5a6e' },
@@ -1154,13 +1158,24 @@ export default function App() {
       );
     }
 
-    // Pantalla de inicio: ahora es directamente el listado de ventas
-    // (antes era una cuadrícula de 6 tarjetas). El menú de grupos (☰) y
-    // "Salir" viven en el panel desplegable que se abre desde ahí.
+    if (pantallaActiva === 'ventas') {
+      return <AdminHistorialVentas esAdmin={usuario.rolBase === 'administrador'} onCerrar={volverAlInicio} />;
+    }
+
+    // Pantalla de inicio (landing): saludo, nueva venta, avisos y accesos.
+    // El historial de ventas NO aparece aqui (pantalla 'ventas').
     return (
-      <AdminHistorialVentas
-        esAdmin={usuario.rolBase === 'administrador'}
-        esInicio
+      <Inicio
+        nombreUsuario={usuario.nombre}
+        accesos={OPCIONES_MENU.filter((o) => o.pantalla !== 'inicio' && puedeVer(o.pantalla, usuario)).map((o) => ({
+          clave: o.pantalla,
+          icono: o.icono,
+          titulo: o.titulo,
+          descripcion: o.descripcion,
+          color: o.color,
+          onAbrir: () => abrirPantalla(o.pantalla),
+          contador: o.pantalla === 'chats' ? chatsNoLeidos : undefined,
+        }))}
         onAbrirMenu={() => setMenuAbierto(true)}
         onNuevaVenta={iniciarNuevaVenta}
         onVerSinSincronizar={() => abrirPantalla('ventasOffline')}
