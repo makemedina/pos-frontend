@@ -73,7 +73,7 @@ export function VentaDetalleModal({ ventaId, esAdmin, onCerrar, onCancelada }: P
     } catch (err: any) {
       if (err.code === 'REQUIERE_AUTORIZACION') {
         setNecesitaAutorizacion(true);
-        setMensaje('Esta venta es de un día anterior: se necesita el teléfono y PIN de un administrador para cancelarla.');
+        setMensaje(err.message || 'Se necesita el teléfono y PIN de un administrador para cancelarlo.');
       } else {
         setMensaje(err.error || 'No se pudo cancelar la venta.');
       }

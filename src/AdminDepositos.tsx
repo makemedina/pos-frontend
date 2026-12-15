@@ -129,7 +129,7 @@ export function AdminDepositos({ onCerrar }: Props) {
       if (!res.ok) {
         if (data.code === 'REQUIERE_AUTORIZACION') {
           setNecesitaAutorizacion(true);
-          setMensaje('Este depósito es de un día anterior: se necesita el teléfono y PIN de un administrador para cancelarlo.');
+          setMensaje(data.error || 'Se necesita el teléfono y PIN de un administrador para cancelarlo.');
         } else {
           setMensaje(data.error || 'No se pudo cancelar el depósito.');
         }

@@ -1,0 +1,177 @@
+// Cobrar una venta: decide si se manda al servidor, si se confirma una
+// cotizacion, si se guarda en el celular sin internet, y que error mostrar.
+// La pantalla (App.tsx) solo pinta lo que regresa: mensaje, recibo y carrito.
+import {
+  confirmarCotizacion,
+  registrarVenta,
+  subirComprobanteTransferenciaVenta,
+  type VarianteCatalogo,
+} from './api';
+import type { ItemCarrito } from './Carrito';
+import { descontarStockLocal, encolarVenta } from './offline';
+
+export interface DatosCobro {
+  clienteId: string;
+  clienteNombre: string;
+  clienteTelefono: string;
+  esCredito: boolean;
+  pagos: { monto: number; metodoPago: string }[];
+  cargoDomicilio: number;
+  autorizadoPorTelefono?: string;
+  autorizadoPin?: string;
+  motivoAutorizacion?: string;
+  fotoComprobante?: File;
+}
+
+export type ResultadoCobro =
+  | { tipo: 'vendida'; venta: any; saldoTotalCliente?: unknown; avisoFoto: string }
+  | { tipo: 'guardada_sin_internet'; total: number; avisoFoto: string }
+  | { tipo: 'error'; mensaje: string; cotizacionYaResuelta?: boolean };
+
+// Lo que usa cobrarVenta de afuera; las pruebas lo cambian por versiones falsas.
+export const dependenciasReales = {
+  registrarVenta,
+  confirmarCotizacion,
+  subirComprobanteTransferenciaVenta,
+  encolarVenta,
+  descontarStockLocal,
+};
+type Dependencias = typeof dependenciasReales;
+
+/** Un renglon vendido por debajo del costo necesita autorizacion de un administrador. */
+export function renglonRequiereAutorizacion(i: ItemCarrito) {
+  return i.costoLote !== null && i.precioUnitario < i.costoLote;
+}
+
+export function totalDeVenta(carrito: ItemCarrito[], cargoDomicilio: number) {
+  return carrito.reduce((acc, i) => acc + i.cantidad * i.precioUnitario, 0) + cargoDomicilio;
+}
+
+/** Sin internet solo se vende lo que alcanza segun la copia del catalogo guardada en el celular. */
+export function productoSinStockSuficiente(carrito: ItemCarrito[], catalogo: VarianteCatalogo[]): string | null {
+  const pedidoPorVariante = new Map<string, number>();
+  for (const i of carrito) {
+    pedidoPorVariante.set(i.varianteId, (pedidoPorVariante.get(i.varianteId) ?? 0) + i.cantidad);
+  }
+  for (const [varianteId, cantidadPedida] of pedidoPorVariante) {
+    const variante = catalogo.find((v) => v.id === varianteId);
+    if (!variante || cantidadPedida > variante.stockDisponible) return variante?.producto ?? 'este producto';
+  }
+  return null;
+}
+
+/** El servidor no contesto (sin internet): el error no trae status ni code. */
+export function esFalloDeRed(err: any) {
+  return !err?.status && !err?.code;
+}
+
+export function mensajeDeErrorDelServidor(err: any): string {
+  switch (err?.code) {
+    case 'STOCK_INSUFICIENTE':
+      return 'No hay stock suficiente para completar la venta.';
+    case 'REQUIERE_AUTORIZACION':
+      return 'El telefono, PIN o motivo de autorizacion no son validos. Verifica con el administrador.';
+    case 'CLIENTE_SIN_CREDITO':
+      return 'Este cliente no tiene autorizado comprar a credito.';
+    case 'COTIZACION_YA_RESUELTA':
+      return 'Esta cotización ya se confirmó o canceló desde otro lado.';
+    default:
+      return 'Ocurrio un error al registrar la venta.';
+  }
+}
+
+export async function cobrarVenta(
+  entrada: { carrito: ItemCarrito[]; datos: DatosCobro; cotizacionId: string | null; catalogo: VarianteCatalogo[] },
+  dep: Dependencias = dependenciasReales
+): Promise<ResultadoCobro> {
+  const { carrito, datos, cotizacionId, catalogo } = entrada;
+  try {
+    // Si ya se envio una cotizacion para este carrito, confirmarla la
+    // convierte en venta real (mismo FIFO/autorizacion que una venta
+    // normal) en vez de crear una venta suelta y dejarla pendiente.
+    const resultado = cotizacionId
+      ? await dep.confirmarCotizacion(cotizacionId, {
+          esCredito: datos.esCredito,
+          pagos: datos.pagos,
+          cargoDomicilio: datos.cargoDomicilio,
+          autorizadoPorTelefono: datos.autorizadoPorTelefono,
+          autorizadoPin: datos.autorizadoPin,
+          motivoAutorizacion: datos.motivoAutorizacion,
+        })
+      : await dep.registrarVenta({
+          clienteId: datos.clienteId,
+          items: carrito.map((i) => ({
+            varianteId: i.varianteId,
+            cantidad: i.cantidad,
+            precioUnitario: i.precioUnitario,
+            // Solo se manda la autorizacion en las lineas que realmente
+            // la necesitan, no a toda la nota.
+            ...(renglonRequiereAutorizacion(i)
+              ? {
+                  autorizadoPorTelefono: datos.autorizadoPorTelefono,
+                  autorizadoPin: datos.autorizadoPin,
+                  motivoAutorizacion: datos.motivoAutorizacion,
+                }
+              : {}),
+          })),
+          esCredito: datos.esCredito,
+          pagos: datos.pagos,
+          cargoDomicilio: datos.cargoDomicilio,
+        });
+    // La foto de la transferencia se sube aparte, ya con la venta guardada:
+    // si falla, la venta no se pierde y la foto se agrega despues en Cartera.
+    let avisoFoto = '';
+    if (datos.fotoComprobante && datos.pagos.some((p) => p.metodoPago === 'transferencia' && p.monto > 0)) {
+      try {
+        await dep.subirComprobanteTransferenciaVenta(resultado.venta.id, datos.fotoComprobante);
+        avisoFoto = ' Foto de la transferencia guardada.';
+      } catch {
+        avisoFoto = ' No se pudo subir la foto de la transferencia: agrégala desde Cartera, en el historial de pagos de la nota.';
+      }
+    }
+    return { tipo: 'vendida', venta: resultado.venta, saldoTotalCliente: resultado.saldoTotalCliente, avisoFoto };
+  } catch (err: any) {
+    if (!esFalloDeRed(err)) {
+      return {
+        tipo: 'error',
+        mensaje: mensajeDeErrorDelServidor(err),
+        cotizacionYaResuelta: err.code === 'COTIZACION_YA_RESUELTA',
+      };
+    }
+    if (cotizacionId) {
+      // Confirmar una cotizacion necesita conexion -- no participa del
+      // flujo offline (la cotizacion vive solo en el servidor).
+      return { tipo: 'error', mensaje: 'No se pudo confirmar la cotización sin conexión. Intenta de nuevo cuando vuelva internet.' };
+    }
+    if (carrito.some(renglonRequiereAutorizacion)) {
+      // Sin conexion no se puede validar el PIN contra el servidor.
+      return {
+        tipo: 'error',
+        mensaje: 'Esta venta necesita autorización de un administrador y no se puede completar sin conexión a internet.',
+      };
+    }
+    const sinStock = productoSinStockSuficiente(carrito, catalogo);
+    if (sinStock) {
+      return { tipo: 'error', mensaje: `No hay suficiente stock de "${sinStock}" para completar la venta sin conexión.` };
+    }
+
+    // Venta normal sin conexion: se guarda en el celular y se sube sola
+    // cuando regrese internet.
+    const total = totalDeVenta(carrito, datos.cargoDomicilio);
+    dep.encolarVenta(
+      {
+        clienteId: datos.clienteId,
+        items: carrito.map((i) => ({ varianteId: i.varianteId, cantidad: i.cantidad, precioUnitario: i.precioUnitario })),
+        esCredito: datos.esCredito,
+        pagos: datos.pagos,
+        cargoDomicilio: datos.cargoDomicilio,
+      },
+      { clienteNombre: datos.clienteNombre, totalItems: carrito.length, total, fecha: new Date().toISOString() }
+    );
+    dep.descontarStockLocal(carrito.map((i) => ({ varianteId: i.varianteId, cantidad: i.cantidad })));
+    const avisoFoto = datos.fotoComprobante
+      ? ' La foto de la transferencia no se guardó: agrégala desde Cartera cuando la nota ya esté subida.'
+      : '';
+    return { tipo: 'guardada_sin_internet', total, avisoFoto };
+  }
+}

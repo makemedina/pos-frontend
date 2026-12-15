@@ -103,7 +103,7 @@ export function CompraDetalleModal({ compraId, onCerrar, onCancelada }: Props) {
     } catch (err: any) {
       if (err.code === 'REQUIERE_AUTORIZACION') {
         setNecesitaAutorizacionPago(true);
-        setMensaje('Este pago es de un día anterior: se necesita el teléfono y PIN de un administrador para cancelarlo.');
+        setMensaje(err.message || 'Se necesita el teléfono y PIN de un administrador para cancelarlo.');
       } else if (err.code === 'PAGO_YA_CANCELADO') {
         setMensaje('Este pago ya estaba cancelado.');
         setConfirmandoCancelarPagoId(null);
@@ -235,7 +235,7 @@ export function CompraDetalleModal({ compraId, onCerrar, onCancelada }: Props) {
     } catch (err: any) {
       if (err.code === 'REQUIERE_AUTORIZACION') {
         setNecesitaAutorizacion(true);
-        setMensaje('Esta compra es de un día anterior: se necesita el teléfono y PIN de un administrador para cancelarla.');
+        setMensaje(err.message || 'Se necesita el teléfono y PIN de un administrador para cancelarlo.');
       } else {
         setMensaje(err.error || 'No se pudo cancelar la compra.');
       }

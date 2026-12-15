@@ -4,13 +4,10 @@ import { Icono, type NombreIcono } from './iconos';
 import SelectorTema from './SelectorTema';
 import {
   obtenerCatalogo,
-  registrarVenta,
-  subirComprobanteTransferenciaVenta,
   logout,
   obtenerUltimosPreciosCliente,
   crearCotizacion,
   obtenerCotizacionesPendientes,
-  confirmarCotizacion,
   obtenerAntiguedadStock,
   obtenerClientesEnRiesgo,
   obtenerNotasAntiguas,
@@ -31,6 +28,7 @@ import { Carrito, type ItemCarrito } from './Carrito';
 import logoMrCarnes from './logo-mrcarnes.png';
 import { ModalAgregarProducto } from './ModalAgregarProducto';
 import { Checkout } from './Checkout';
+import { cobrarVenta, type DatosCobro } from './cobrarVenta';
 import { SeleccionarClienteVenta } from './SeleccionarClienteVenta';
 import { CotizacionModal } from './CotizacionModal';
 import type { DatosCotizacion } from './construirCotizacion';
@@ -77,8 +75,6 @@ import { formatoMoneda, formatoFechaHora } from './formato';
 import {
   guardarCatalogoCache,
   obtenerCatalogoCache,
-  encolarVenta,
-  descontarStockLocal,
   refrescarCacheOffline,
   sincronizarVentasPendientes,
   contarVentasPendientes,
@@ -626,18 +622,7 @@ export default function App() {
     }
   }
 
-  async function confirmarVenta(datos: {
-    clienteId: string;
-    clienteNombre: string;
-    clienteTelefono: string;
-    esCredito: boolean;
-    pagos: { monto: number; metodoPago: string }[];
-    cargoDomicilio: number;
-    autorizadoPorTelefono?: string;
-    autorizadoPin?: string;
-    motivoAutorizacion?: string;
-    fotoComprobante?: File;
-  }) {
+  async function confirmarVenta(datos: DatosCobro) {
     // Evita que un doble click (o un click de mas mientras la primera
     // peticion sigue esperando respuesta, ej. conexion lenta) mande dos
     // ventas identicas -- el boton "Confirmar venta" se deshabilita
@@ -645,186 +630,62 @@ export default function App() {
     if (guardandoVenta) return;
     setGuardandoVenta(true);
     setErrorVenta(null);
-    const algunaLineaRequiereAutorizacion = carrito.some(
-      (i) => i.costoLote !== null && i.precioUnitario < i.costoLote
-    );
-    const montoPagadoAhora = datos.pagos.reduce((acc, p) => acc + p.monto, 0);
     try {
-      // Si ya se envio una cotizacion para este carrito, confirmarla la
-      // convierte en venta real (mismo FIFO/autorizacion que una venta
-      // normal) en vez de crear una venta suelta y dejarla pendiente.
-      const resultado = cotizacionActivaId
-        ? await confirmarCotizacion(cotizacionActivaId, {
-            esCredito: datos.esCredito,
-            pagos: datos.pagos,
-            cargoDomicilio: datos.cargoDomicilio,
-            autorizadoPorTelefono: datos.autorizadoPorTelefono,
-            autorizadoPin: datos.autorizadoPin,
-            motivoAutorizacion: datos.motivoAutorizacion,
-          })
-        : await registrarVenta({
-            clienteId: datos.clienteId,
-            items: carrito.map((i) => {
-              const requiereAutorizacion = i.costoLote !== null && i.precioUnitario < i.costoLote;
-              return {
-                varianteId: i.varianteId,
-                cantidad: i.cantidad,
-                precioUnitario: i.precioUnitario,
-                // Solo se manda la autorizacion en las lineas que realmente
-                // la necesitan, no a toda la nota.
-                ...(requiereAutorizacion
-                  ? {
-                      autorizadoPorTelefono: datos.autorizadoPorTelefono,
-                      autorizadoPin: datos.autorizadoPin,
-                      motivoAutorizacion: datos.motivoAutorizacion,
-                    }
-                  : {}),
-              };
-            }),
-            esCredito: datos.esCredito,
-            pagos: datos.pagos,
-            cargoDomicilio: datos.cargoDomicilio,
-          });
-      // La foto de la transferencia se sube aparte, ya con la venta guardada:
-      // si falla, la venta no se pierde y la foto se agrega despues en Cartera.
-      let avisoFoto = '';
-      if (datos.fotoComprobante && datos.pagos.some((p) => p.metodoPago === 'transferencia' && p.monto > 0)) {
-        try {
-          await subirComprobanteTransferenciaVenta(resultado.venta.id, datos.fotoComprobante);
-          avisoFoto = ' Foto de la transferencia guardada.';
-        } catch {
-          avisoFoto = ' No se pudo subir la foto de la transferencia: agrégala desde Cartera, en el historial de pagos de la nota.';
-        }
-      }
-      setMensaje(`Venta #${resultado.venta.folio} registrada. Total: $${resultado.venta.total}.${avisoFoto}`);
-      setCotizacionActivaId(null);
-      setMensajeCotizacion(null);
-      if (cotizacionesPendientesCount > 0) cargarCotizacionesPendientesCount();
-      setReciboActivo({
-        folio: resultado.venta.folio,
-        fecha: formatoFechaHora(new Date(resultado.venta.fecha ?? Date.now())),
-        vendedor: usuario!.nombre,
-        cliente: { nombre: datos.clienteNombre, telefono: datos.clienteTelefono },
-        items: carrito.map((i) => ({
-          producto: i.producto,
-          marca: i.marca,
-          cantidad: i.cantidad,
-          precioUnitario: i.precioUnitario,
-        })),
-        cargoDomicilio: datos.cargoDomicilio,
-        total: Number(resultado.venta.total),
-        pagos: datos.pagos,
-        esCredito: datos.esCredito,
-        saldoPendiente: Number(resultado.venta.saldoPendiente ?? 0),
-        saldoTotalCliente: resultado.saldoTotalCliente !== undefined ? Number(resultado.saldoTotalCliente) : undefined,
-      });
-      setCarrito([]);
-      setMostrarCheckout(false);
-      cargarCatalogo();
-    } catch (err: any) {
-      const esFalloDeRed = !err?.status && !err?.code;
-
-      if (esFalloDeRed && cotizacionActivaId) {
-        // Confirmar una cotizacion necesita conexion -- no participa del
-        // flujo offline (la cotizacion vive solo en el servidor).
-        setErrorVenta('No se pudo confirmar la cotización sin conexión. Intenta de nuevo cuando vuelva internet.');
+      // Las decisiones (servidor, cotizacion, sin internet, errores) viven
+      // en cobrarVenta.ts; aqui solo se pinta el resultado.
+      const r = await cobrarVenta({ carrito, datos, cotizacionId: cotizacionActivaId, catalogo });
+      if (r.tipo === 'error') {
+        // Este error se muestra DENTRO del Checkout (que sigue abierto),
+        // no en un banner que quedaria tapado por el modal.
+        setErrorVenta(r.mensaje);
+        if (r.cotizacionYaResuelta) setCotizacionActivaId(null);
         return;
       }
-
-      if (esFalloDeRed && algunaLineaRequiereAutorizacion) {
-        // Sin conexion no se puede validar el PIN de autorizacion contra
-        // el servidor -- no es seguro aceptar esta venta sin conexion.
-        setErrorVenta(
-          'Esta venta necesita autorización de un administrador y no se puede completar sin conexión a internet.'
-        );
-        return;
-      }
-
-      if (esFalloDeRed) {
-        // Verificacion final: sumamos cuanto se pide de cada variante y lo
-        // comparamos contra el stock que muestra el catalogo actual (que
-        // en este momento viene de la copia guardada localmente). Si algo
-        // no alcanza, se bloquea la venta en vez de encolarla.
-        const pedidoPorVariante = new Map<string, number>();
-        for (const i of carrito) {
-          pedidoPorVariante.set(i.varianteId, (pedidoPorVariante.get(i.varianteId) ?? 0) + i.cantidad);
-        }
-        for (const [varianteId, cantidadPedida] of pedidoPorVariante) {
-          const variante = catalogo.find((v) => v.id === varianteId);
-          if (!variante || cantidadPedida > variante.stockDisponible) {
-            setErrorVenta(
-              `No hay suficiente stock de "${variante?.producto ?? 'este producto'}" para completar la venta sin conexión.`
-            );
-            return;
-          }
-        }
-
-        // Sin conexion pero es una venta normal (sin autorizacion pendiente):
-        // se guarda en el celular y se sube sola cuando regrese internet.
-        const total = carrito.reduce((acc, i) => acc + i.cantidad * i.precioUnitario, 0) + datos.cargoDomicilio;
-        encolarVenta(
-          {
-            clienteId: datos.clienteId,
-            items: carrito.map((i) => ({
-              varianteId: i.varianteId,
-              cantidad: i.cantidad,
-              precioUnitario: i.precioUnitario,
-            })),
-            esCredito: datos.esCredito,
-            pagos: datos.pagos,
-            cargoDomicilio: datos.cargoDomicilio,
-          },
-          {
-            clienteNombre: datos.clienteNombre,
-            totalItems: carrito.length,
-            total,
-            fecha: new Date().toISOString(),
-          }
-        );
-        descontarStockLocal(carrito.map((i) => ({ varianteId: i.varianteId, cantidad: i.cantidad })));
+      const itemsRecibo = carrito.map((i) => ({
+        producto: i.producto,
+        marca: i.marca,
+        cantidad: i.cantidad,
+        precioUnitario: i.precioUnitario,
+      }));
+      if (r.tipo === 'vendida') {
+        setMensaje(`Venta #${r.venta.folio} registrada. Total: $${r.venta.total}.${r.avisoFoto}`);
+        setCotizacionActivaId(null);
+        setMensajeCotizacion(null);
+        if (cotizacionesPendientesCount > 0) cargarCotizacionesPendientesCount();
+        setReciboActivo({
+          folio: r.venta.folio,
+          fecha: formatoFechaHora(new Date(r.venta.fecha ?? Date.now())),
+          vendedor: usuario!.nombre,
+          cliente: { nombre: datos.clienteNombre, telefono: datos.clienteTelefono },
+          items: itemsRecibo,
+          cargoDomicilio: datos.cargoDomicilio,
+          total: Number(r.venta.total),
+          pagos: datos.pagos,
+          esCredito: datos.esCredito,
+          saldoPendiente: Number(r.venta.saldoPendiente ?? 0),
+          saldoTotalCliente: r.saldoTotalCliente !== undefined ? Number(r.saldoTotalCliente) : undefined,
+        });
+      } else {
+        // Sin conexion: la venta quedo guardada en el celular.
         setVentasPendientesCount(contarVentasPendientes());
-
-        setMensaje(
-          'Sin conexión: la venta se guardó en este celular y se subirá sola cuando vuelva internet.' +
-            (datos.fotoComprobante ? ' La foto de la transferencia no se guardó: agrégala desde Cartera cuando la nota ya esté subida.' : '')
-        );
+        setMensaje('Sin conexión: la venta se guardó en este celular y se subirá sola cuando vuelva internet.' + r.avisoFoto);
+        const montoPagadoAhora = datos.pagos.reduce((acc, p) => acc + p.monto, 0);
         setReciboActivo({
           folio: 'pendiente',
           fecha: formatoFechaHora(new Date()),
           vendedor: usuario!.nombre,
           cliente: { nombre: datos.clienteNombre, telefono: datos.clienteTelefono },
-          items: carrito.map((i) => ({
-            producto: i.producto,
-            marca: i.marca,
-            cantidad: i.cantidad,
-            precioUnitario: i.precioUnitario,
-          })),
+          items: itemsRecibo,
           cargoDomicilio: datos.cargoDomicilio,
-          total,
+          total: r.total,
           pagos: datos.pagos,
           esCredito: datos.esCredito,
-          saldoPendiente: datos.esCredito ? total - montoPagadoAhora : 0,
+          saldoPendiente: datos.esCredito ? r.total - montoPagadoAhora : 0,
         });
-        setCarrito([]);
-        setMostrarCheckout(false);
-        cargarCatalogo();
-        return;
       }
-
-      // Este error se muestra DENTRO del Checkout (que sigue abierto),
-      // no en un banner que quedaria tapado por el modal.
-      if (err.code === 'STOCK_INSUFICIENTE') {
-        setErrorVenta('No hay stock suficiente para completar la venta.');
-      } else if (err.code === 'REQUIERE_AUTORIZACION') {
-        setErrorVenta('El telefono, PIN o motivo de autorizacion no son validos. Verifica con el administrador.');
-      } else if (err.code === 'CLIENTE_SIN_CREDITO') {
-        setErrorVenta('Este cliente no tiene autorizado comprar a credito.');
-      } else if (err.code === 'COTIZACION_YA_RESUELTA') {
-        setErrorVenta('Esta cotización ya se confirmó o canceló desde otro lado.');
-        setCotizacionActivaId(null);
-      } else {
-        setErrorVenta('Ocurrio un error al registrar la venta.');
-      }
+      setCarrito([]);
+      setMostrarCheckout(false);
+      cargarCatalogo();
     } finally {
       setGuardandoVenta(false);
     }

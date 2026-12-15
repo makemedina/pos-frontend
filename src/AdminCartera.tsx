@@ -416,7 +416,7 @@ export function AdminCartera({ onCerrar, vencida = false }: Props) {
     } catch (err: any) {
       if (err.code === 'REQUIERE_AUTORIZACION') {
         setNecesitaAutorizacionGrupo(true);
-        setMensaje('Este pago (o parte de el) es de un día anterior: se necesita el teléfono y PIN de un administrador para cancelarlo.');
+        setMensaje(err.message || 'Se necesita el teléfono y PIN de un administrador para cancelarlo.');
       } else if (err.code === 'PAGO_YA_CANCELADO') {
         setMensaje('Este pago ya estaba cancelado.');
         setConfirmandoCancelarGrupoKey(null);
@@ -595,7 +595,7 @@ export function AdminCartera({ onCerrar, vencida = false }: Props) {
     } catch (err: any) {
       if (err.code === 'REQUIERE_AUTORIZACION') {
         setNecesitaAutorizacionPago(true);
-        setMensaje('Este pago es de un día anterior: se necesita el teléfono y PIN de un administrador para cancelarlo.');
+        setMensaje(err.message || 'Se necesita el teléfono y PIN de un administrador para cancelarlo.');
       } else if (err.code === 'PAGO_YA_CANCELADO') {
         setMensaje('Este pago ya estaba cancelado.');
         setConfirmandoCancelarPagoId(null);
