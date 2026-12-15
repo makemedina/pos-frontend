@@ -53,6 +53,18 @@ function etiquetaOrigen(origen: string) {
   return ORIGENES_CLIENTE.find((o) => o.valor === origen)?.etiqueta ?? origen;
 }
 
+interface PagoConUtilidad {
+  pagoId: string;
+  fecha: string;
+  metodoPago: string;
+  monto: number;
+  utilidad: number;
+  ventaId: string;
+  folio: number;
+  fechaVenta: string;
+  cliente: string;
+}
+
 interface DashboardData {
   totalVentas: number;
   totalCobrado: number;
@@ -76,6 +88,10 @@ interface DashboardData {
   ventasPorVendedor: Array<[string, number]>;
   // Opcional: un backend anterior a este reporte no lo manda.
   ventasPorOrigen?: VentasOrigen[];
+  // Utilidad por fecha de pago (opcional: backend anterior no la manda).
+  utilidadPorPagos?: number;
+  utilidadNetaPorPagos?: number;
+  pagosConUtilidad?: PagoConUtilidad[];
   detallePorDia: DiaResumen[];
 }
 
@@ -95,6 +111,8 @@ type MetricaClave =
   | 'gastos'
   | 'utilidadNeta'
   | 'utilidadNetaCobrada'
+  | 'utilidadPorPagos'
+  | 'utilidadNetaPorPagos'
   | 'medioDePago';
 
 const METRICAS_INFO: Record<MetricaClave, { titulo: string; obtenerValor: (d: DiaResumen) => string }> = {
@@ -108,6 +126,8 @@ const METRICAS_INFO: Record<MetricaClave, { titulo: string; obtenerValor: (d: Di
   gastos: { titulo: 'Gastos por día', obtenerValor: (d) => formatoMoneda(d.gastos) },
   utilidadNeta: { titulo: 'Utilidad neta por día', obtenerValor: (d) => formatoMoneda(d.utilidadNeta) },
   utilidadNetaCobrada: { titulo: 'Utilidad neta cobrada por día', obtenerValor: (d) => formatoMoneda(d.utilidadNetaCobrada) },
+  utilidadPorPagos: { titulo: 'Utilidad de lo cobrado por día', obtenerValor: () => '' },
+  utilidadNetaPorPagos: { titulo: 'Utilidad neta de lo cobrado por día', obtenerValor: () => '' },
   medioDePago: { titulo: 'Medio de pago por día', obtenerValor: (d) => `${d.porcentajeEfectivo.toFixed(1)}% efectivo` },
 };
 
@@ -135,7 +155,9 @@ interface GastoDelPeriodo extends GastoDetalle {
   categoria: string;
 }
 
-const METRICAS_CON_GASTOS: MetricaClave[] = ['gastos', 'utilidadNeta', 'utilidadNetaCobrada'];
+const METRICAS_CON_GASTOS: MetricaClave[] = ['gastos', 'utilidadNeta', 'utilidadNetaCobrada', 'utilidadNetaPorPagos'];
+// Estas se arman con los PAGOS del periodo (por fecha de pago), no con las ventas.
+const METRICAS_POR_PAGOS: MetricaClave[] = ['utilidadPorPagos', 'utilidadNetaPorPagos'];
 
 function utilidadDeVenta(v: VentaHistorial) {
   return v.items.reduce((acc, i) => acc + (i.utilidad ?? 0), 0);
@@ -202,10 +224,13 @@ function formatoValor(metrica: MetricaClave, valor: number) {
 
 // Resumen de un dia del detallado, calculado con las mismas ventas y
 // gastos que se listan debajo (asi siempre cuadra con lo que se ve).
-function resumenDia(metrica: MetricaClave, ventas: VentaHistorial[], gastos: GastoDelPeriodo[]) {
+function resumenDia(metrica: MetricaClave, ventas: VentaHistorial[], gastos: GastoDelPeriodo[], pagos: PagoConUtilidad[]) {
   const sumaVentas = ventas.reduce((acc, v) => acc + valorDeVenta(metrica, v), 0);
   const sumaGastos = gastos.reduce((acc, g) => acc + g.monto, 0);
+  const sumaPagos = pagos.reduce((acc, p) => acc + p.utilidad, 0);
   switch (metrica) {
+    case 'utilidadPorPagos': return formatoMoneda(sumaPagos);
+    case 'utilidadNetaPorPagos': return formatoMoneda(sumaPagos - sumaGastos);
     case 'ventas': return `${ventas.length} venta${ventas.length === 1 ? '' : 's'}`;
     case 'ticketMedio': return formatoMoneda(ventas.length > 0 ? sumaVentas / ventas.length : 0);
     case 'gastos': return formatoMoneda(sumaGastos);
@@ -231,6 +256,8 @@ function valorTarjeta(metrica: MetricaClave, d: DashboardData) {
     case 'gastos': return formatoMoneda(d.totalGastos);
     case 'utilidadNeta': return formatoMoneda(d.utilidadNeta);
     case 'utilidadNetaCobrada': return formatoMoneda(d.utilidadNetaCobrada);
+    case 'utilidadPorPagos': return formatoMoneda(d.utilidadPorPagos ?? 0);
+    case 'utilidadNetaPorPagos': return formatoMoneda(d.utilidadNetaPorPagos ?? 0);
     case 'medioDePago': return `${d.porcentajeEfectivo.toFixed(1)}% efectivo`;
   }
 }
@@ -333,7 +360,7 @@ export function AdminDashboard({ esAdmin, onCerrar }: Props) {
   }
 
   useEffect(() => {
-    if (!metricaExpandida || metricaExpandida === 'gastos' || ventasPeriodo || cargandoVentas) return;
+    if (!metricaExpandida || metricaExpandida === 'gastos' || METRICAS_POR_PAGOS.includes(metricaExpandida) || ventasPeriodo || cargandoVentas) return;
     cargarVentasPeriodo();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [metricaExpandida, ventasPeriodo]);
@@ -405,6 +432,8 @@ export function AdminDashboard({ esAdmin, onCerrar }: Props) {
                 'Total gastos': data.totalGastos,
                 'Utilidad neta': data.utilidadNeta,
                 'Utilidad neta cobrada': data.utilidadNetaCobrada,
+                'Utilidad de lo cobrado (por fecha de pago)': data.utilidadPorPagos ?? '',
+                'Utilidad neta de lo cobrado': data.utilidadNetaPorPagos ?? '',
                 '% pagos en efectivo': data.porcentajeEfectivo,
               },
             ],
@@ -618,6 +647,21 @@ export function AdminDashboard({ esAdmin, onCerrar }: Props) {
               </div>
             </div>
 
+            {data.utilidadPorPagos !== undefined && (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem' }}>
+                <div className="tarjeta-click" onClick={() => setMetricaExpandida('utilidadPorPagos')}>
+                  <strong>Utilidad de lo cobrado</strong>
+                  <div>{formatoMoneda(data.utilidadPorPagos)}</div>
+                  <div className="t-tenue-12">Por fecha de pago, incluye notas viejas</div>
+                </div>
+                <div className="tarjeta-click" onClick={() => setMetricaExpandida('utilidadNetaPorPagos')}>
+                  <strong>Utilidad neta de lo cobrado</strong>
+                  <div>{formatoMoneda(data.utilidadNetaPorPagos ?? 0)}</div>
+                  <div className="t-tenue-12">Menos gastos del periodo</div>
+                </div>
+              </div>
+            )}
+
             <div className="secciones-dashboard" style={{ display: 'grid', gap: '1rem' }}>
               <div style={{ border: 'none', boxShadow: 'var(--sombra-tarjeta)', padding: '1rem', borderRadius: 14 }}>
                 <div
@@ -811,23 +855,26 @@ export function AdminDashboard({ esAdmin, onCerrar }: Props) {
 
       {metricaExpandida && data && (() => {
         const metrica = metricaExpandida;
-        const usaVentas = metrica !== 'gastos';
+        const usaPagos = METRICAS_POR_PAGOS.includes(metrica);
+        const usaVentas = metrica !== 'gastos' && !usaPagos;
+        const pagosPeriodo = usaPagos ? data.pagosConUtilidad ?? [] : [];
         const usaGastos = METRICAS_CON_GASTOS.includes(metrica);
         const gastosPeriodo: GastoDelPeriodo[] = usaGastos
           ? data.gastosPorCategoria.flatMap((c) => c.gastos.map((g) => ({ ...g, categoria: c.categoria })))
           : [];
         const ventas = usaVentas ? ventasPeriodo ?? [] : [];
-        const dias = new Map<string, { ventas: VentaHistorial[]; gastos: GastoDelPeriodo[] }>();
+        const dias = new Map<string, { ventas: VentaHistorial[]; gastos: GastoDelPeriodo[]; pagos: PagoConUtilidad[] }>();
         const diaDe = (clave: string) => {
           let dia = dias.get(clave);
           if (!dia) {
-            dia = { ventas: [], gastos: [] };
+            dia = { ventas: [], gastos: [], pagos: [] };
             dias.set(clave, dia);
           }
           return dia;
         };
         ventas.forEach((v) => diaDe(claveDiaLocal(v.fecha)).ventas.push(v));
         gastosPeriodo.forEach((g) => diaDe(claveDiaLocal(g.fecha)).gastos.push(g));
+        pagosPeriodo.forEach((p) => diaDe(claveDiaLocal(p.fecha)).pagos.push(p));
         const clavesDias = [...dias.keys()].sort((a, b) => b.localeCompare(a));
         dias.forEach((d) => {
           d.ventas.sort((a, b) => b.fecha.localeCompare(a.fecha));
@@ -847,8 +894,16 @@ export function AdminDashboard({ esAdmin, onCerrar }: Props) {
                 <span className="t-tenue-12">
                   {filtroLabel}
                   {usaVentas && ventasPeriodo && ` · ${ventasPeriodo.length} venta${ventasPeriodo.length === 1 ? '' : 's'} · toca una para abrirla`}
+                  {usaPagos && ` · ${pagosPeriodo.length} pago${pagosPeriodo.length === 1 ? '' : 's'} · toca uno para abrir su nota`}
                 </span>
               </div>
+              {usaPagos && (
+                <p className="t-tenue-12" style={{ margin: '0 0 8px' }}>
+                  Utilidad de los pagos recibidos en el periodo, de notas de cualquier fecha (también notas viejas). Un abono de hoy
+                  cuenta hoy, aunque la venta sea de otro mes.
+                  {metrica === 'utilidadNetaPorPagos' && ' Se le restan los gastos del periodo.'}
+                </p>
+              )}
 
               {esperandoVentas && cargandoVentas && <p className="t-tenue">Cargando ventas…</p>}
               {esperandoVentas && errorVentas && (
@@ -865,7 +920,7 @@ export function AdminDashboard({ esAdmin, onCerrar }: Props) {
                   <div key={clave} className="dash-detalle-dia">
                     <div className="dash-detalle-dia-titulo">
                       <span>{formatearFechaDia(clave)}</span>
-                      <strong>{resumenDia(metrica, dia.ventas, dia.gastos)}</strong>
+                      <strong>{resumenDia(metrica, dia.ventas, dia.gastos, dia.pagos)}</strong>
                     </div>
                     {dia.ventas.map((v) => {
                       const parcial = (metrica === 'utilidadCobrada' || metrica === 'utilidadNetaCobrada' || metrica === 'totalCobrado') && v.saldoPendiente > 0;
@@ -890,6 +945,22 @@ export function AdminDashboard({ esAdmin, onCerrar }: Props) {
                         </button>
                       );
                     })}
+                    {dia.pagos.map((p) => (
+                      <button key={p.pagoId} type="button" className="dash-detalle-fila" onClick={() => setVentaAbierta(p.ventaId)}>
+                        <span className="dash-detalle-fila-texto">
+                          <span className="dash-detalle-fila-nombre">#{p.folio} · {p.cliente}</span>
+                          <span className="t-tenue-12">
+                            {horaDe(p.fecha)} · {etiquetaMetodoPago(p.metodoPago)}
+                            {claveDiaLocal(p.fechaVenta) !== clave && ` · nota del ${formatoFecha(p.fechaVenta)}`}
+                          </span>
+                        </span>
+                        <span className="dash-detalle-fila-valor">
+                          <strong>{formatoMoneda(p.utilidad)}</strong>
+                          <span className="t-tenue-12">de {formatoMoneda(p.monto)} cobrado</span>
+                        </span>
+                        <span className="dash-detalle-fila-flecha" aria-hidden>›</span>
+                      </button>
+                    ))}
                     {dia.gastos.map((g) => (
                       <div key={g.id} className="dash-detalle-fila dash-detalle-fila-gasto">
                         <span className="dash-detalle-fila-texto">
