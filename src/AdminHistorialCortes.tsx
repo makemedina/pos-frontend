@@ -40,7 +40,7 @@ export function AdminHistorialCortes({ onCerrar }: Props) {
   function empezarEdicion(c: CorteHistorico) {
     setEditando(c);
     setEfectivoContado(String(c.efectivoContado));
-    setSaldoBancoContado(String(c.saldoBancoContado));
+    setSaldoBancoContado(c.saldoBancoContado == null ? '' : String(c.saldoBancoContado));
     setObservacion(c.observacion || '');
   }
 
@@ -48,7 +48,12 @@ export function AdminHistorialCortes({ onCerrar }: Props) {
     e.preventDefault();
     if (!editando) return;
     try {
-      await actualizarCorte(editando.id, Number(efectivoContado), Number(saldoBancoContado), observacion);
+      await actualizarCorte(
+        editando.id,
+        Number(efectivoContado),
+        saldoBancoContado.trim() === '' ? null : Number(saldoBancoContado),
+        observacion
+      );
       setMensaje(`Corte del ${formatoFecha(new Date(editando.fecha))} actualizado.`);
       setEditando(null);
       cargar();
@@ -94,13 +99,22 @@ export function AdminHistorialCortes({ onCerrar }: Props) {
                     <strong>{formatoFecha(new Date(c.fecha))}</strong>
                     <div className="t-tenue-13">Registró: {c.registradoPor}</div>
                     <div>Efectivo: {formatoMoneda(c.efectivoContado)}</div>
-                    <div>Banco: {formatoMoneda(c.saldoBancoContado)}</div>
+                    {c.saldoBancoContado == null ? (
+                      <div className="texto-alerta">Banco: pendiente de capturar</div>
+                    ) : (
+                      <div>Banco: {formatoMoneda(c.saldoBancoContado)}</div>
+                    )}
+                    {c.efectivoCuadra === true && <div style={{ color: 'var(--exito)', fontSize: 12 }}>✓ Confirmó que el efectivo cuadra</div>}
+                    {c.efectivoCuadra === false && <div className="texto-alerta" style={{ fontSize: 12 }}>⚠ Reportó que el efectivo no cuadra</div>}
                     {c.utilidadDia !== undefined && (
                       <>
                         <div style={{ marginTop: 4 }}>Utilidad del día: {formatoMoneda(c.utilidadDia)}</div>
                         <div>Valor de inventario: {formatoMoneda(c.valorInventario!)}</div>
                         <div>Balanza total: <strong>{formatoMoneda(c.balanzaTotal!)}</strong></div>
-                        {c.diferenciaCuadre != null && (
+                        {c.saldoBancoContado === null && (
+                          <div className="t-tenue-12">El cuadre de la balanza se ve al capturar el banco.</div>
+                        )}
+                        {c.diferenciaCuadre != null && c.saldoBancoContado !== null && (
                           Math.abs(c.diferenciaCuadre) < 0.01 ? (
                             <div style={{ color: 'var(--exito)', fontSize: 12 }}>✓ Cuadra con el día anterior</div>
                           ) : (
@@ -155,15 +169,16 @@ export function AdminHistorialCortes({ onCerrar }: Props) {
           <form onSubmit={guardarEdicion} className="tarjeta-grid-075">
             <h3>Corregir corte del {formatoFecha(new Date(editando.fecha))}</h3>
             <p className="t-tenue-13-m0">
-              Solo se pueden corregir los montos contados. La utilidad y la balanza de ese día no se recalculan.
+              Solo se pueden corregir los montos contados. La utilidad y la balanza de ese día no se recalculan
+              (salvo al capturar un banco que estaba pendiente: ese se suma a la balanza).
             </p>
             <label>
               Efectivo contado
               <input value={efectivoContado} onChange={(e) => setEfectivoContado(e.target.value)} type="number" step="0.01" required />
             </label>
             <label>
-              Saldo en banco
-              <input value={saldoBancoContado} onChange={(e) => setSaldoBancoContado(e.target.value)} type="number" step="0.01" required />
+              Saldo en banco {editando.saldoBancoContado == null && '(pendiente: lo capturó un vendedor)'}
+              <input value={saldoBancoContado} onChange={(e) => setSaldoBancoContado(e.target.value)} type="number" step="0.01" placeholder="Vacío = pendiente" />
             </label>
             <label>
               Observación (opcional)

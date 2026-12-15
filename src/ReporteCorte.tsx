@@ -11,7 +11,8 @@ interface Props {
   // es null) -- mientras el usuario va escribiendo el conteo. Si ya existe un
   // corte guardado (hoy o un dia pasado), se usan los montos ya capturados.
   efectivoContadoEnVivo?: number;
-  saldoBancoContadoEnVivo?: number;
+  // null = todavia no se escribe (o lo captura despues el admin).
+  saldoBancoContadoEnVivo?: number | null;
 }
 
 // Convierte una diferencia de cuadre en un texto llano ("falta"/"sobra")
@@ -178,7 +179,11 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
   // se guarda), se usa lo que el usuario vaya escribiendo en el formulario.
   const yaGuardado = resumen.corteExistente;
   const efectivoUsado = yaGuardado ? yaGuardado.efectivoContado : efectivoContadoEnVivo ?? 0;
-  const bancoUsado = yaGuardado ? yaGuardado.saldoBancoContado : saldoBancoContadoEnVivo ?? 0;
+  // El vendedor no ve bancos: el backend no le manda saldoBancoSistema ni
+  // lo capturado, ni la balanza (que incluye el banco).
+  const ocultarBanco = resumen.saldoBancoSistema === undefined;
+  // null = banco pendiente (corte de vendedor que el admin no ha completado).
+  const bancoUsado: number | null = yaGuardado ? yaGuardado.saldoBancoContado ?? null : saldoBancoContadoEnVivo ?? null;
 
   // Para el corte de HOY, el saldo pendiente a proveedores en vivo; para
   // uno ya guardado, la fotografia que se guardo ese dia (no las
@@ -226,25 +231,37 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
   // el cuadre automatico solo aplica al corte de HOY (no guardado todavia);
   // al reimprimir un corte pasado, saldoBancoSistema seria el de HOY, no
   // el de esa fecha, y no serviria para comparar.
-  const bancoEsperado = !yaGuardado ? resumen.saldoBancoSistema : null;
-  const diferenciaBanco = bancoEsperado !== null ? bancoUsado - bancoEsperado : null;
+  const bancoEsperado = !yaGuardado && !ocultarBanco ? resumen.saldoBancoSistema! : null;
+  const diferenciaBanco = bancoEsperado !== null && bancoUsado !== null ? bancoUsado - bancoEsperado : null;
 
   // Balanza (todo el negocio: efectivo + banco + cartera + inventario −
   // cuentas por pagar) -- se calcula aqui arriba (en vez de solo hasta
   // abajo) para poder mostrarla tambien en el veredicto inicial.
-  const balanzaMostrada = tieneUtilidad
+  const muestraBalanza = tieneUtilidad && !ocultarBanco;
+  const balanzaMostrada = muestraBalanza
     ? yaGuardado
       ? yaGuardado.balanzaTotal!
-      : efectivoUsado + bancoUsado + resumen.cartera + resumen.valorInventario! - resumen.cuentasPorPagar
+      : efectivoUsado + (bancoUsado ?? 0) + resumen.cartera + resumen.valorInventario! - resumen.cuentasPorPagar
     : null;
   const diferenciaBalanza =
-    tieneUtilidad && resumen.balanzaEsperada != null && balanzaMostrada !== null
+    muestraBalanza && resumen.balanzaEsperada != null && balanzaMostrada !== null
       ? balanzaMostrada - resumen.balanzaEsperada
       : null;
 
   const veredictoEfectivo = describirDiferencia(diferenciaEfectivo);
-  const veredictoBanco = bancoEsperado !== null ? describirDiferencia(diferenciaBanco) : null;
-  const veredictoBalanza = tieneUtilidad && resumen.balanzaAyer != null ? describirDiferencia(diferenciaBalanza) : null;
+  const veredictoBanco = ocultarBanco
+    ? null
+    : bancoUsado === null
+      ? { texto: 'Pendiente de capturar', color: 'var(--ios-secondary-label)' }
+      : bancoEsperado !== null
+        ? describirDiferencia(diferenciaBanco)
+        : null;
+  // Con el banco pendiente, la balanza guardada todavia no lo incluye.
+  const veredictoBalanza = !muestraBalanza || resumen.balanzaAyer == null
+    ? null
+    : yaGuardado && bancoUsado === null
+      ? { texto: 'Pendiente (falta capturar el banco)', color: 'var(--ios-secondary-label)' }
+      : describirDiferencia(diferenciaBalanza);
 
   return (
     <div id={elementId} style={{ display: 'grid', gap: '1rem' }}>
@@ -287,10 +304,12 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
           Efectivo{!yaGuardado && ' (lo que vas escribiendo)'}
           <div style={{ fontWeight: 700, fontSize: 18 }}>{formatoMoneda(efectivoUsado)}</div>
         </div>
-        <div style={{ border: 'none', boxShadow: 'var(--sombra-tarjeta)', padding: '0.75rem', borderRadius: 14, flex: 1 }}>
-          Banco{!yaGuardado && ' (lo que vas escribiendo)'}
-          <div style={{ fontWeight: 700, fontSize: 18 }}>{formatoMoneda(bancoUsado)}</div>
-        </div>
+        {!ocultarBanco && (
+          <div style={{ border: 'none', boxShadow: 'var(--sombra-tarjeta)', padding: '0.75rem', borderRadius: 14, flex: 1 }}>
+            Banco{!yaGuardado && ' (lo que vas escribiendo)'}
+            <div style={{ fontWeight: 700, fontSize: 18 }}>{bancoUsado === null ? 'Pendiente' : formatoMoneda(bancoUsado)}</div>
+          </div>
+        )}
       </div>
 
       {resumen && resumen.ventas.detalle.length > 0 && (
@@ -667,7 +686,7 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
         )}
       </div>
 
-      {bancoEsperado !== null && (
+      {bancoEsperado !== null && bancoUsado !== null && (
         <div className="tarjeta-grid-05">
           <h3>Detalle del cuadre de banco</h3>
           <div style={{ fontWeight: 700 }}>
@@ -684,12 +703,15 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
         <div style={{ display: 'grid', gap: '0.5rem', border: 'none', boxShadow: 'var(--sombra-tarjeta)', padding: '1rem', borderRadius: 14, background: 'var(--advertencia-fondo-suave)' }}>
           <h3>Qué tan bien le fue al negocio (solo administración)</h3>
           <div>{tituloPeriodo('Utilidad del día', 'Utilidad del período')}: <strong>{formatoMoneda(yaGuardado ? yaGuardado.utilidadDia : resumen.utilidadDia!)}</strong></div>
+          {muestraBalanza && (<>
           <div className="t-tenue-13">
             Balanza (todo lo que vale el negocio) = efectivo + banco + lo que te deben (cartera) + valor de
             inventario − lo que debes a proveedores
           </div>
           <div>Efectivo{!yaGuardado && ' (lo que vas escribiendo)'}: {formatoMoneda(efectivoUsado)}</div>
-          <div>Banco{!yaGuardado && ' (lo que vas escribiendo)'}: {formatoMoneda(bancoUsado)}</div>
+          <div>
+            Banco{!yaGuardado && ' (lo que vas escribiendo)'}: {bancoUsado === null ? 'pendiente' : formatoMoneda(bancoUsado)}
+          </div>
           {!yaGuardado && (
             <div>
               Cartera por cobrar: {formatoMoneda(resumen.cartera)}
@@ -720,6 +742,7 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
               <div style={{ fontWeight: 600, color: veredictoBalanza!.color }}>{veredictoBalanza!.texto}</div>
             </div>
           )}
+          </>)}
 
           {yaGuardado?.observacion && (
             <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid var(--borde-suave)' }}>

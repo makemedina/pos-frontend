@@ -1571,11 +1571,14 @@ export interface ResumenCorteDia {
   corteExistente: {
     id: string;
     efectivoContado: number;
-    saldoBancoContado: number;
+    // null = pendiente (lo captura el admin); ausente = el usuario no ve bancos.
+    saldoBancoContado?: number | null;
+    // Casilla "el efectivo cuadra" (null = corte anterior a la casilla).
+    efectivoCuadra?: boolean | null;
     // Tal como quedaron capturados ESE dia (no se recalculan con datos de hoy).
     utilidadDia: number;
     valorInventario: number;
-    balanzaTotal: number;
+    balanzaTotal?: number;
     observacion: string | null;
     facturasPendientesPorProveedor: FacturaPendientePorProveedor[];
   } | null;
@@ -1622,7 +1625,8 @@ export interface ResumenCorteDia {
   carteraVencida?: number;
   cuentasPorPagar: number;
   facturasPendientesPorProveedor: FacturaPendientePorProveedor[];
-  saldoBancoSistema: number;
+  // Ausente si el usuario no es administrador (el vendedor no ve bancos).
+  saldoBancoSistema?: number;
   saldoEfectivoSistema: number;
   canceladas: { ventas: VentaCanceladaCorte[]; compras: CompraCanceladaCorte[] };
   // Solo presentes si el usuario tiene permiso de ver utilidad. Nota:
@@ -1651,14 +1655,16 @@ export async function obtenerCorteDelDia(fecha?: string): Promise<ResumenCorteDi
 
 export async function guardarCorte(
   efectivoContado: number,
-  saldoBancoContado: number,
-  fecha?: string,
-  observacion?: string
+  // null = el banco lo captura despues el administrador.
+  saldoBancoContado: number | null,
+  fecha: string | undefined,
+  observacion: string,
+  efectivoCuadra: boolean
 ) {
   const res = await fetch(`${API_URL}/corte/caja`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...headerAuth() },
-    body: JSON.stringify({ efectivoContado, saldoBancoContado, fecha, observacion }),
+    body: JSON.stringify({ efectivoContado, saldoBancoContado, fecha, observacion, efectivoCuadra }),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw { ...data, status: res.status };
@@ -1669,7 +1675,8 @@ export interface CorteHistorico {
   id: string;
   fecha: string;
   efectivoContado: number;
-  saldoBancoContado: number;
+  saldoBancoContado?: number | null;
+  efectivoCuadra?: boolean | null;
   registradoPor: string;
   actualizadoEn: string;
   utilidadDia?: number;
@@ -1693,7 +1700,7 @@ export async function obtenerHistorialCortes(): Promise<CorteHistorico[]> {
 export async function actualizarCorte(
   id: string,
   efectivoContado: number,
-  saldoBancoContado: number,
+  saldoBancoContado: number | null,
   observacion?: string
 ) {
   const res = await fetch(`${API_URL}/corte/caja/${id}`, {

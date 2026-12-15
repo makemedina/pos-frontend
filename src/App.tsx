@@ -1026,6 +1026,7 @@ export default function App() {
     if (pantallaActiva === 'corte') {
       return (
         <AdminCorteCaja
+          esAdmin={usuario.rolBase === 'administrador'}
           onCerrar={() => abrirPantalla('finanzasMenu')}
           onVerHistorial={usuario.rolBase === 'administrador' ? () => abrirPantalla('historialCortes') : undefined}
         />

@@ -1962,3 +1962,13 @@ button.dash-detalle-fila:hover { background: var(--ios-secondary-system-backgrou
 .dash-detalle-fila-nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dash-detalle-fila-valor { display: grid; justify-items: end; gap: 1px; white-space: nowrap; }
 .dash-detalle-fila-flecha { color: var(--ios-secondary-label); font-size: 18px; line-height: 1; }
+
+/* Corte: casilla "el efectivo de la liquidacion cuadra" */
+.corte-casilla-cuadra {
+  display: flex; align-items: flex-start; gap: 10px; cursor: pointer;
+  padding: 10px 12px; border-radius: 12px;
+  background: var(--advertencia-fondo-suave, rgba(234, 179, 8, 0.12));
+}
+.corte-casilla-cuadra.marcada { background: var(--exito-fondo-suave, rgba(34, 197, 94, 0.12)); }
+.corte-casilla-cuadra input { width: auto; margin-top: 3px; }
+.corte-casilla-cuadra > span { display: grid; gap: 2px; }

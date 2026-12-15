@@ -1,7 +1,7 @@
 import { Icono } from './iconos';
 import { useEffect, useState } from 'react';
 import { formatoMoneda } from './formato';
-import { obtenerCorteDelDia, guardarCorte, type ResumenCorteDia } from './api';
+import { obtenerCorteDelDia, guardarCorte, actualizarCorte, type ResumenCorteDia } from './api';
 import {
   generarImagenRecibo,
   generarPdfRecibo,
@@ -14,14 +14,20 @@ import {
 import { ReporteCorte } from './ReporteCorte';
 
 interface Props {
+  // Solo el administrador ve y captura bancos; el vendedor solo efectivo.
+  esAdmin: boolean;
   onCerrar: () => void;
   onVerHistorial?: () => void;
 }
 
-export function AdminCorteCaja({ onCerrar, onVerHistorial }: Props) {
+export function AdminCorteCaja({ esAdmin, onCerrar, onVerHistorial }: Props) {
   const [efectivoContado, setEfectivoContado] = useState('');
   const [saldoBancoContado, setSaldoBancoContado] = useState('');
   const [observacion, setObservacion] = useState('');
+  const [efectivoCuadra, setEfectivoCuadra] = useState(false);
+  // Banco pendiente de un corte ya guardado por un vendedor (solo admin).
+  const [bancoPendiente, setBancoPendiente] = useState('');
+  const [guardandoBanco, setGuardandoBanco] = useState(false);
   const [usarFechaPersonalizada, setUsarFechaPersonalizada] = useState(false);
   const [fechaPersonalizada, setFechaPersonalizada] = useState(() => {
     const ayer = new Date();
@@ -53,17 +59,23 @@ export function AdminCorteCaja({ onCerrar, onVerHistorial }: Props) {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!efectivoCuadra && !observacion.trim()) {
+      setMensaje('Si el efectivo no cuadra, escribe en la observación por qué.');
+      return;
+    }
     try {
       await guardarCorte(
         Number(efectivoContado),
-        Number(saldoBancoContado),
+        esAdmin && saldoBancoContado.trim() !== '' ? Number(saldoBancoContado) : null,
         usarFechaPersonalizada ? fechaPersonalizada : undefined,
-        observacion
+        observacion,
+        efectivoCuadra
       );
-      setMensaje('Corte de caja guardado');
+      setMensaje(esAdmin && saldoBancoContado.trim() !== '' ? 'Corte de caja guardado' : 'Corte de caja guardado. El saldo en banco queda pendiente para el administrador.');
       setEfectivoContado('');
       setSaldoBancoContado('');
       setObservacion('');
+      setEfectivoCuadra(false);
       setUsarFechaPersonalizada(false);
       cargarResumen();
     } catch (err: any) {
@@ -73,6 +85,23 @@ export function AdminCorteCaja({ onCerrar, onVerHistorial }: Props) {
       } else {
         setMensaje(err.error || 'No se pudo guardar el corte');
       }
+    }
+  }
+
+  async function capturarBancoPendiente(e: React.FormEvent) {
+    e.preventDefault();
+    const corte = resumen?.corteExistente;
+    if (!corte || bancoPendiente.trim() === '') return;
+    setGuardandoBanco(true);
+    try {
+      await actualizarCorte(corte.id, corte.efectivoContado, Number(bancoPendiente), corte.observacion ?? undefined);
+      setMensaje('Saldo en banco capturado.');
+      setBancoPendiente('');
+      cargarResumen();
+    } catch (err: any) {
+      setMensaje(err?.message || 'No se pudo guardar el saldo en banco.');
+    } finally {
+      setGuardandoBanco(false);
     }
   }
 
@@ -180,7 +209,36 @@ export function AdminCorteCaja({ onCerrar, onVerHistorial }: Props) {
                 <div className="mt-6">
                   Efectivo contado: {formatoMoneda(resumen.corteExistente?.efectivoContado)}
                 </div>
-                <div>Saldo en banco: {formatoMoneda(resumen.corteExistente?.saldoBancoContado)}</div>
+                {resumen.corteExistente?.efectivoCuadra === true && <div>✓ Se confirmó que el efectivo cuadra</div>}
+                {resumen.corteExistente?.efectivoCuadra === false && (
+                  <div className="texto-alerta">⚠ Se reportó que el efectivo no cuadra</div>
+                )}
+                {resumen.corteExistente?.observacion && <div className="t-tenue-13">{resumen.corteExistente.observacion}</div>}
+                {esAdmin && resumen.corteExistente?.saldoBancoContado != null && (
+                  <div>Saldo en banco: {formatoMoneda(resumen.corteExistente.saldoBancoContado)}</div>
+                )}
+                {esAdmin && resumen.corteExistente?.saldoBancoContado === null && (
+                  <form onSubmit={capturarBancoPendiente} className="grid-gap-05 mt-6">
+                    <span className="texto-alerta">El saldo en banco está pendiente (el corte lo hizo un vendedor).</span>
+                    {resumen.saldoBancoSistema !== undefined && (
+                      <span style={{ fontSize: 12, color: 'var(--ios-secondary-label)' }}>
+                        El sistema lleva {formatoMoneda(resumen.saldoBancoSistema)} en bancos — compáralo contra tu banco real:
+                      </span>
+                    )}
+                    <div className="fila-gap-8">
+                      <input
+                        value={bancoPendiente}
+                        onChange={(e) => setBancoPendiente(e.target.value)}
+                        type="number"
+                        step="0.01"
+                        placeholder="Saldo en banco"
+                        required
+                        className="flex-1"
+                      />
+                      <button type="submit" disabled={guardandoBanco}>{guardandoBanco ? 'Guardando...' : 'Guardar banco'}</button>
+                    </div>
+                  </form>
+                )}
                 {onVerHistorial && (
                   <p style={{ fontSize: 13, color: 'var(--ios-secondary-label)', marginTop: 8 }}>
                     Si te equivocaste al capturarlo, corrígelo desde el botón "Histórico".
@@ -196,19 +254,32 @@ export function AdminCorteCaja({ onCerrar, onVerHistorial }: Props) {
                   </p>
                 )}
                 <input value={efectivoContado} onChange={(e) => setEfectivoContado(e.target.value)} type="number" step="0.01" placeholder="Efectivo contado" required />
-                {resumen && (
-                  <p style={{ fontSize: 12, color: 'var(--ios-secondary-label)', margin: 0 }}>
-                    El sistema lleva {formatoMoneda(resumen.saldoBancoSistema)} en bancos (por transferencias) — compáralo contra tu banco real:
-                  </p>
+                {esAdmin && (
+                  <>
+                    {resumen?.saldoBancoSistema !== undefined && (
+                      <p style={{ fontSize: 12, color: 'var(--ios-secondary-label)', margin: 0 }}>
+                        El sistema lleva {formatoMoneda(resumen.saldoBancoSistema)} en bancos (por transferencias) — compáralo contra tu banco real:
+                      </p>
+                    )}
+                    <input value={saldoBancoContado} onChange={(e) => setSaldoBancoContado(e.target.value)} type="number" step="0.01" placeholder="Saldo en banco (vacío = capturarlo después)" />
+                  </>
                 )}
-                <input value={saldoBancoContado} onChange={(e) => setSaldoBancoContado(e.target.value)} type="number" step="0.01" placeholder="Saldo en banco" required />
+
+                <label className={`corte-casilla-cuadra${efectivoCuadra ? ' marcada' : ''}`}>
+                  <input type="checkbox" checked={efectivoCuadra} onChange={(e) => setEfectivoCuadra(e.target.checked)} />
+                  <span>
+                    <strong>El efectivo de la liquidación cuadra</strong>
+                    <span className="t-tenue-12">Confirmo que conté el efectivo y coincide con la liquidación de hoy.</span>
+                  </span>
+                </label>
 
                 <label>
-                  Observación (opcional)
+                  {efectivoCuadra ? 'Observación (opcional)' : 'Observación (obligatoria si el efectivo no cuadra)'}
                   <textarea
                     value={observacion}
                     onChange={(e) => setObservacion(e.target.value)}
                     placeholder="Ej. faltaron $50 porque se le regalaron a un cliente"
+                    required={!efectivoCuadra}
                     rows={2}
                     style={{ width: '100%', resize: 'vertical' }}
                   />
@@ -245,7 +316,7 @@ export function AdminCorteCaja({ onCerrar, onVerHistorial }: Props) {
                 resumen={resumen}
                 elementId="corte-reporte-cuerpo"
                 efectivoContadoEnVivo={Number(efectivoContado) || 0}
-                saldoBancoContadoEnVivo={Number(saldoBancoContado) || 0}
+                saldoBancoContadoEnVivo={saldoBancoContado.trim() === '' ? null : Number(saldoBancoContado)}
               />
             )}
           </div>
