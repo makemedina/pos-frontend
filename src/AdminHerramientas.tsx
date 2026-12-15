@@ -1,6 +1,6 @@
 import { Icono } from './iconos';
 import { useState } from 'react';
-import { API_URL, headerAuth, cargarSaldosIniciales, importarProveedores, cargarFacturasIniciales, migrarSaldoInicialANotas } from './api';
+import { API_URL, headerAuth, cargarSaldosIniciales, importarProveedores, cargarFacturasIniciales, migrarSaldoInicialANotas, fetchServidor } from './api';
 
 interface Props {
   onCerrar: () => void;
@@ -154,7 +154,7 @@ export function AdminHerramientas({ onCerrar }: Props) {
     if (confirmacionReset !== 'BORRAR TODO') return;
     setReseteando(true);
     try {
-      const res = await fetch(`${API_URL}/admin/resetear-transacciones`, {
+      const res = await fetchServidor(`${API_URL}/admin/resetear-transacciones`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...headerAuth() },
         body: JSON.stringify({ confirmacion: confirmacionReset, opciones: opcionesReset }),
@@ -185,7 +185,7 @@ export function AdminHerramientas({ onCerrar }: Props) {
     if (filasDetectadas.length === 0) return;
     setCargandoInventario(true);
     try {
-      const res = await fetch(`${API_URL}/admin/cargar-inventario-inicial`, {
+      const res = await fetchServidor(`${API_URL}/admin/cargar-inventario-inicial`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...headerAuth() },
         body: JSON.stringify({ filas: filasDetectadas, fecha: fechaCarga }),
@@ -250,7 +250,7 @@ export function AdminHerramientas({ onCerrar }: Props) {
   async function corregirEstadosPago() {
     setCorrigiendoEstados(true);
     try {
-      const res = await fetch(`${API_URL}/admin/corregir-estados-pago`, {
+      const res = await fetchServidor(`${API_URL}/admin/corregir-estados-pago`, {
         method: 'POST',
         headers: headerAuth(),
       });

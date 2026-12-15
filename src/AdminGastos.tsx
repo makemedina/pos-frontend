@@ -16,6 +16,7 @@ import {
   type Proveedor,
   type CategoriaGasto,
   type GastoHistorial,
+  fetchServidor,
 } from './api';
 import { exportarAExcel, numeroSemana } from './exportarExcel';
 import { DEPARTAMENTOS, ESTILO_DEPARTAMENTO } from './categoriasGasto';
@@ -150,7 +151,7 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
 
   async function cargarCategorias() {
     try {
-      const res = await fetch(`${API_URL}/gastos/categorias`, { headers: headerAuth() });
+      const res = await fetchServidor(`${API_URL}/gastos/categorias`, { headers: headerAuth() });
       const categoriasData = await res.json();
       setCategorias(categoriasData);
     } catch {
@@ -240,7 +241,7 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
   async function crearCategoriaNueva() {
     if (!nombreCategoriaNueva.trim() || !departamento) return;
     try {
-      const res = await fetch(`${API_URL}/gastos/categorias`, {
+      const res = await fetchServidor(`${API_URL}/gastos/categorias`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...headerAuth() },
         body: JSON.stringify({ nombre: nombreCategoriaNueva.trim(), departamento }),
@@ -271,7 +272,7 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
   async function confirmarCancelacion(gastoId: string) {
     setCancelando(true);
     try {
-      const res = await fetch(`${API_URL}/gastos/${gastoId}/cancelar`, {
+      const res = await fetchServidor(`${API_URL}/gastos/${gastoId}/cancelar`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...headerAuth() },
         body: JSON.stringify(
@@ -371,7 +372,7 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
 
       // Sin Content-Type manual: el navegador lo pone solo (con el boundary
       // correcto) al mandar un FormData con multipart/form-data.
-      const res = await fetch(`${API_URL}/gastos`, {
+      const res = await fetchServidor(`${API_URL}/gastos`, {
         method: 'POST',
         headers: headerAuth(),
         body: cuerpo,
@@ -444,7 +445,7 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
   async function verComprobante(gastoId: string) {
     setCargandoComprobante(true);
     try {
-      const res = await fetch(`${API_URL}/gastos/${gastoId}/comprobante`, { headers: headerAuth() });
+      const res = await fetchServidor(`${API_URL}/gastos/${gastoId}/comprobante`, { headers: headerAuth() });
       if (!res.ok) throw new Error();
       const blob = await res.blob();
       setComprobanteAbierto(URL.createObjectURL(blob));

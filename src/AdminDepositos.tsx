@@ -2,7 +2,7 @@ import { coincideBusqueda } from './busqueda';
 import { Icono } from './iconos';
 import { useEffect, useState } from 'react';
 import { formatoMoneda, formatoFecha, formatoFechaHora } from './formato';
-import { headerAuth, API_URL } from './api';
+import { headerAuth, API_URL, fetchServidor } from './api';
 import { exportarAExcel, numeroSemana } from './exportarExcel';
 
 interface Deposito {
@@ -45,7 +45,7 @@ export function AdminDepositos({ onCerrar }: Props) {
 
   async function cargar() {
     try {
-      const res = await fetch(`${API_URL}/depositos`, { headers: headerAuth() });
+      const res = await fetchServidor(`${API_URL}/depositos`, { headers: headerAuth() });
       if (!res.ok) throw new Error();
       setDepositos(await res.json());
     } catch {
@@ -75,7 +75,7 @@ export function AdminDepositos({ onCerrar }: Props) {
       if (notas.trim()) cuerpo.append('notas', notas.trim());
       cuerpo.append('foto', fotoComprobante);
 
-      const res = await fetch(`${API_URL}/depositos`, {
+      const res = await fetchServidor(`${API_URL}/depositos`, {
         method: 'POST',
         headers: headerAuth(),
         body: cuerpo,
@@ -99,7 +99,7 @@ export function AdminDepositos({ onCerrar }: Props) {
   async function verComprobante(depositoId: string) {
     setCargandoComprobante(true);
     try {
-      const res = await fetch(`${API_URL}/depositos/${depositoId}/comprobante`, { headers: headerAuth() });
+      const res = await fetchServidor(`${API_URL}/depositos/${depositoId}/comprobante`, { headers: headerAuth() });
       if (!res.ok) throw new Error();
       const blob = await res.blob();
       setComprobanteAbierto(URL.createObjectURL(blob));
@@ -118,7 +118,7 @@ export function AdminDepositos({ onCerrar }: Props) {
   async function confirmarCancelacion(depositoId: string) {
     setCancelando(true);
     try {
-      const res = await fetch(`${API_URL}/depositos/${depositoId}/cancelar`, {
+      const res = await fetchServidor(`${API_URL}/depositos/${depositoId}/cancelar`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...headerAuth() },
         body: JSON.stringify(

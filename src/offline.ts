@@ -227,6 +227,11 @@ async function subirCola(): Promise<{ exitosas: number; conError: number }> {
       quitarVentaDeCola(venta.id);
       exitosas++;
     } catch (err: any) {
+      if (err?.status === 401) {
+        // la sesion vencio: la venta NO tiene error, se vuelve a intentar
+        // sola cuando el vendedor vuelva a entrar
+        break;
+      }
       if (err && (err.code || err.status)) {
         // el servidor SI respondio, solo que rechazo esta venta en particular
         marcarVentaConError(venta.id, err.error || 'El servidor rechazo esta venta.');

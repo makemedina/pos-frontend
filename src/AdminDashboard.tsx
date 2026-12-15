@@ -1,7 +1,7 @@
 import { Icono } from './iconos';
 import { useEffect, useMemo, useState } from 'react';
 import { formatoMoneda, formatoKg, formatoFecha, etiquetaMetodoPago } from './formato';
-import { headerAuth, API_URL, obtenerPendientesDeHoy, actualizarPendiente, type Pendiente, ORIGENES_CLIENTE, obtenerHistorialVentas, type VentaHistorial, type FiltrosHistorial } from './api';
+import { headerAuth, API_URL, obtenerPendientesDeHoy, actualizarPendiente, type Pendiente, ORIGENES_CLIENTE, obtenerHistorialVentas, type VentaHistorial, type FiltrosHistorial, fetchServidor } from './api';
 import { VentaDetalleModal } from './VentaDetalleModal';
 import { exportarVariasHojas } from './exportarExcel';
 import { intentarActivarNotificacionesAutomatico } from './push';
@@ -409,7 +409,7 @@ export function AdminDashboard({ esAdmin, onCerrar }: Props) {
         if (filtro.desde) params.set('desde', filtro.desde);
         if (filtro.hasta) params.set('hasta', filtro.hasta);
       }
-      const res = await fetch(`${API_URL}/dashboard?${params.toString()}`, { headers: headerAuth() });
+      const res = await fetchServidor(`${API_URL}/dashboard?${params.toString()}`, { headers: headerAuth() });
       if (!res.ok) throw new Error('No se pudo cargar');
       setData(await res.json());
       setMensaje(null);

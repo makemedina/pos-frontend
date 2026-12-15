@@ -37,10 +37,57 @@ export function headerAuth(): Record<string, string> {
   return tokenActual ? { Authorization: `Bearer ${tokenActual}` } : {};
 }
 
+// ---------- EL CAMINO UNICO AL SERVIDOR ----------
+// Todas las llamadas al servidor pasan por fetchServidor (en este archivo,
+// "fetch" es fetchServidor). Aqui se resuelve en un solo lugar:
+//  - Sin internet: un mensaje claro en español. El error NO trae status
+//    ni code, que es como App.tsx y offline.ts reconocen una falla de red
+//    para guardar la venta en el celular.
+//  - Sesion vencida (401 con sesion abierta): se borra el token y se avisa
+//    a App.tsx para regresar al login.
+// Los errores del servidor se lanzan con errorDelServidor: conservan el
+// mensaje (error), el motivo (code) y el status que mando el servidor.
+
+export const MENSAJE_SIN_CONEXION = 'Sin conexión a internet. Revisa la señal e intenta de nuevo.';
+export const MENSAJE_SESION_EXPIRADA = 'Tu sesión expiró, vuelve a entrar.';
+
+let avisarSesionExpirada: (() => void) | null = null;
+
+/** App.tsx registra aqui que hacer cuando la sesion vence (regresar al login). */
+export function alExpirarLaSesion(accion: () => void) {
+  avisarSesionExpirada = accion;
+}
+
+export async function fetchServidor(url: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  let res: Response;
+  try {
+    res = await window.fetch(url, init);
+  } catch {
+    const error = new Error(MENSAJE_SIN_CONEXION) as Error & { sinConexion: true };
+    error.sinConexion = true;
+    throw error;
+  }
+  const esLogin = String(url).endsWith('/auth/login');
+  if (res.status === 401 && tokenActual && !esLogin) {
+    limpiarToken();
+    avisarSesionExpirada?.();
+  }
+  return res;
+}
+
+const fetch = fetchServidor;
+
+export type ErrorServidor = Error & { status: number; code?: string; error?: string; [extra: string]: unknown };
+
+/** Error con el mensaje, motivo (code) y status que mando el servidor. */
+export function errorDelServidor(status: number, data: any, mensajePorDefecto: string): ErrorServidor {
+  return Object.assign(new Error(data?.error || mensajePorDefecto), data, { status }) as ErrorServidor;
+}
+
 async function manejarRespuesta(res: Response) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw { ...data, status: res.status };
+    throw errorDelServidor(res.status, data, 'Error del servidor');
   }
   return data;
 }
@@ -122,7 +169,7 @@ export async function obtenerCatalogo(): Promise<VarianteCatalogo[]> {
   const res = await fetch(`${API_URL}/catalogo`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo cargar el catalogo');
+    throw errorDelServidor(res.status, data, 'No se pudo cargar el catalogo');
   }
   return res.json();
 }
@@ -138,7 +185,7 @@ export async function buscarVariantes(query: string): Promise<VarianteBusqueda[]
   const res = await fetch(`${API_URL}/catalogo/buscar?q=${encodeURIComponent(query)}`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo buscar productos');
+    throw errorDelServidor(res.status, data, 'No se pudo buscar productos');
   }
   return res.json();
 }
@@ -155,7 +202,7 @@ export async function crearVarianteRapida(
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo crear la variante');
+    throw errorDelServidor(res.status, data, 'No se pudo crear la variante');
   }
   return res.json();
 }
@@ -170,7 +217,7 @@ export async function buscarProductos(query: string): Promise<Producto[]> {
   const res = await fetch(`${API_URL}/catalogo/productos?q=${encodeURIComponent(query)}`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo buscar productos');
+    throw errorDelServidor(res.status, data, 'No se pudo buscar productos');
   }
   return res.json();
 }
@@ -185,7 +232,7 @@ export async function obtenerVariantesDeProducto(productoId: string): Promise<Va
   const res = await fetch(`${API_URL}/catalogo/productos/${productoId}/variantes`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudieron obtener las variantes');
+    throw errorDelServidor(res.status, data, 'No se pudieron obtener las variantes');
   }
   return res.json();
 }
@@ -215,7 +262,7 @@ export async function obtenerProductosGestion(): Promise<ProductoGestion[]> {
   const res = await fetch(`${API_URL}/catalogo/gestion`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudieron cargar los productos');
+    throw errorDelServidor(res.status, data, 'No se pudieron cargar los productos');
   }
   return res.json();
 }
@@ -227,7 +274,7 @@ export async function actualizarProducto(id: string, nombre: string): Promise<{ 
     body: JSON.stringify({ nombre }),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw { ...data, status: res.status };
+  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
   return data;
 }
 
@@ -238,7 +285,7 @@ export async function actualizarMarcaVariante(id: string, marca: string): Promis
     body: JSON.stringify({ marca }),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw { ...data, status: res.status };
+  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
   return data;
 }
 
@@ -256,7 +303,7 @@ export async function obtenerHistorialVariante(varianteId: string): Promise<Movi
   const res = await fetch(`${API_URL}/catalogo/variantes/${varianteId}/historial`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo cargar el historial del producto');
+    throw errorDelServidor(res.status, data, 'No se pudo cargar el historial del producto');
   }
   return res.json();
 }
@@ -274,7 +321,7 @@ export async function buscarClientes(query: string): Promise<Cliente[]> {
   const res = await fetch(`${API_URL}/clientes?q=${encodeURIComponent(query)}`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo buscar clientes');
+    throw errorDelServidor(res.status, data, 'No se pudo buscar clientes');
   }
   return res.json();
 }
@@ -310,7 +357,7 @@ export async function crearClienteRapido(nombre: string, telefono: string, orige
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo crear el cliente');
+    throw errorDelServidor(res.status, data, 'No se pudo crear el cliente');
   }
   return res.json();
 }
@@ -355,7 +402,7 @@ export async function obtenerClientesConSaldo(filtro: 'todos' | 'conDeuda' | 'si
   const res = await fetch(`${API_URL}/clientes/todos?filtro=${filtro}`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudieron cargar los clientes');
+    throw errorDelServidor(res.status, data, 'No se pudieron cargar los clientes');
   }
   return res.json();
 }
@@ -364,7 +411,7 @@ export async function obtenerClienteDetalle(id: string): Promise<ClienteConSaldo
   const res = await fetch(`${API_URL}/clientes/${id}`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo cargar el cliente');
+    throw errorDelServidor(res.status, data, 'No se pudo cargar el cliente');
   }
   return res.json();
 }
@@ -381,7 +428,7 @@ export async function obtenerBitacoraCliente(clienteId: string): Promise<NotaCli
   const res = await fetch(`${API_URL}/clientes/${clienteId}/notas`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudieron cargar las notas');
+    throw errorDelServidor(res.status, data, 'No se pudieron cargar las notas');
   }
   return res.json();
 }
@@ -394,7 +441,7 @@ export async function agregarNotaBitacora(clienteId: string, texto: string): Pro
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo guardar la nota');
+    throw errorDelServidor(res.status, data, 'No se pudo guardar la nota');
   }
   return res.json();
 }
@@ -403,7 +450,7 @@ export async function eliminarNotaBitacora(notaId: string): Promise<void> {
   const res = await fetch(`${API_URL}/clientes/notas/${notaId}`, { method: 'DELETE', headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo borrar la nota');
+    throw errorDelServidor(res.status, data, 'No se pudo borrar la nota');
   }
 }
 
@@ -415,7 +462,7 @@ export async function actualizarDiasLlamadaCliente(id: string, dias: number[]): 
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudieron guardar los días de llamada');
+    throw errorDelServidor(res.status, data, 'No se pudieron guardar los días de llamada');
   }
   const data = await res.json();
   return data.diasLlamada;
@@ -435,7 +482,7 @@ export async function obtenerLlamadasDeHoy(): Promise<LlamadaHoy[]> {
   const res = await fetch(`${API_URL}/clientes/llamadas/hoy`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudieron cargar las llamadas de hoy');
+    throw errorDelServidor(res.status, data, 'No se pudieron cargar las llamadas de hoy');
   }
   return res.json();
 }
@@ -451,7 +498,7 @@ export async function actualizarLlamadaCliente(
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo registrar la llamada');
+    throw errorDelServidor(res.status, data, 'No se pudo registrar la llamada');
   }
 }
 
@@ -470,7 +517,7 @@ export async function obtenerPendientes(incluirHechos = false): Promise<Pendient
   const res = await fetch(`${API_URL}/pendientes?incluirHechos=${incluirHechos}`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudieron cargar los pendientes');
+    throw errorDelServidor(res.status, data, 'No se pudieron cargar los pendientes');
   }
   return res.json();
 }
@@ -481,7 +528,7 @@ export async function obtenerPendientesDeHoy(): Promise<Pendiente[]> {
   const res = await fetch(`${API_URL}/pendientes/hoy?fecha=${hoy}`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudieron cargar los pendientes de hoy');
+    throw errorDelServidor(res.status, data, 'No se pudieron cargar los pendientes de hoy');
   }
   return res.json();
 }
@@ -494,7 +541,7 @@ export async function crearPendiente(datos: { concepto: string; fecha: string; n
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo crear el pendiente');
+    throw errorDelServidor(res.status, data, 'No se pudo crear el pendiente');
   }
   return res.json();
 }
@@ -510,7 +557,7 @@ export async function actualizarPendiente(
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo actualizar el pendiente');
+    throw errorDelServidor(res.status, data, 'No se pudo actualizar el pendiente');
   }
 }
 
@@ -518,7 +565,7 @@ export async function eliminarPendiente(id: string): Promise<void> {
   const res = await fetch(`${API_URL}/pendientes/${id}`, { method: 'DELETE', headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo eliminar el pendiente');
+    throw errorDelServidor(res.status, data, 'No se pudo eliminar el pendiente');
   }
 }
 
@@ -547,7 +594,7 @@ export async function crearClienteCompleto(
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo crear el cliente');
+    throw errorDelServidor(res.status, data, 'No se pudo crear el cliente');
   }
   return res.json();
 }
@@ -560,7 +607,7 @@ export async function importarClientes(nombres: string[]): Promise<{ creados: nu
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudieron importar los clientes');
+    throw errorDelServidor(res.status, data, 'No se pudieron importar los clientes');
   }
   return res.json();
 }
@@ -576,7 +623,7 @@ export async function cargarSaldosIniciales(
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudieron cargar los saldos iniciales');
+    throw errorDelServidor(res.status, data, 'No se pudieron cargar los saldos iniciales');
   }
   return res.json();
 }
@@ -589,7 +636,7 @@ export async function migrarSaldoInicialANotas(fecha?: string): Promise<{ migrad
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo migrar el saldo inicial');
+    throw errorDelServidor(res.status, data, 'No se pudo migrar el saldo inicial');
   }
   return res.json();
 }
@@ -605,7 +652,7 @@ export async function cargarFacturasIniciales(
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudieron cargar las facturas iniciales');
+    throw errorDelServidor(res.status, data, 'No se pudieron cargar las facturas iniciales');
   }
   return res.json();
 }
@@ -628,7 +675,7 @@ export async function actualizarCliente(
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo actualizar el cliente');
+    throw errorDelServidor(res.status, data, 'No se pudo actualizar el cliente');
   }
   return res.json();
 }
@@ -642,7 +689,7 @@ export async function eliminarCliente(id: string): Promise<void> {
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw { ...data, status: res.status };
+    throw errorDelServidor(res.status, data, 'Error del servidor');
   }
 }
 
@@ -669,7 +716,7 @@ export async function obtenerVentasDeCliente(clienteId: string): Promise<VentaDe
   const res = await fetch(`${API_URL}/clientes/${clienteId}/ventas`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudieron cargar las transacciones del cliente');
+    throw errorDelServidor(res.status, data, 'No se pudieron cargar las transacciones del cliente');
   }
   return res.json();
 }
@@ -689,7 +736,7 @@ export async function obtenerMovimientosDeCliente(
   const res = await fetch(`${API_URL}/clientes/${clienteId}/movimientos`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudieron cargar los movimientos del cliente');
+    throw errorDelServidor(res.status, data, 'No se pudieron cargar los movimientos del cliente');
   }
   return res.json();
 }
@@ -724,7 +771,7 @@ async function postCorreccion(url: string, body: unknown) {
     body: JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw { ...data, status: res.status };
+  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
   return data;
 }
 
@@ -773,7 +820,7 @@ export async function obtenerDetalleVenta(ventaId: string): Promise<VentaDetalle
   const res = await fetch(`${API_URL}/ventas/${ventaId}`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo cargar el detalle de la venta');
+    throw errorDelServidor(res.status, data, 'No se pudo cargar el detalle de la venta');
   }
   return res.json();
 }
@@ -799,7 +846,7 @@ export async function obtenerUtilidadVenta(ventaId: string): Promise<UtilidadVen
   const res = await fetch(`${API_URL}/ventas/${ventaId}/utilidad`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo cargar la utilidad de la venta');
+    throw errorDelServidor(res.status, data, 'No se pudo cargar la utilidad de la venta');
   }
   return res.json();
 }
@@ -814,7 +861,7 @@ export async function cancelarVenta(
     body: JSON.stringify(autorizacion || {}),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw { ...data, status: res.status };
+  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
   return data;
 }
 
@@ -832,7 +879,7 @@ export async function buscarProveedores(query: string): Promise<Proveedor[]> {
   const res = await fetch(`${API_URL}/proveedores?q=${encodeURIComponent(query)}`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo buscar proveedores');
+    throw errorDelServidor(res.status, data, 'No se pudo buscar proveedores');
   }
   return res.json();
 }
@@ -842,7 +889,7 @@ export async function obtenerProveedoresUsadosEnGastos(): Promise<Proveedor[]> {
   const res = await fetch(`${API_URL}/gastos/proveedores-usados`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudieron cargar los proveedores usados');
+    throw errorDelServidor(res.status, data, 'No se pudieron cargar los proveedores usados');
   }
   return res.json();
 }
@@ -855,7 +902,7 @@ export async function crearProveedorRapido(nombre: string, telefono?: string): P
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo crear el proveedor');
+    throw errorDelServidor(res.status, data, 'No se pudo crear el proveedor');
   }
   return res.json();
 }
@@ -864,7 +911,7 @@ export async function obtenerProveedoresTodos(): Promise<Proveedor[]> {
   const res = await fetch(`${API_URL}/proveedores/todos`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudieron cargar los proveedores');
+    throw errorDelServidor(res.status, data, 'No se pudieron cargar los proveedores');
   }
   return res.json();
 }
@@ -880,7 +927,7 @@ export async function actualizarProveedor(
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo actualizar el proveedor');
+    throw errorDelServidor(res.status, data, 'No se pudo actualizar el proveedor');
   }
   return res.json();
 }
@@ -894,7 +941,7 @@ export async function eliminarProveedor(id: string): Promise<void> {
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw { ...data, status: res.status };
+    throw errorDelServidor(res.status, data, 'Error del servidor');
   }
 }
 
@@ -906,7 +953,7 @@ export async function importarProveedores(nombres: string[]): Promise<{ creados:
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudieron importar los proveedores');
+    throw errorDelServidor(res.status, data, 'No se pudieron importar los proveedores');
   }
   return res.json();
 }
@@ -923,7 +970,7 @@ export async function obtenerCostosProveedor(proveedorId: string): Promise<Costo
   const res = await fetch(`${API_URL}/proveedores/${proveedorId}/costos`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudieron cargar los costos del proveedor');
+    throw errorDelServidor(res.status, data, 'No se pudieron cargar los costos del proveedor');
   }
   return res.json();
 }
@@ -940,7 +987,7 @@ export async function guardarCostoProveedor(
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo guardar el costo');
+    throw errorDelServidor(res.status, data, 'No se pudo guardar el costo');
   }
   return res.json();
 }
@@ -970,7 +1017,7 @@ export async function obtenerTablaPrecios(): Promise<TablaPrecios> {
   const res = await fetch(`${API_URL}/costos-proveedores/tabla`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo cargar la tabla de precios');
+    throw errorDelServidor(res.status, data, 'No se pudo cargar la tabla de precios');
   }
   return res.json();
 }
@@ -982,7 +1029,7 @@ export async function eliminarCostoProveedor(proveedorId: string, varianteId: st
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo eliminar el costo');
+    throw errorDelServidor(res.status, data, 'No se pudo eliminar el costo');
   }
 }
 
@@ -1004,7 +1051,7 @@ export async function obtenerUltimoCostoCompra(
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo consultar el último costo de compra');
+    throw errorDelServidor(res.status, data, 'No se pudo consultar el último costo de compra');
   }
   return res.json();
 }
@@ -1047,7 +1094,7 @@ export async function registrarCompra(payload: CrearCompraPayload, fotoFactura: 
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo registrar la compra');
+    throw errorDelServidor(res.status, data, 'No se pudo registrar la compra');
   }
   return res.json();
 }
@@ -1065,7 +1112,7 @@ export async function registrarPagoCompra(compraId: string, monto: number, metod
     body: cuerpo,
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw { ...data, status: res.status };
+  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
   return data;
 }
 
@@ -1110,7 +1157,7 @@ export async function registrarPagoMultiCompra(
     body: cuerpo,
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw { ...data, status: res.status };
+  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
   return data;
 }
 
@@ -1128,7 +1175,7 @@ export async function obtenerFacturasPendientes(): Promise<FacturaPendiente[]> {
   const res = await fetch(`${API_URL}/compras/pendientes`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudieron cargar las facturas pendientes');
+    throw errorDelServidor(res.status, data, 'No se pudieron cargar las facturas pendientes');
   }
   return res.json();
 }
@@ -1146,7 +1193,7 @@ export async function obtenerSaldosAFavorProveedores(): Promise<SaldoAFavorProve
   const res = await fetch(`${API_URL}/proveedores/saldos-a-favor`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudieron cargar los saldos a favor de proveedores');
+    throw errorDelServidor(res.status, data, 'No se pudieron cargar los saldos a favor de proveedores');
   }
   return res.json();
 }
@@ -1168,7 +1215,7 @@ export async function obtenerPagosDeCompra(compraId: string): Promise<PagoCompra
   const res = await fetch(`${API_URL}/compras/${compraId}/pagos`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo cargar el historial de pagos');
+    throw errorDelServidor(res.status, data, 'No se pudo cargar el historial de pagos');
   }
   return res.json();
 }
@@ -1184,7 +1231,7 @@ export async function cancelarPagoCompra(
     body: JSON.stringify(autorizacion ?? {}),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw { ...data, status: res.status };
+  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
   return data;
 }
 
@@ -1215,7 +1262,7 @@ export async function obtenerPagosDeProveedor(proveedorId: string): Promise<Grup
   const res = await fetch(`${API_URL}/proveedores/${proveedorId}/pagos`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudieron cargar los pagos del proveedor');
+    throw errorDelServidor(res.status, data, 'No se pudieron cargar los pagos del proveedor');
   }
   return res.json();
 }
@@ -1232,7 +1279,7 @@ export async function cancelarGrupoPagoCompra(
     body: JSON.stringify(autorizacion ?? {}),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw { ...data, status: res.status };
+  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
   return data;
 }
 
@@ -1250,7 +1297,7 @@ export async function obtenerLotesDeVariante(varianteId: string): Promise<LoteIn
   const res = await fetch(`${API_URL}/inventario/lotes/${varianteId}`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudieron obtener los lotes');
+    throw errorDelServidor(res.status, data, 'No se pudieron obtener los lotes');
   }
   return res.json();
 }
@@ -1274,7 +1321,7 @@ export async function registrarAjusteInventario(payload: AjusteInventarioPayload
     body: JSON.stringify(payload),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw { ...data, status: res.status };
+  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
   return data;
 }
 
@@ -1434,7 +1481,7 @@ export async function obtenerConfiguracion(): Promise<Configuracion> {
   const res = await fetch(`${API_URL}/configuracion`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo cargar la configuracion');
+    throw errorDelServidor(res.status, data, 'No se pudo cargar la configuracion');
   }
   return res.json();
 }
@@ -1447,7 +1494,7 @@ export async function guardarConfiguracion(datos: Partial<Configuracion>): Promi
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo guardar la configuracion');
+    throw errorDelServidor(res.status, data, 'No se pudo guardar la configuracion');
   }
   return res.json();
 }
@@ -1660,7 +1707,7 @@ export async function obtenerCorteDelDia(fecha?: string): Promise<ResumenCorteDi
   const res = await fetch(url, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo cargar el resumen del dia');
+    throw errorDelServidor(res.status, data, 'No se pudo cargar el resumen del dia');
   }
   return res.json();
 }
@@ -1679,7 +1726,7 @@ export async function guardarCorte(
     body: JSON.stringify({ efectivoContado, saldoBancoContado, fecha, observacion, efectivoCuadra }),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw { ...data, status: res.status };
+  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
   return data;
 }
 
@@ -1706,7 +1753,7 @@ export async function obtenerHistorialCortes(): Promise<CorteHistorico[]> {
   const res = await fetch(`${API_URL}/corte/historial`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo cargar el historico de cortes');
+    throw errorDelServidor(res.status, data, 'No se pudo cargar el historico de cortes');
   }
   return res.json();
 }
@@ -1724,7 +1771,7 @@ export async function actualizarCorte(
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo actualizar el corte');
+    throw errorDelServidor(res.status, data, 'No se pudo actualizar el corte');
   }
   return res.json();
 }
@@ -1738,7 +1785,7 @@ export async function modificarConteoCorte(id: string, efectivoContado: number, 
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo modificar el corte');
+    throw errorDelServidor(res.status, data, 'No se pudo modificar el corte');
   }
 }
 
@@ -1751,7 +1798,7 @@ export async function completarCorte(id: string, saldoBancoContado: number) {
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo completar el corte');
+    throw errorDelServidor(res.status, data, 'No se pudo completar el corte');
   }
 }
 
@@ -1762,7 +1809,7 @@ export async function eliminarCorte(id: string): Promise<void> {
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo eliminar el corte');
+    throw errorDelServidor(res.status, data, 'No se pudo eliminar el corte');
   }
 }
 
@@ -1806,7 +1853,7 @@ export async function cancelarCompra(
     body: JSON.stringify(autorizacion || {}),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw { ...data, status: res.status };
+  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
   return data;
 }
 
@@ -1819,7 +1866,7 @@ export async function corregirCompraACredito(compraId: string): Promise<void> {
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw { ...data, status: res.status };
+    throw errorDelServidor(res.status, data, 'Error del servidor');
   }
 }
 
@@ -1827,7 +1874,7 @@ export async function obtenerDetalleCompra(compraId: string): Promise<CompraDeta
   const res = await fetch(`${API_URL}/compras/${compraId}`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo cargar el detalle de la compra');
+    throw errorDelServidor(res.status, data, 'No se pudo cargar el detalle de la compra');
   }
   return res.json();
 }
@@ -1875,7 +1922,7 @@ export async function obtenerHistorialCompras(filtros: FiltrosHistorialCompras):
   const res = await fetch(`${API_URL}/compras/historial?${params.toString()}`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo cargar el historial de compras');
+    throw errorDelServidor(res.status, data, 'No se pudo cargar el historial de compras');
   }
   return res.json();
 }
@@ -1996,7 +2043,7 @@ export async function obtenerGastos(filtros: FiltrosHistorialGastos = {}): Promi
   const res = await fetch(`${API_URL}/gastos?${params.toString()}`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo cargar el reporte de gastos');
+    throw errorDelServidor(res.status, data, 'No se pudo cargar el reporte de gastos');
   }
   return res.json();
 }
@@ -2029,7 +2076,7 @@ export async function editarGasto(
     body: JSON.stringify(cambios),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || 'No se pudo editar el gasto');
+  if (!res.ok) throw errorDelServidor(res.status, data, 'No se pudo editar el gasto');
   return data;
 }
 
@@ -2066,7 +2113,7 @@ export async function obtenerAjuste(id: string): Promise<AjusteDetalle> {
   const res = await fetch(`${API_URL}/inventario/ajustes/${id}`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo cargar el ajuste');
+    throw errorDelServidor(res.status, data, 'No se pudo cargar el ajuste');
   }
   return res.json();
 }
@@ -2101,7 +2148,7 @@ export async function obtenerMovimientosInventario(
   const res = await fetch(`${API_URL}/inventario/movimientos?${params.toString()}`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo cargar el reporte de movimientos');
+    throw errorDelServidor(res.status, data, 'No se pudo cargar el reporte de movimientos');
   }
   return res.json();
 }
@@ -2125,7 +2172,7 @@ export async function obtenerAntiguedadStock(): Promise<LoteAntiguo[]> {
   const res = await fetch(`${API_URL}/inventario/antiguedad-stock`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo cargar la antigüedad del stock');
+    throw errorDelServidor(res.status, data, 'No se pudo cargar la antigüedad del stock');
   }
   return res.json();
 }
@@ -2151,7 +2198,7 @@ export async function obtenerClientesEnRiesgo(): Promise<ClienteEnRiesgo[]> {
   const res = await fetch(`${API_URL}/analitica/clientes-en-riesgo`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo cargar la analítica de ventas');
+    throw errorDelServidor(res.status, data, 'No se pudo cargar la analítica de ventas');
   }
   return res.json();
 }
@@ -2177,7 +2224,7 @@ export async function obtenerClasificacionClientes(): Promise<ClasificacionClien
   const res = await fetch(`${API_URL}/analitica/clasificacion-clientes`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo cargar la clasificación de clientes');
+    throw errorDelServidor(res.status, data, 'No se pudo cargar la clasificación de clientes');
   }
   return res.json();
 }
@@ -2237,7 +2284,7 @@ export async function obtenerHistorialVentas(filtros: FiltrosHistorial): Promise
   const res = await fetch(`${API_URL}/historial/ventas?${params.toString()}`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo cargar el historial de ventas');
+    throw errorDelServidor(res.status, data, 'No se pudo cargar el historial de ventas');
   }
   return res.json();
 }
@@ -2276,7 +2323,7 @@ export async function obtenerPagosRecibidos(filtros: {
   const res = await fetch(`${API_URL}/cobranza/pagos?${params.toString()}`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudieron cargar los pagos recibidos');
+    throw errorDelServidor(res.status, data, 'No se pudieron cargar los pagos recibidos');
   }
   return res.json();
 }
@@ -2336,7 +2383,7 @@ export interface ComprobantePagoReconstruido {
 export async function obtenerComprobantePagoPorGrupo(grupoPagoId: string): Promise<ComprobantePagoReconstruido> {
   const res = await fetch(`${API_URL}/cartera/comprobante-pago/${grupoPagoId}`, { headers: headerAuth() });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw { ...data, status: res.status };
+  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
   return data;
 }
 
@@ -2349,7 +2396,7 @@ export async function cambiarNotaVencida(ventaId: string, vencida: boolean): Pro
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo cambiar la nota');
+    throw errorDelServidor(res.status, data, 'No se pudo cambiar la nota');
   }
 }
 
@@ -2357,7 +2404,7 @@ export async function obtenerResumenCartera(vencida = false): Promise<ClienteCar
   const res = await fetch(`${API_URL}/cartera/${vencida ? 'vencida' : 'clientes'}`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo cargar la cartera');
+    throw errorDelServidor(res.status, data, 'No se pudo cargar la cartera');
   }
   return res.json();
 }
@@ -2377,7 +2424,7 @@ export async function obtenerNotasAntiguas(): Promise<NotaAntigua[]> {
   const res = await fetch(`${API_URL}/cartera/notas-antiguas`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudieron cargar las notas antiguas');
+    throw errorDelServidor(res.status, data, 'No se pudieron cargar las notas antiguas');
   }
   return res.json();
 }
@@ -2389,7 +2436,7 @@ export async function obtenerNotasCliente(clienteId: string, incluirPagadas: boo
   );
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudieron cargar las notas del cliente');
+    throw errorDelServidor(res.status, data, 'No se pudieron cargar las notas del cliente');
   }
   return res.json();
 }
@@ -2398,7 +2445,7 @@ export async function obtenerPagosDeNota(ventaId: string): Promise<PagoNota[]> {
   const res = await fetch(`${API_URL}/ventas/${ventaId}/pagos`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo cargar el historial de pagos');
+    throw errorDelServidor(res.status, data, 'No se pudo cargar el historial de pagos');
   }
   return res.json();
 }
@@ -2422,7 +2469,7 @@ export async function registrarPagoVenta(
     body: cuerpo,
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw { ...data, status: res.status };
+  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
   return data;
 }
 
@@ -2437,7 +2484,7 @@ async function subirFotoA(url: string, foto: File): Promise<{ actualizados: numb
   cuerpo.append('foto', foto);
   const res = await fetch(url, { method: 'POST', headers: headerAuth(), body: cuerpo });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw { ...data, status: res.status };
+  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
   return data;
 }
 
@@ -2474,7 +2521,7 @@ export async function cancelarPagoVenta(
     body: JSON.stringify(autorizacion ?? {}),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw { ...data, status: res.status };
+  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
   return data;
 }
 
@@ -2502,7 +2549,7 @@ export async function obtenerPagosDeCliente(clienteId: string): Promise<GrupoPag
   const res = await fetch(`${API_URL}/cartera/clientes/${clienteId}/pagos`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudieron cargar los pagos del cliente');
+    throw errorDelServidor(res.status, data, 'No se pudieron cargar los pagos del cliente');
   }
   return res.json();
 }
@@ -2519,7 +2566,7 @@ export async function cancelarGrupoPago(
     body: JSON.stringify(autorizacion ?? {}),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw { ...data, status: res.status };
+  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
   return data;
 }
 
@@ -2561,7 +2608,7 @@ export async function registrarPagoMultiNota(
     body: cuerpo,
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw { ...data, status: res.status };
+  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
   return data;
 }
 
@@ -2577,14 +2624,14 @@ export interface BackupInfo {
 export async function obtenerBackups(): Promise<BackupInfo[]> {
   const res = await fetch(`${API_URL}/admin/backups`, { headers: headerAuth() });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw { ...data, status: res.status };
+  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
   return data;
 }
 
 export async function crearBackupManual(): Promise<BackupInfo> {
   const res = await fetch(`${API_URL}/admin/backups`, { method: 'POST', headers: headerAuth() });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw { ...data, status: res.status };
+  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
   return data;
 }
 
@@ -2595,7 +2642,7 @@ export async function eliminarBackup(key: string): Promise<void> {
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw { ...data, status: res.status };
+    throw errorDelServidor(res.status, data, 'Error del servidor');
   }
 }
 
@@ -2606,7 +2653,7 @@ export async function restaurarBackup(key: string, confirmacion: string): Promis
     body: JSON.stringify({ key, confirmacion }),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw { ...data, status: res.status };
+  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
 }
 
 /** Descarga el respaldo directo al dispositivo (no se puede usar un link normal porque la ruta exige el token de sesion). */
@@ -2616,7 +2663,7 @@ export async function descargarBackup(key: string): Promise<void> {
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo descargar el respaldo');
+    throw errorDelServidor(res.status, data, 'No se pudo descargar el respaldo');
   }
   const blob = await res.blob();
   const url = URL.createObjectURL(blob);
@@ -2635,7 +2682,7 @@ export async function obtenerVapidPublicKey(): Promise<string> {
   const res = await fetch(`${API_URL}/push/vapid-public-key`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'Las notificaciones push no estan disponibles');
+    throw errorDelServidor(res.status, data, 'Las notificaciones push no estan disponibles');
   }
   const data = await res.json();
   return data.publicKey;
@@ -2649,7 +2696,7 @@ export async function suscribirsePush(suscripcion: PushSubscription): Promise<vo
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'No se pudo activar las notificaciones');
+    throw errorDelServidor(res.status, data, 'No se pudo activar las notificaciones');
   }
 }
 
@@ -2753,7 +2800,7 @@ async function pedirProspectos<T>(ruta: string, mensajeError: string, init?: Req
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || mensajeError);
+    throw errorDelServidor(res.status, data, mensajeError);
   }
   return res.status === 204 ? (undefined as T) : res.json();
 }
@@ -2825,7 +2872,7 @@ export interface EstadoWhatsapp {
 export async function obtenerEstadoWhatsapp(): Promise<EstadoWhatsapp> {
   const res = await fetch(`${API_URL}/admin/whatsapp`, { headers: headerAuth() });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw { ...data, status: res.status };
+  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
   return data;
 }
 
@@ -2836,7 +2883,7 @@ export async function conectarWhatsapp(codigo: string, wabaId: string, phoneNumb
     body: JSON.stringify({ codigo, wabaId, phoneNumberId }),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw { ...data, status: res.status };
+  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
   return data;
 }
 
@@ -2847,14 +2894,14 @@ export async function conectarWhatsappConToken(token: string, wabaId: string, ph
     body: JSON.stringify({ token, wabaId, phoneNumberId }),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw { ...data, status: res.status };
+  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
   return data;
 }
 
 export async function completarConexionWhatsapp(): Promise<ConexionWhatsapp> {
   const res = await fetch(`${API_URL}/admin/whatsapp/completar`, { method: 'POST', headers: headerAuth() });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw { ...data, status: res.status };
+  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
   return data;
 }
 
@@ -2872,7 +2919,7 @@ export interface EstadoNumeroWhatsapp {
 export async function obtenerEstadoNumeroWhatsapp(): Promise<EstadoNumeroWhatsapp | null> {
   const res = await fetch(`${API_URL}/admin/whatsapp/numero`, { headers: headerAuth() });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw { ...data, status: res.status };
+  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
   return data;
 }
 
@@ -2883,7 +2930,7 @@ export async function registrarNumeroWhatsapp(pin: string): Promise<EstadoNumero
     body: JSON.stringify({ pin }),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw { ...data, status: res.status };
+  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
   return data;
 }
 
@@ -2934,7 +2981,7 @@ export interface ChatAbierto {
 export async function listarChatsWhatsapp(): Promise<ResumenChat[]> {
   const res = await fetch(`${API_URL}/whatsapp/chats`, { headers: headerAuth() });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw { ...data, status: res.status };
+  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
   return data;
 }
 
@@ -2947,7 +2994,7 @@ export async function chatsNoLeidosWhatsapp(): Promise<number> {
 export async function abrirChatWhatsapp(id: string): Promise<ChatAbierto> {
   const res = await fetch(`${API_URL}/whatsapp/chats/${encodeURIComponent(id)}`, { headers: headerAuth() });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw { ...data, status: res.status };
+  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
   return data;
 }
 
@@ -2958,7 +3005,7 @@ export async function enviarMensajeWhatsapp(id: string, texto: string, respondeA
     body: JSON.stringify({ texto, respondeA: respondeA ?? null }),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw { ...data, status: res.status };
+  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
   return data;
 }
 
@@ -2987,7 +3034,7 @@ export async function enviarArchivoWhatsapp(
     body: form,
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw { ...data, status: res.status };
+  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
   return data;
 }
 
@@ -3002,7 +3049,7 @@ export async function reaccionarWhatsapp(chatId: string, mensajeId: string, emoj
     },
   );
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw { ...data, status: res.status };
+  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
 }
 
 /** Fijar, destacar o eliminar (solo en el POS) un mensaje. */
@@ -3017,7 +3064,7 @@ export async function marcarMensajeWhatsapp(
     body: JSON.stringify(cambios),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw { ...data, status: res.status };
+  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
 }
 
 export async function reenviarMensajeWhatsapp(chatId: string, mensajeId: string, destinoChatId: string): Promise<void> {
@@ -3030,7 +3077,7 @@ export async function reenviarMensajeWhatsapp(chatId: string, mensajeId: string,
     },
   );
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw { ...data, status: res.status };
+  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
 }
 
 // ---------- CONTACTOS Y PLANTILLAS DE WHATSAPP ----------
@@ -3043,7 +3090,7 @@ export async function agregarContactoWhatsapp(telefono: string, nombre: string):
     body: JSON.stringify({ telefono, nombre }),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw { ...data, status: res.status };
+  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
   return data;
 }
 
@@ -3054,7 +3101,7 @@ export async function renombrarChatWhatsapp(id: string, nombre: string): Promise
     body: JSON.stringify({ nombre }),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw { ...data, status: res.status };
+  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
 }
 
 export interface PlantillaWhatsapp {
@@ -3075,7 +3122,7 @@ export interface PlantillaWhatsapp {
 export async function listarPlantillasWhatsapp(): Promise<PlantillaWhatsapp[]> {
   const res = await fetch(`${API_URL}/whatsapp/plantillas`, { headers: headerAuth() });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw { ...data, status: res.status };
+  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
   return data;
 }
 
@@ -3091,7 +3138,7 @@ export async function crearPlantillaWhatsapp(datos: {
     body: JSON.stringify(datos),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw { ...data, status: res.status };
+  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
   return data;
 }
 
@@ -3102,5 +3149,5 @@ export async function enviarPlantillaWhatsapp(chatId: string, nombre: string, id
     body: JSON.stringify({ nombre, idioma, parametros }),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw { ...data, status: res.status };
+  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
 }

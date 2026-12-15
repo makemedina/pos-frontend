@@ -1,6 +1,6 @@
 import { coincideBusqueda } from './busqueda';
 import { useEffect, useMemo, useState } from 'react';
-import { API_URL, headerAuth } from './api';
+import { API_URL, headerAuth, fetchServidor } from './api';
 
 interface VentaResumen {
   id: string;
@@ -66,8 +66,8 @@ export function AdminTransacciones({ onCerrar }: Props) {
     setCargando(true);
     try {
       const [ventasRes, comprasRes] = await Promise.all([
-        fetch(`${API_URL}/ventas`, { headers: headerAuth() }),
-        fetch(`${API_URL}/compras`, { headers: headerAuth() }),
+        fetchServidor(`${API_URL}/ventas`, { headers: headerAuth() }),
+        fetchServidor(`${API_URL}/compras`, { headers: headerAuth() }),
       ]);
 
       if (!ventasRes.ok || !comprasRes.ok) {

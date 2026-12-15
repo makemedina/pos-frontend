@@ -20,6 +20,8 @@ import {
   chatsNoLeidosWhatsapp,
   listarChatsWhatsapp,
   obtenerSesionActual,
+  alExpirarLaSesion,
+  MENSAJE_SESION_EXPIRADA,
   hayTokenGuardado,
   type VarianteCatalogo,
   type UsuarioSesion,
@@ -362,6 +364,21 @@ export default function App() {
   // -- esto es lo que evita que en iOS, cada vez que la PWA vuelve de
   // segundo plano y el JS arranca de cero, se pierda la sesion aunque el
   // token siga siendo valido.
+  // Si el servidor dice que la sesion ya no sirve (en cualquier pantalla),
+  // api.ts borra el token y avisa aqui: se regresa al login con un aviso.
+  // Las ventas guardadas sin internet se quedan en el celular.
+  const [avisoLogin, setAvisoLogin] = useState<string | null>(null);
+  useEffect(() => {
+    alExpirarLaSesion(() => {
+      setUsuario(null);
+      setCarrito([]);
+      setClienteVenta(null);
+      setCotizacionActivaId(null);
+      setPantallaActiva('inicio');
+      setAvisoLogin(MENSAJE_SESION_EXPIRADA);
+    });
+  }, []);
+
   useEffect(() => {
     if (!hayTokenGuardado()) return;
     obtenerSesionActual()
@@ -413,6 +430,13 @@ export default function App() {
       document.removeEventListener('visibilitychange', revisar);
     };
   }, [usuario, pantallaActiva]);
+
+  // Al entrar (por ejemplo despues de que vencio la sesion), si quedaron
+  // ventas guardadas en el celular y hay internet, se suben solas.
+  useEffect(() => {
+    if (!usuario || !navigator.onLine || contarVentasPendientes() === 0) return;
+    sincronizarVentasPendientes().then(() => setVentasPendientesCount(contarVentasPendientes()));
+  }, [usuario]);
 
   // Detecta cuando se pierde/recupera la conexion. Al recuperarla, intenta
   // subir las ventas que quedaron guardadas localmente y refresca la
@@ -854,7 +878,15 @@ export default function App() {
   }
 
   if (!usuario) {
-    return <Login onLogin={setUsuario} />;
+    return (
+      <Login
+        aviso={avisoLogin}
+        onLogin={(u) => {
+          setAvisoLogin(null);
+          setUsuario(u);
+        }}
+      />
+    );
   }
 
   interface OpcionSubmenu {

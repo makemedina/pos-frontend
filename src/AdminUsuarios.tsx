@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { headerAuth, API_URL } from './api';
+import { headerAuth, API_URL, fetchServidor } from './api';
 
 interface UsuarioAdmin {
   id: string;
@@ -50,7 +50,7 @@ export function AdminUsuarios({ onCerrar }: Props) {
   async function cargar() {
     setCargando(true);
     try {
-      const res = await fetch(`${API_URL}/usuarios`, { headers: headerAuth() });
+      const res = await fetchServidor(`${API_URL}/usuarios`, { headers: headerAuth() });
       if (!res.ok) throw new Error('No se pudo cargar');
       setUsuarios(await res.json());
     } catch {
@@ -63,7 +63,7 @@ export function AdminUsuarios({ onCerrar }: Props) {
   async function crearUsuario(e: React.FormEvent) {
     e.preventDefault();
     try {
-      const res = await fetch(`${API_URL}/usuarios`, {
+      const res = await fetchServidor(`${API_URL}/usuarios`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...headerAuth() },
         body: JSON.stringify({ nombre, telefono, pin }),
@@ -86,7 +86,7 @@ export function AdminUsuarios({ onCerrar }: Props) {
     e.preventDefault();
     if (!usuarioSeleccionado) return;
     try {
-      const res = await fetch(`${API_URL}/usuarios/${usuarioSeleccionado.id}/pin`, {
+      const res = await fetchServidor(`${API_URL}/usuarios/${usuarioSeleccionado.id}/pin`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', ...headerAuth() },
         body: JSON.stringify({ pin: pinUsuario }),
@@ -110,7 +110,7 @@ export function AdminUsuarios({ onCerrar }: Props) {
     const activar = !usuario.activo;
     if (!activar && !window.confirm(`¿Dar de baja a ${usuario.nombre}? Ya no podrá entrar y se cerrarán sus sesiones.`)) return;
     try {
-      const res = await fetch(`${API_URL}/usuarios/${usuario.id}/activo`, {
+      const res = await fetchServidor(`${API_URL}/usuarios/${usuario.id}/activo`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', ...headerAuth() },
         body: JSON.stringify({ activo: activar }),
@@ -131,7 +131,7 @@ export function AdminUsuarios({ onCerrar }: Props) {
     e.preventDefault();
     if (!usuarioSeleccionado) return;
     try {
-      const res = await fetch(`${API_URL}/usuarios/${usuarioSeleccionado.id}`, {
+      const res = await fetchServidor(`${API_URL}/usuarios/${usuarioSeleccionado.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', ...headerAuth() },
         body: JSON.stringify({ nombre: nombreEdicion, telefono: telefonoEdicion }),
@@ -149,7 +149,7 @@ export function AdminUsuarios({ onCerrar }: Props) {
     e.preventDefault();
     if (!usuarioSeleccionado) return;
     try {
-      const res = await fetch(`${API_URL}/usuarios/${usuarioSeleccionado.id}/permisos`, {
+      const res = await fetchServidor(`${API_URL}/usuarios/${usuarioSeleccionado.id}/permisos`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', ...headerAuth() },
         body: JSON.stringify(permisos),

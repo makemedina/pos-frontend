@@ -4,9 +4,11 @@ import logo from './logo-mrcarnes.png';
 
 interface LoginProps {
   onLogin: (usuario: UsuarioSesion) => void;
+  /** Aviso al llegar aqui, p. ej. "Tu sesión expiró, vuelve a entrar." */
+  aviso?: string | null;
 }
 
-export function Login({ onLogin }: LoginProps) {
+export function Login({ onLogin, aviso }: LoginProps) {
   const [telefono, setTelefono] = useState('');
   const [pin, setPin] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -21,7 +23,7 @@ export function Login({ onLogin }: LoginProps) {
       const { usuario } = await login(telefono, pin);
       onLogin(usuario);
     } catch (err: any) {
-      setError(err.error || 'No se pudo iniciar sesion');
+      setError(err.message || 'No se pudo iniciar sesion');
     } finally {
       setCargando(false);
     }
@@ -38,6 +40,7 @@ export function Login({ onLogin }: LoginProps) {
         <form onSubmit={handleSubmit} className="grid-gap-075">
           <input value={telefono} onChange={(e) => setTelefono(e.target.value)} placeholder="Teléfono" />
           <input value={pin} onChange={(e) => setPin(e.target.value)} placeholder="PIN" type="password" />
+          {aviso && !error && <p style={{ color: '#b45309', fontSize: 13 }}>{aviso}</p>}
           {error && <p style={{ color: 'crimson', fontSize: 13 }}>{error}</p>}
           <button type="submit" disabled={cargando}>{cargando ? 'Ingresando...' : 'Entrar'}</button>
         </form>

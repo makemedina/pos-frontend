@@ -12,6 +12,7 @@ import {
   headerAuth,
   type CompraDetalle,
   type PagoCompraHistorial,
+  fetchServidor,
 } from './api';
 import { CorregirRenglon, ListaCorrecciones } from './CorregirRenglon';
 import { generarImagenRecibo, generarPdfRecibo, compartirArchivo, CompartirCanceladoError } from './reciboExport';
@@ -167,7 +168,7 @@ export function CompraDetalleModal({ compraId, onCerrar, onCancelada }: Props) {
   async function verFactura() {
     setCargandoFactura(true);
     try {
-      const res = await fetch(`${API_URL}/compras/${compraId}/factura`, { headers: headerAuth() });
+      const res = await fetchServidor(`${API_URL}/compras/${compraId}/factura`, { headers: headerAuth() });
       if (!res.ok) throw new Error();
       const blob = await res.blob();
       setFacturaAbierta(URL.createObjectURL(blob));
