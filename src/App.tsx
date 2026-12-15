@@ -1400,11 +1400,17 @@ export default function App() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
+            className="menu-movil-panel"
             style={{
               background: 'var(--superficie)',
               width: 280,
               maxWidth: '80vw',
               height: '100%',
+              // Si el menu no cabe en la pantalla del telefono, se desplaza.
+              overflowY: 'auto',
+              overscrollBehavior: 'contain',
+              WebkitOverflowScrolling: 'touch',
+              boxSizing: 'border-box',
               padding: '1rem',
               display: 'flex',
               flexDirection: 'column',
