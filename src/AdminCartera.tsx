@@ -1452,7 +1452,7 @@ export function AdminCartera({ onCerrar, vencida = false }: Props) {
           <div className="modal-contenido" onClick={(e) => e.stopPropagation()} style={{ maxHeight: '90vh', overflowY: 'auto' }}>
             <div className="modal-header">
               <p className="titulo">Comprobante de la transferencia</p>
-              <button className="boton-cerrar" onClick={cerrarComprobanteFoto}>✕</button>
+              <button className="boton-cerrar" onClick={cerrarComprobanteFoto} aria-label="Cerrar">✕</button>
             </div>
             <img src={comprobanteFotoAbierto} alt="Comprobante" style={{ maxWidth: '100%', borderRadius: 8 }} />
           </div>

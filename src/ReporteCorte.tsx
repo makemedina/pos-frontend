@@ -764,7 +764,7 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
           <div className="modal-contenido" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <p className="titulo">Depósito</p>
-              <button className="boton-cerrar" onClick={() => setMensajeDeposito(null)}>✕</button>
+              <button className="boton-cerrar" onClick={() => setMensajeDeposito(null)} aria-label="Cerrar">✕</button>
             </div>
             <p>{mensajeDeposito}</p>
           </div>
@@ -776,7 +776,7 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
           <div className="modal-contenido" onClick={(e) => e.stopPropagation()} style={{ maxHeight: '90vh', overflowY: 'auto' }}>
             <div className="modal-header">
               <p className="titulo">Comprobante del depósito</p>
-              <button className="boton-cerrar" onClick={cerrarComprobanteDeposito}>✕</button>
+              <button className="boton-cerrar" onClick={cerrarComprobanteDeposito} aria-label="Cerrar">✕</button>
             </div>
             <img src={comprobanteDepositoAbierto} alt="Comprobante" style={{ maxWidth: '100%', borderRadius: 8 }} />
           </div>

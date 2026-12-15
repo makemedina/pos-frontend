@@ -50,7 +50,7 @@ export function ModalAgregarProducto({ variante, cantidadYaEnCarrito, ultimoPrec
             <p className="titulo">{variante.producto}</p>
             <p className="subtitulo">{variante.marca}</p>
           </div>
-          <button className="boton-cerrar" onClick={onCerrar}>✕</button>
+          <button className="boton-cerrar" onClick={onCerrar} aria-label="Cerrar">✕</button>
         </div>
 
         <p className="t-tenue-13">

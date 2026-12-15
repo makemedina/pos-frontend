@@ -341,7 +341,7 @@ export function AdminDepositos({ onCerrar }: Props) {
           <div className="modal-contenido" onClick={(e) => e.stopPropagation()} style={{ maxHeight: '90vh', overflowY: 'auto' }}>
             <div className="modal-header">
               <p className="titulo">Comprobante</p>
-              <button className="boton-cerrar" onClick={cerrarComprobante}>✕</button>
+              <button className="boton-cerrar" onClick={cerrarComprobante} aria-label="Cerrar">✕</button>
             </div>
             <img src={comprobanteAbierto} alt="Comprobante" style={{ maxWidth: '100%', borderRadius: 8 }} />
           </div>

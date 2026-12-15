@@ -113,7 +113,7 @@ export function CorteHistoricoModal({ fecha, onCerrar }: Props) {
                 )}
               </>
             )}
-            <button onClick={onCerrar}>✕</button>
+            <button onClick={onCerrar} aria-label="Cerrar">✕</button>
           </div>
         </div>
 

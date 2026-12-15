@@ -249,7 +249,7 @@ export function CompraDetalleModal({ compraId, onCerrar, onCancelada }: Props) {
       <div className="modal-contenido" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <p className="titulo">{compra ? `Compra a ${compra.proveedor.nombre}` : 'Compra'}</p>
-          <button className="boton-cerrar" onClick={onCerrar}>✕</button>
+          <button className="boton-cerrar" onClick={onCerrar} aria-label="Cerrar">✕</button>
         </div>
 
         {mensaje && <div className="banner-mensaje">{mensaje}</div>}
@@ -520,7 +520,7 @@ export function CompraDetalleModal({ compraId, onCerrar, onCancelada }: Props) {
           <div className="modal-contenido" onClick={(e) => e.stopPropagation()} style={{ maxHeight: '90vh', overflowY: 'auto' }}>
             <div className="modal-header">
               <p className="titulo">Factura</p>
-              <button className="boton-cerrar" onClick={cerrarFactura}>✕</button>
+              <button className="boton-cerrar" onClick={cerrarFactura} aria-label="Cerrar">✕</button>
             </div>
             <img src={facturaAbierta} alt="Factura" style={{ maxWidth: '100%', borderRadius: 8 }} />
           </div>

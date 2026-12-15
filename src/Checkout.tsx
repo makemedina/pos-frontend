@@ -173,7 +173,7 @@ export function Checkout({
       <div className="modal-contenido" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <p className="titulo">Checkout</p>
-          <button className="boton-cerrar" onClick={onCerrar}>✕</button>
+          <button className="boton-cerrar" onClick={onCerrar} aria-label="Cerrar">✕</button>
         </div>
 
         <div className="resumen-nota">

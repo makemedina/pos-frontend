@@ -115,7 +115,7 @@ export function VentaDetalleModal({ ventaId, esAdmin, onCerrar, onCancelada }: P
       <div className="modal-contenido" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <p className="titulo">{venta ? `Venta #${venta.folio}` : 'Nota'}</p>
-          <button className="boton-cerrar" onClick={onCerrar}>✕</button>
+          <button className="boton-cerrar" onClick={onCerrar} aria-label="Cerrar">✕</button>
         </div>
 
         {mensaje && <div className="banner-mensaje">{mensaje}</div>}

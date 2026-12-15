@@ -894,7 +894,7 @@ export function AdminDashboard({ esAdmin, onCerrar }: Props) {
             <div className="modal-contenido" onClick={(e) => e.stopPropagation()} style={{ maxHeight: '85vh', overflowY: 'auto' }}>
               <div className="modal-header">
                 <p className="titulo">{METRICAS_INFO[metrica].titulo.replace(' por día', '')}</p>
-                <button className="boton-cerrar" onClick={() => setMetricaExpandida(null)}>✕</button>
+                <button className="boton-cerrar" onClick={() => setMetricaExpandida(null)} aria-label="Cerrar">✕</button>
               </div>
               <div className="dash-detalle-total">
                 <strong>{valorTarjeta(metrica, data)}</strong>
@@ -999,7 +999,7 @@ export function AdminDashboard({ esAdmin, onCerrar }: Props) {
               <p className="titulo">
                 {detalleGastos.categoria} — {formatoMoneda(detalleGastos.total)}
               </p>
-              <button className="boton-cerrar" onClick={() => setDetalleGastos(null)}>✕</button>
+              <button className="boton-cerrar" onClick={() => setDetalleGastos(null)} aria-label="Cerrar">✕</button>
             </div>
             <div className="grid-gap-05">
               {detalleGastos.gastos.map((g) => (
@@ -1026,7 +1026,7 @@ export function AdminDashboard({ esAdmin, onCerrar }: Props) {
               <p className="titulo">
                 {etiquetaOrigen(detalleOrigen.origen)} — {formatoMoneda(detalleOrigen.totalVentas)}
               </p>
-              <button className="boton-cerrar" onClick={() => setDetalleOrigen(null)}>✕</button>
+              <button className="boton-cerrar" onClick={() => setDetalleOrigen(null)} aria-label="Cerrar">✕</button>
             </div>
             <div style={{ fontSize: 13, color: 'var(--ios-secondary-label)', marginBottom: 8 }}>
               Ganancia de lo vendido: {formatoMoneda(detalleOrigen.utilidadBruta)} · Clientes nuevos en el periodo:{' '}
@@ -1064,7 +1064,7 @@ export function AdminDashboard({ esAdmin, onCerrar }: Props) {
             <div className="modal-contenido" onClick={(e) => e.stopPropagation()} style={{ maxHeight: '80vh', overflowY: 'auto' }}>
               <div className="modal-header">
                 <p className="titulo">{detalleProducto} — por cliente</p>
-                <button className="boton-cerrar" onClick={() => setDetalleProducto(null)}>✕</button>
+                <button className="boton-cerrar" onClick={() => setDetalleProducto(null)} aria-label="Cerrar">✕</button>
               </div>
 
               <div style={{ display: 'flex', gap: 8, borderBottom: '1px solid var(--ios-separator)', marginBottom: 8 }}>
@@ -1115,7 +1115,7 @@ export function AdminDashboard({ esAdmin, onCerrar }: Props) {
           <div className="modal-contenido" onClick={(e) => e.stopPropagation()} style={{ maxHeight: '80vh', overflowY: 'auto' }}>
             <div className="modal-header">
               <p className="titulo">{detalleCliente} — por producto</p>
-              <button className="boton-cerrar" onClick={() => setDetalleCliente(null)}>✕</button>
+              <button className="boton-cerrar" onClick={() => setDetalleCliente(null)} aria-label="Cerrar">✕</button>
             </div>
 
             <div style={{ display: 'flex', gap: 8, borderBottom: '1px solid var(--ios-separator)', marginBottom: 8 }}>
@@ -1186,7 +1186,7 @@ export function AdminDashboard({ esAdmin, onCerrar }: Props) {
             <div className="modal-contenido" onClick={(e) => e.stopPropagation()} style={{ maxHeight: '85vh', overflowY: 'auto' }}>
               <div className="modal-header">
                 <p className="titulo">{notasFiltro.titulo}</p>
-                <button className="boton-cerrar" onClick={() => setNotasFiltro(null)}>✕</button>
+                <button className="boton-cerrar" onClick={() => setNotasFiltro(null)} aria-label="Cerrar">✕</button>
               </div>
               {!ventasPeriodo && cargandoVentas && <p className="t-tenue">Cargando notas…</p>}
               {!ventasPeriodo && errorVentas && (

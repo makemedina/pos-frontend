@@ -38,8 +38,24 @@ export function Login({ onLogin, aviso }: LoginProps) {
           style={{ width: 160, margin: '0 auto 8px', display: 'block' }}
         />
         <form onSubmit={handleSubmit} className="grid-gap-075">
-          <input value={telefono} onChange={(e) => setTelefono(e.target.value)} placeholder="Teléfono" />
-          <input value={pin} onChange={(e) => setPin(e.target.value)} placeholder="PIN" type="password" />
+          <input
+            value={telefono}
+            onChange={(e) => setTelefono(e.target.value)}
+            placeholder="Teléfono"
+            aria-label="Teléfono"
+            type="tel"
+            inputMode="tel"
+            autoComplete="username"
+          />
+          <input
+            value={pin}
+            onChange={(e) => setPin(e.target.value)}
+            placeholder="PIN"
+            aria-label="PIN"
+            type="password"
+            inputMode="numeric"
+            autoComplete="current-password"
+          />
           {aviso && !error && <p style={{ color: '#b45309', fontSize: 13 }}>{aviso}</p>}
           {error && <p style={{ color: 'crimson', fontSize: 13 }}>{error}</p>}
           <button type="submit" disabled={cargando}>{cargando ? 'Ingresando...' : 'Entrar'}</button>

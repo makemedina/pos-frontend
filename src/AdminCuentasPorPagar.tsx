@@ -1090,7 +1090,7 @@ export function AdminCuentasPorPagar({ onCerrar }: Props) {
           <div className="modal-contenido" onClick={(e) => e.stopPropagation()} style={{ maxHeight: '90vh', overflowY: 'auto' }}>
             <div className="modal-header">
               <p className="titulo">Comprobante</p>
-              <button className="boton-cerrar" onClick={cerrarFotoComprobante}>✕</button>
+              <button className="boton-cerrar" onClick={cerrarFotoComprobante} aria-label="Cerrar">✕</button>
             </div>
             <img src={fotoComprobanteAbierta} alt="Comprobante" style={{ maxWidth: '100%', borderRadius: 8 }} />
           </div>

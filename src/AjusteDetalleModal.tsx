@@ -30,7 +30,7 @@ export function AjusteDetalleModal({ ajusteId, onCerrar }: Props) {
       <div className="modal-contenido" onClick={(e) => e.stopPropagation()} style={{ maxHeight: '80vh', overflowY: 'auto' }}>
         <div className="modal-header">
           <p className="titulo">{ajuste ? ETIQUETAS_TIPO[ajuste.tipo] : 'Ajuste de inventario'}</p>
-          <button className="boton-cerrar" onClick={onCerrar}>✕</button>
+          <button className="boton-cerrar" onClick={onCerrar} aria-label="Cerrar">✕</button>
         </div>
 
         {cargando && <p>Cargando...</p>}

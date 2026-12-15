@@ -134,7 +134,7 @@ export function PantallaCompra({ onCompletada, onCerrar }: Props) {
       <div className="modal-contenido" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <p className="titulo">Nueva compra</p>
-          <button className="boton-cerrar" onClick={onCerrar}>X</button>
+          <button className="boton-cerrar" onClick={onCerrar} aria-label="Cerrar">X</button>
         </div>
 
         {mensaje && <div className="banner-mensaje" onClick={() => setMensaje(null)}>{mensaje}</div>}
@@ -217,7 +217,7 @@ export function PantallaCompra({ onCompletada, onCerrar }: Props) {
               </div>
               <div className="item-derecha">
                 <span>{formatoMoneda((item.cantidad * item.costoUnitario))}</span>
-                <button onClick={() => quitarItem(idx)}>X</button>
+                <button onClick={() => quitarItem(idx)} aria-label="Quitar producto">X</button>
               </div>
             </div>
           ))}
@@ -410,7 +410,7 @@ function BuscadorProductoCompra({
       <div className="modal-contenido" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <p className="titulo">Agregar producto</p>
-          <button className="boton-cerrar" onClick={onCerrar}>X</button>
+          <button className="boton-cerrar" onClick={onCerrar} aria-label="Cerrar">X</button>
         </div>
 
         {paso === 'corte' && (
