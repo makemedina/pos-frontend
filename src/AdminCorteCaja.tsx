@@ -12,7 +12,7 @@ import {
   copiarImagen,
   MENSAJE_IMAGEN_COPIADA,
 } from './reciboExport';
-import { ReporteCorte } from './ReporteCorte';
+import { ReporteCorte, calcularEfectivoEsperado } from './ReporteCorte';
 
 interface Props {
   // Solo el administrador ve y captura bancos; el vendedor solo efectivo.
@@ -245,7 +245,10 @@ export function AdminCorteCaja({ esAdmin, onCerrar, onVerHistorial }: Props) {
               (() => {
                 const corte = resumen.corteExistente!;
                 const completado = !!corte.completadoEn;
-                const diferenciaEdit = Number(efectivoEdit || 0) - resumen.saldoEfectivoSistema;
+                const efectivoEsperado = calcularEfectivoEsperado(resumen);
+                const esperadoParaEditar = efectivoEsperado ?? resumen.saldoEfectivoSistema;
+                const diferenciaEdit = Number(efectivoEdit || 0) - esperadoParaEditar;
+                const diferenciaGuardada = efectivoEsperado === null ? null : corte.efectivoContado - efectivoEsperado;
                 return (
                   <div className="grid-gap-075">
                     {/* Paso 1: conteo de efectivo */}
@@ -259,7 +262,19 @@ export function AdminCorteCaja({ esAdmin, onCerrar, onVerHistorial }: Props) {
 
                       {!modificando ? (
                         <>
+                          {efectivoEsperado !== null && (
+                            <div>Efectivo que debía haber: <strong>{formatoMoneda(efectivoEsperado)}</strong></div>
+                          )}
                           <div>Efectivo contado: <strong>{formatoMoneda(corte.efectivoContado)}</strong></div>
+                          {diferenciaGuardada !== null && (
+                            Math.abs(diferenciaGuardada) < 0.01 ? (
+                              <div className="t-tenue-13">Diferencia: $0.00</div>
+                            ) : (
+                              <div className="texto-alerta">
+                                Diferencia: {diferenciaGuardada < 0 ? `faltan ${formatoMoneda(-diferenciaGuardada)}` : `sobran ${formatoMoneda(diferenciaGuardada)}`}
+                              </div>
+                            )
+                          )}
                           {corte.efectivoCuadra === true && <div style={{ color: 'var(--exito)' }}>✓ Confirmó que el efectivo de la liquidación cuadra</div>}
                           {corte.efectivoCuadra === false && <div className="texto-alerta">⚠ Reportó que el efectivo no cuadra</div>}
                           {corte.observacion && <div className="t-tenue-13" style={{ whiteSpace: 'pre-wrap' }}>{corte.observacion}</div>}
@@ -272,7 +287,7 @@ export function AdminCorteCaja({ esAdmin, onCerrar, onVerHistorial }: Props) {
                       ) : (
                         <form onSubmit={guardarModificacion} className="grid-gap-05">
                           <span style={{ fontSize: 12, color: 'var(--ios-secondary-label)' }}>
-                            Efectivo que debe haber: <strong>{formatoMoneda(resumen.saldoEfectivoSistema)}</strong>
+                            Efectivo que debe haber: <strong>{formatoMoneda(esperadoParaEditar)}</strong>
                           </span>
                           <input value={efectivoEdit} onChange={(e) => setEfectivoEdit(e.target.value)} type="number" step="0.01" placeholder="Efectivo contado" required />
                           {efectivoEdit !== '' && Math.abs(diferenciaEdit) >= 0.01 && (
@@ -427,6 +442,7 @@ export function AdminCorteCaja({ esAdmin, onCerrar, onVerHistorial }: Props) {
                 elementId="corte-reporte-cuerpo"
                 efectivoContadoEnVivo={Number(efectivoContado) || 0}
                 saldoBancoContadoEnVivo={saldoBancoContado.trim() === '' ? null : Number(saldoBancoContado)}
+                bancoPendienteEnVivo={esAdmin && bancoPendiente.trim() !== '' ? Number(bancoPendiente) : null}
               />
             )}
           </div>

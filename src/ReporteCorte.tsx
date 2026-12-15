@@ -13,6 +13,30 @@ interface Props {
   efectivoContadoEnVivo?: number;
   // null = todavia no se escribe (o lo captura despues el admin).
   saldoBancoContadoEnVivo?: number | null;
+  // Corte de HOY ya guardado con el banco pendiente: lo que el admin va
+  // escribiendo para completarlo, para ver banco y balanza en vivo.
+  bancoPendienteEnVivo?: number | null;
+}
+
+/**
+ * Efectivo que deberia haber, con la misma regla que usa el cuadre de
+ * efectivo del reporte: para el corte de HOY sin guardar, el saldo en
+ * vivo del sistema; para uno ya guardado, lo contado el corte anterior
+ * mas los movimientos en efectivo de ese dia.
+ */
+export function calcularEfectivoEsperado(resumen: ResumenCorteDia): number | null {
+  if (!resumen.corteExistente) return resumen.saldoEfectivoSistema;
+  const efectivoAyer = resumen.efectivoAyer ?? null;
+  if (efectivoAyer === null) return null;
+  return (
+    efectivoAyer +
+    resumen.ventas.subtotalesPorMetodo.efectivo +
+    resumen.pagosClientes.efectivo -
+    resumen.compras.subtotalesPorMetodo.efectivo -
+    resumen.gastos.subtotalesPorMetodo.efectivo -
+    resumen.pagosProveedores.efectivo -
+    Number(resumen.depositosBanco.total ?? 0)
+  );
 }
 
 // Convierte una diferencia de cuadre en un texto llano ("falta"/"sobra")
@@ -132,7 +156,7 @@ function renderDetalleAgrupado<T>(grupos: GrupoDia<T>[], renderItem: (item: T) =
  * reimprimir un corte de un dia pasado desde el historico
  * (CorteHistoricoModal).
  */
-export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoBancoContadoEnVivo }: Props) {
+export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoBancoContadoEnVivo, bancoPendienteEnVivo }: Props) {
   const [detalleAbierto, setDetalleAbierto] = useState<Record<string, boolean>>({});
   const toggleDetalle = (clave: string) =>
     setDetalleAbierto((prev) => ({ ...prev, [clave]: !prev[clave] }));
@@ -183,7 +207,15 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
   // lo capturado, ni la balanza (que incluye el banco).
   const ocultarBanco = resumen.saldoBancoSistema === undefined;
   // null = banco pendiente (corte de vendedor que el admin no ha completado).
-  const bancoUsado: number | null = yaGuardado ? yaGuardado.saldoBancoContado ?? null : saldoBancoContadoEnVivo ?? null;
+  // Corte de hoy guardado con banco pendiente y el admin capturandolo: se
+  // usa lo que va escribiendo, comparado contra el banco del sistema.
+  const bancoPendienteCapturando =
+    !!yaGuardado && yaGuardado.saldoBancoContado === null && bancoPendienteEnVivo != null;
+  const bancoUsado: number | null = yaGuardado
+    ? bancoPendienteCapturando
+      ? bancoPendienteEnVivo!
+      : yaGuardado.saldoBancoContado ?? null
+    : saldoBancoContadoEnVivo ?? null;
 
   // Para el corte de HOY, el saldo pendiente a proveedores en vivo; para
   // uno ya guardado, la fotografia que se guardo ese dia (no las
@@ -217,11 +249,7 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
   const gastosEfectivo = resumen.gastos.subtotalesPorMetodo.efectivo;
   const pagosProveedoresEfectivo = resumen.pagosProveedores.efectivo;
   const depositosEfectivo = Number(resumen.depositosBanco.total ?? 0);
-  const efectivoEsperado = !yaGuardado
-    ? resumen.saldoEfectivoSistema
-    : efectivoAyer !== null
-      ? efectivoAyer + ventasEfectivo + pagosClientesEfectivo - comprasEfectivo - gastosEfectivo - pagosProveedoresEfectivo - depositosEfectivo
-      : null;
+  const efectivoEsperado = calcularEfectivoEsperado(resumen);
   const diferenciaEfectivo = efectivoEsperado !== null ? efectivoUsado - efectivoEsperado : null;
 
   // Cuadre de banco: a diferencia de efectivo, aqui nunca hubo una cadena
@@ -231,7 +259,7 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
   // el cuadre automatico solo aplica al corte de HOY (no guardado todavia);
   // al reimprimir un corte pasado, saldoBancoSistema seria el de HOY, no
   // el de esa fecha, y no serviria para comparar.
-  const bancoEsperado = !yaGuardado && !ocultarBanco ? resumen.saldoBancoSistema! : null;
+  const bancoEsperado = (!yaGuardado || bancoPendienteCapturando) && !ocultarBanco ? resumen.saldoBancoSistema! : null;
   const diferenciaBanco = bancoEsperado !== null && bancoUsado !== null ? bancoUsado - bancoEsperado : null;
 
   // Balanza (todo el negocio: efectivo + banco + cartera + inventario −
@@ -240,7 +268,7 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
   const muestraBalanza = tieneUtilidad && !ocultarBanco;
   const balanzaMostrada = muestraBalanza
     ? yaGuardado
-      ? yaGuardado.balanzaTotal!
+      ? yaGuardado.balanzaTotal! + (bancoPendienteCapturando ? bancoPendienteEnVivo! : 0)
       : efectivoUsado + (bancoUsado ?? 0) + resumen.cartera + resumen.valorInventario! - resumen.cuentasPorPagar
     : null;
   const diferenciaBalanza =
@@ -306,7 +334,7 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
         </div>
         {!ocultarBanco && (
           <div style={{ border: 'none', boxShadow: 'var(--sombra-tarjeta)', padding: '0.75rem', borderRadius: 14, flex: 1 }}>
-            Banco{!yaGuardado && ' (lo que vas escribiendo)'}
+            Banco{(!yaGuardado || bancoPendienteCapturando) && ' (lo que vas escribiendo)'}
             <div style={{ fontWeight: 700, fontSize: 18 }}>{bancoUsado === null ? 'Pendiente' : formatoMoneda(bancoUsado)}</div>
           </div>
         )}
@@ -710,7 +738,7 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
           </div>
           <div>Efectivo{!yaGuardado && ' (lo que vas escribiendo)'}: {formatoMoneda(efectivoUsado)}</div>
           <div>
-            Banco{!yaGuardado && ' (lo que vas escribiendo)'}: {bancoUsado === null ? 'pendiente' : formatoMoneda(bancoUsado)}
+            Banco{(!yaGuardado || bancoPendienteCapturando) && ' (lo que vas escribiendo)'}: {bancoUsado === null ? 'pendiente' : formatoMoneda(bancoUsado)}
           </div>
           {!yaGuardado && (
             <div>
