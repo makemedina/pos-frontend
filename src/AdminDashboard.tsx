@@ -174,6 +174,16 @@ function valorDeVenta(metrica: MetricaClave, v: VentaHistorial) {
   }
 }
 
+function coincideFiltro(v: VentaHistorial, f: { cliente?: string; producto?: string }) {
+  if (f.cliente && v.cliente.nombre !== f.cliente) return false;
+  if (f.producto && !v.items.some((i) => i.producto === f.producto)) return false;
+  return true;
+}
+
+function importeProducto(v: VentaHistorial, producto: string) {
+  return v.items.filter((i) => i.producto === producto).reduce((acc, i) => acc + i.cantidad * i.precioUnitario, 0);
+}
+
 function formatoValor(metrica: MetricaClave, valor: number) {
   return metrica === 'kgVendidos' ? `${formatoKg(valor)} kg` : formatoMoneda(valor);
 }
@@ -226,6 +236,9 @@ export function AdminDashboard({ esAdmin, onCerrar }: Props) {
   const [cargandoVentas, setCargandoVentas] = useState(false);
   const [errorVentas, setErrorVentas] = useState<string | null>(null);
   const [ventaAbierta, setVentaAbierta] = useState<string | null>(null);
+  // Notas detras de un renglon de "por cliente"/"por producto"/origen: si
+  // es una sola se abre directo, si son varias se listan.
+  const [notasFiltro, setNotasFiltro] = useState<{ titulo: string; cliente?: string; producto?: string } | null>(null);
   // Detalle al hacer click en un producto de "Productos mas vendidos por
   // valor" (quien se lo compro) o en un cliente de "Mejores clientes por
   // valor" (que le compro) -- viene precalculado del backend, sin pedir
@@ -320,11 +333,25 @@ export function AdminDashboard({ esAdmin, onCerrar }: Props) {
         hasta: periodo === 'rango' ? hasta : undefined,
       });
       setVentasPeriodo(lista);
+      return lista;
     } catch {
       setErrorVentas('No se pudieron cargar las ventas del periodo.');
+      return null;
     } finally {
       setCargandoVentas(false);
     }
+  }
+
+  async function abrirNotasDe(filtro: { titulo: string; cliente?: string; producto?: string }) {
+    const lista = ventasPeriodo ?? (await cargarVentasPeriodo());
+    if (lista) {
+      const coinciden = lista.filter((v) => coincideFiltro(v, filtro));
+      if (coinciden.length === 1) {
+        setVentaAbierta(coinciden[0].id);
+        return;
+      }
+    }
+    setNotasFiltro(filtro);
   }
 
   async function cargar(filtro: { periodo: string; desde: string; hasta: string }) {
@@ -862,18 +889,6 @@ export function AdminDashboard({ esAdmin, onCerrar }: Props) {
         );
       })()}
 
-      {ventaAbierta && (
-        <VentaDetalleModal
-          ventaId={ventaAbierta}
-          esAdmin={esAdmin}
-          onCerrar={() => setVentaAbierta(null)}
-          onCancelada={() => {
-            cargar({ periodo, desde, hasta });
-            cargarVentasPeriodo();
-          }}
-        />
-      )}
-
       {detalleGastos && (
         <div className="modal-fondo" onClick={() => setDetalleGastos(null)}>
           <div className="modal-contenido" onClick={(e) => e.stopPropagation()} style={{ maxHeight: '80vh', overflowY: 'auto' }}>
@@ -919,10 +934,16 @@ export function AdminDashboard({ esAdmin, onCerrar }: Props) {
             ) : (
               <div className="grid-gap-05">
                 {detalleOrigen.clientes.map(([cliente, valor]) => (
-                  <div key={cliente} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, borderBottom: '1px solid var(--ios-separator)', paddingBottom: 6 }}>
-                    <span>{cliente}</span>
+                  <button
+                    key={cliente}
+                    type="button"
+                    className="dash-detalle-fila"
+                    onClick={() => abrirNotasDe({ titulo: `Notas de ${cliente}`, cliente })}
+                  >
+                    <span className="dash-detalle-fila-texto"><span className="dash-detalle-fila-nombre">{cliente}</span></span>
                     <strong>{formatoMoneda(valor)}</strong>
-                  </div>
+                    <span className="dash-detalle-fila-flecha" aria-hidden>›</span>
+                  </button>
                 ))}
               </div>
             )}
@@ -942,10 +963,16 @@ export function AdminDashboard({ esAdmin, onCerrar }: Props) {
             ) : (
               <div className="grid-gap-05">
                 {data.detalleProductosPorValor[detalleProducto].map(([cliente, valor]) => (
-                  <div key={cliente} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, borderBottom: '1px solid var(--ios-separator)', paddingBottom: 6 }}>
-                    <span>{cliente}</span>
+                  <button
+                    key={cliente}
+                    type="button"
+                    className="dash-detalle-fila"
+                    onClick={() => abrirNotasDe({ titulo: `${detalleProducto} — ${cliente}`, cliente, producto: detalleProducto })}
+                  >
+                    <span className="dash-detalle-fila-texto"><span className="dash-detalle-fila-nombre">{cliente}</span></span>
                     <strong>{formatoMoneda(valor)}</strong>
-                  </div>
+                    <span className="dash-detalle-fila-flecha" aria-hidden>›</span>
+                  </button>
                 ))}
               </div>
             )}
@@ -987,10 +1014,16 @@ export function AdminDashboard({ esAdmin, onCerrar }: Props) {
               ) : (
                 <div className="grid-gap-05">
                   {data.detalleClientesPorValor[detalleCliente].map(([producto, valor]) => (
-                    <div key={producto} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, borderBottom: '1px solid var(--ios-separator)', paddingBottom: 6 }}>
-                      <span>{producto}</span>
+                    <button
+                      key={producto}
+                      type="button"
+                      className="dash-detalle-fila"
+                      onClick={() => abrirNotasDe({ titulo: `${detalleCliente} — ${producto}`, cliente: detalleCliente, producto })}
+                    >
+                      <span className="dash-detalle-fila-texto"><span className="dash-detalle-fila-nombre">{producto}</span></span>
                       <strong>{formatoMoneda(valor)}</strong>
-                    </div>
+                      <span className="dash-detalle-fila-flecha" aria-hidden>›</span>
+                    </button>
                   ))}
                 </div>
               )
@@ -999,15 +1032,76 @@ export function AdminDashboard({ esAdmin, onCerrar }: Props) {
             ) : (
               <div className="grid-gap-05">
                 {data.detalleClientesPorVolumen[detalleCliente].map(([producto, cantidad]) => (
-                  <div key={producto} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, borderBottom: '1px solid var(--ios-separator)', paddingBottom: 6 }}>
-                    <span>{producto}</span>
+                  <button
+                    key={producto}
+                    type="button"
+                    className="dash-detalle-fila"
+                    onClick={() => abrirNotasDe({ titulo: `${detalleCliente} — ${producto}`, cliente: detalleCliente, producto })}
+                  >
+                    <span className="dash-detalle-fila-texto"><span className="dash-detalle-fila-nombre">{producto}</span></span>
                     <strong>{formatoKg(cantidad)} kg</strong>
-                  </div>
+                    <span className="dash-detalle-fila-flecha" aria-hidden>›</span>
+                  </button>
                 ))}
               </div>
             )}
           </div>
         </div>
+      )}
+
+      {notasFiltro && (() => {
+        const coinciden = (ventasPeriodo ?? []).filter((v) => coincideFiltro(v, notasFiltro));
+        return (
+          <div className="modal-fondo" onClick={() => setNotasFiltro(null)}>
+            <div className="modal-contenido" onClick={(e) => e.stopPropagation()} style={{ maxHeight: '85vh', overflowY: 'auto' }}>
+              <div className="modal-header">
+                <p className="titulo">{notasFiltro.titulo}</p>
+                <button className="boton-cerrar" onClick={() => setNotasFiltro(null)}>✕</button>
+              </div>
+              {!ventasPeriodo && cargandoVentas && <p className="t-tenue">Cargando notas…</p>}
+              {!ventasPeriodo && errorVentas && (
+                <div className="grid-gap-05">
+                  <p className="t-tenue">{errorVentas}</p>
+                  <button className="boton-secundario" onClick={cargarVentasPeriodo}>Reintentar</button>
+                </div>
+              )}
+              {ventasPeriodo && coinciden.length === 0 && <p className="t-tenue">No se encontraron notas en este periodo.</p>}
+              {ventasPeriodo && coinciden.length > 0 && (
+                <span className="t-tenue-12" style={{ marginBottom: 4 }}>
+                  {coinciden.length} notas · toca una para abrirla
+                </span>
+              )}
+              {coinciden.map((v) => (
+                <button key={v.id} type="button" className="dash-detalle-fila" onClick={() => setVentaAbierta(v.id)}>
+                  <span className="dash-detalle-fila-texto">
+                    <span className="dash-detalle-fila-nombre">#{v.folio} · {v.cliente.nombre}</span>
+                    <span className="t-tenue-12">
+                      {formatearFechaDia(claveDiaLocal(v.fecha))} · {horaDe(v.fecha)}
+                      {v.metodosPago.length > 0 && ` · ${v.metodosPago.map(etiquetaMetodoPago).join(', ')}`}
+                    </span>
+                  </span>
+                  <span className="dash-detalle-fila-valor">
+                    <strong>{formatoMoneda(notasFiltro.producto ? importeProducto(v, notasFiltro.producto) : v.total)}</strong>
+                    {notasFiltro.producto && <span className="t-tenue-12">de {formatoMoneda(v.total)}</span>}
+                  </span>
+                  <span className="dash-detalle-fila-flecha" aria-hidden>›</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
+
+      {ventaAbierta && (
+        <VentaDetalleModal
+          ventaId={ventaAbierta}
+          esAdmin={esAdmin}
+          onCerrar={() => setVentaAbierta(null)}
+          onCancelada={() => {
+            cargar({ periodo, desde, hasta });
+            cargarVentasPeriodo();
+          }}
+        />
       )}
     </div>
   );
