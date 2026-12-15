@@ -215,7 +215,8 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
   // Cuadre de efectivo (distinto de la balanza de abajo, que es todo el
   // negocio). Publico -- no requiere permiso de utilidad. Cuanto debia
   // haber lo manda el servidor (cuadre.ts): en vivo mientras el corte no
-  // se cierra, y lo guardado ese dia al reimprimir uno ya cerrado.
+  // se guarda, y lo que se guardo al contarlo despues. Solo los cortes
+  // guardados antes del 2026-12-15 se cuadran con el desglose de abajo.
   const efectivoAyer = resumen.efectivoAyer ?? null;
   const ventasEfectivo = resumen.ventas.subtotalesPorMetodo.efectivo;
   const pagosClientesEfectivo = resumen.pagosClientes.efectivo;
@@ -650,13 +651,13 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
 
       <div className="tarjeta-grid-05">
         <h3>Detalle del cuadre de efectivo</h3>
-        {(!yaGuardado || efectivoAyer === null) && efectivoEsperado !== null ? (
+        {(!resumen.efectivoEsperadoPorMovimientos || efectivoAyer === null) && efectivoEsperado !== null ? (
           <>
             <div style={{ fontWeight: 700 }}>
               Efectivo que debería haber (según el sistema): {formatoMoneda(efectivoEsperado)}
             </div>
             <div>
-              Efectivo que se está reportando (lo que vas escribiendo): <strong>{formatoMoneda(efectivoUsado)}</strong>
+              Efectivo que se está reportando{!yaGuardado && ' (lo que vas escribiendo)'}: <strong>{formatoMoneda(efectivoUsado)}</strong>
             </div>
             <div style={{ fontWeight: 600, color: veredictoEfectivo.color }}>{veredictoEfectivo.texto}</div>
           </>

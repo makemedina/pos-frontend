@@ -58,15 +58,28 @@ export function alExpirarLaSesion(accion: () => void) {
   avisarSesionExpirada = accion;
 }
 
+let avisarConexion: ((hayConexion: boolean) => void) | null = null;
+
+/**
+ * App.tsx registra aqui el aviso de "sin conexion" de arriba: se prende
+ * cuando una llamada no llega al servidor y se apaga cuando otra si llega.
+ * Asi todas las pantallas avisan, aunque su propio mensaje sea otro.
+ */
+export function alCambiarLaConexion(accion: (hayConexion: boolean) => void) {
+  avisarConexion = accion;
+}
+
 export async function fetchServidor(url: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   let res: Response;
   try {
     res = await window.fetch(url, init);
   } catch {
-    const error = new Error(MENSAJE_SIN_CONEXION) as Error & { sinConexion: true };
-    error.sinConexion = true;
+    avisarConexion?.(false);
+    // .error tambien: las pantallas muestran err.error cuando existe.
+    const error = Object.assign(new Error(MENSAJE_SIN_CONEXION), { sinConexion: true, error: MENSAJE_SIN_CONEXION });
     throw error;
   }
+  avisarConexion?.(true);
   const esLogin = String(url).endsWith('/auth/login');
   if (res.status === 401 && tokenActual && !esLogin) {
     limpiarToken();
@@ -1685,6 +1698,8 @@ export interface ResumenCorteDia {
   // Cuanto debia haber, calculado en el servidor (cuadre.ts). La pantalla
   // solo le resta lo que se va contando.
   efectivoEsperado: number | null;
+  // true en cortes guardados antes del 2026-12-15: lo esperado sale del corte anterior + movimientos
+  efectivoEsperadoPorMovimientos?: boolean;
   bancoEsperado?: number | null; // solo admin
   balanzaSinConteo?: number; // cartera + inventario − por pagar (admin con permiso de utilidad)
   canceladas: { ventas: VentaCanceladaCorte[]; compras: CompraCanceladaCorte[] };

@@ -295,6 +295,8 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
       setAutorizadoPorTelefono('');
       setAutorizadoPin('');
       cargarHistorial();
+    } catch (err: any) {
+      setMensaje(err.error || 'No se pudo cancelar el gasto.');
     } finally {
       setCancelando(false);
     }

@@ -18,6 +18,8 @@ import {
   listarChatsWhatsapp,
   obtenerSesionActual,
   alExpirarLaSesion,
+  alCambiarLaConexion,
+  MENSAJE_SIN_CONEXION,
   MENSAJE_SESION_EXPIRADA,
   hayTokenGuardado,
   type VarianteCatalogo,
@@ -373,6 +375,9 @@ export default function App() {
       setPantallaActiva('inicio');
       setAvisoLogin(MENSAJE_SESION_EXPIRADA);
     });
+    // Una llamada que no llega al servidor prende el aviso de arriba,
+    // aunque el celular crea que tiene internet (señal débil).
+    alCambiarLaConexion((hay) => setEnLinea(hay && navigator.onLine));
   }, []);
 
   useEffect(() => {
@@ -1232,7 +1237,7 @@ export default function App() {
             padding: '6px 0',
           }}
         >
-          <Icono nombre="sinconexion" size={16} /> Sin conexión — puedes seguir vendiendo, se sincronizará solo
+          <Icono nombre="sinconexion" size={16} /> {MENSAJE_SIN_CONEXION} Puedes seguir vendiendo, se sincronizará solo.
         </div>
       )}
       {renderPantalla()}
