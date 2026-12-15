@@ -174,7 +174,9 @@ export interface VarianteCatalogo {
   precioVenta: number;
   stockMinimo: number;
   stockDisponible: number;
-  costoLoteMasViejo: number | null;
+  // No viene si el usuario no tiene permiso de ver costos: en ese caso
+  // el aviso de "precio bajo costo" se le pregunta al servidor.
+  costoLoteMasViejo?: number | null;
   pocoStock: boolean;
 }
 
@@ -1369,6 +1371,17 @@ export interface CrearVentaPayload {
   // Solo para ventas capturadas sin conexion: el id de la cola local. Si
   // la misma venta se sube dos veces, el servidor regresa la que ya tenia.
   idLocal?: string;
+}
+
+/** Solo si/no: el servidor nunca le dice el costo a quien no puede verlo. */
+export async function revisarPrecioBajoCosto(varianteId: string, cantidad: number, precioUnitario: number): Promise<boolean> {
+  const res = await fetch(`${API_URL}/ventas/revisar-precio`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headerAuth() },
+    body: JSON.stringify({ varianteId, cantidad, precioUnitario }),
+  });
+  const data = await manejarRespuesta(res);
+  return !!data.bajoCosto;
 }
 
 export async function registrarVenta(payload: CrearVentaPayload) {

@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('./api', () => ({ registrarVenta: vi.fn(), confirmarCotizacion: vi.fn(), subirComprobanteTransferenciaVenta: vi.fn() }));
 vi.mock('./offline', () => ({ encolarVenta: vi.fn(), descontarStockLocal: vi.fn() }));
 
-import { cobrarVenta, productoSinStockSuficiente, type DatosCobro } from './cobrarVenta';
+import { cobrarVenta, productoSinStockSuficiente, renglonRequiereAutorizacion, type DatosCobro } from './cobrarVenta';
 import type { ItemCarrito } from './Carrito';
 
 const arrachera: ItemCarrito = { varianteId: 'v1', producto: 'Arrachera', marca: 'MR', cantidad: 2, precioUnitario: 300, costoLote: 200 };
@@ -100,5 +100,23 @@ describe('productoSinStockSuficiente', () => {
   it('suma el mismo producto en varios renglones', () => {
     expect(productoSinStockSuficiente([{ ...arrachera, cantidad: 3 }, { ...arrachera, cantidad: 3 }], catalogo)).toBe('Arrachera');
     expect(productoSinStockSuficiente([{ ...arrachera, cantidad: 3 }], catalogo)).toBeNull();
+  });
+});
+
+describe('renglonRequiereAutorizacion', () => {
+  const base: ItemCarrito = { varianteId: 'v1', producto: 'Arrachera', marca: 'MR', cantidad: 1, precioUnitario: 180, costoLote: null };
+
+  it('quien ve costos: compara contra el costo del lote', () => {
+    expect(renglonRequiereAutorizacion({ ...base, costoLote: 200 })).toBe(true);
+    expect(renglonRequiereAutorizacion({ ...base, costoLote: 150 })).toBe(false);
+  });
+
+  it('quien no ve costos: usa lo que contesto el servidor', () => {
+    expect(renglonRequiereAutorizacion({ ...base, bajoCosto: true })).toBe(true);
+    expect(renglonRequiereAutorizacion({ ...base, bajoCosto: false })).toBe(false);
+  });
+
+  it('sin internet y sin costo: no se sabe, el servidor lo revisa al subir la venta', () => {
+    expect(renglonRequiereAutorizacion({ ...base, bajoCosto: undefined })).toBe(false);
   });
 });

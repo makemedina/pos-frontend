@@ -4,6 +4,7 @@ import { formatoMoneda } from './formato';
 import { obtenerSaldoAFavor, type Cliente } from './api';
 import type { ItemCarrito } from './Carrito';
 import { CampoFoto } from './CampoFoto';
+import { renglonRequiereAutorizacion } from './cobrarVenta';
 
 interface Props {
   items: ItemCarrito[];
@@ -88,9 +89,7 @@ export function Checkout({
   // contado), el excedente se guarda como saldo a favor en su cuenta --
   // ya no se rechaza como error.
   const excedente = Math.max(montoPagado - total, 0);
-  const requiereAutorizacion = items.some(
-    (item) => item.costoLote !== null && item.precioUnitario < item.costoLote
-  );
+  const requiereAutorizacion = items.some(renglonRequiereAutorizacion);
 
   useEffect(() => {
     obtenerSaldoAFavor(cliente.id).then(setSaldoFavorDisponible);

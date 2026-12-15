@@ -40,6 +40,7 @@ type Dependencias = typeof dependenciasReales;
 
 /** Un renglon vendido por debajo del costo necesita autorizacion de un administrador. */
 export function renglonRequiereAutorizacion(i: ItemCarrito) {
+  if (i.bajoCosto !== undefined) return i.bajoCosto;
   return i.costoLote !== null && i.precioUnitario < i.costoLote;
 }
 

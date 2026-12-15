@@ -7,6 +7,9 @@ export interface ItemCarrito {
   cantidad: number;
   precioUnitario: number;
   costoLote: number | null;
+  // Para quien no ve costos: lo que contesto el servidor al poner el precio
+  // (undefined = no se pudo preguntar, p. ej. sin internet).
+  bajoCosto?: boolean;
 }
 
 interface Props {

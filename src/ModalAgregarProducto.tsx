@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { formatoMoneda, formatoKg, formatoFecha } from './formato';
-import type { VarianteCatalogo } from './api';
+import { revisarPrecioBajoCosto, type VarianteCatalogo } from './api';
 import type { ItemCarrito } from './Carrito';
 
 interface Props {
@@ -16,8 +16,30 @@ export function ModalAgregarProducto({ variante, cantidadYaEnCarrito, ultimoPrec
   const [cantidad, setCantidad] = useState(Math.min(1, disponibleReal || 1));
   const [precio, setPrecio] = useState(ultimoPrecio?.precioUnitario ?? variante.precioVenta);
 
-  const bajoCosto =
-    variante.costoLoteMasViejo !== null && precio < variante.costoLoteMasViejo;
+  // Quien no puede ver costos no recibe el costo: se le pregunta al
+  // servidor si el precio necesita autorizacion (contesta solo si/no).
+  const costoVisible = variante.costoLoteMasViejo !== undefined;
+  const [bajoCostoServidor, setBajoCostoServidor] = useState<boolean | undefined>(undefined);
+
+  useEffect(() => {
+    if (costoVisible) return;
+    setBajoCostoServidor(undefined);
+    if (!(cantidad > 0) || !Number.isFinite(precio)) return;
+    let vigente = true;
+    const espera = setTimeout(() => {
+      revisarPrecioBajoCosto(variante.id, cantidad, precio)
+        .then((r) => vigente && setBajoCostoServidor(r))
+        .catch(() => {}); // sin internet: el servidor lo revisa al subir la venta
+    }, 400);
+    return () => {
+      vigente = false;
+      clearTimeout(espera);
+    };
+  }, [costoVisible, variante.id, cantidad, precio]);
+
+  const bajoCosto = costoVisible
+    ? variante.costoLoteMasViejo != null && precio < variante.costoLoteMasViejo
+    : !!bajoCostoServidor;
   const excedeStock = cantidad > disponibleReal;
   const subtotal = cantidad * precio;
 
@@ -29,15 +51,20 @@ export function ModalAgregarProducto({ variante, cantidadYaEnCarrito, ultimoPrec
     setCantidad(Math.max(0.001, Math.round(nueva * 1000) / 1000));
   }
 
-  function agregar() {
+  async function agregar() {
     if (cantidad <= 0 || excedeStock || disponibleReal <= 0) return;
+    let bajoCostoRenglon = bajoCostoServidor;
+    if (!costoVisible && bajoCostoRenglon === undefined) {
+      bajoCostoRenglon = await revisarPrecioBajoCosto(variante.id, cantidad, precio).catch(() => undefined);
+    }
     onAgregar({
       varianteId: variante.id,
       producto: variante.producto,
       marca: variante.marca,
       cantidad,
       precioUnitario: precio,
-      costoLote: variante.costoLoteMasViejo,
+      costoLote: variante.costoLoteMasViejo ?? null,
+      ...(costoVisible ? {} : { bajoCosto: bajoCostoRenglon }),
     });
     onCerrar();
   }
@@ -93,8 +120,10 @@ export function ModalAgregarProducto({ variante, cantidadYaEnCarrito, ultimoPrec
 
             {bajoCosto && (
               <div className="aviso-alerta">
-                Precio por debajo del costo (${variante.costoLoteMasViejo}/kg). Se
-                necesitara autorizacion de un administrador para completar esta
+                {costoVisible
+                  ? `Precio por debajo del costo ($${variante.costoLoteMasViejo}/kg). `
+                  : 'Este precio está por debajo del costo. '}
+                Se necesitará autorización de un administrador para completar esta
                 venta.
               </div>
             )}

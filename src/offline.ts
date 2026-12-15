@@ -9,7 +9,15 @@ import {
   type CrearVentaPayload,
 } from './api';
 
-const CLAVE_CATALOGO = 'offline_catalogo_v1';
+// v2 (2026-12-15): la copia v1 traia el costo de cada producto aunque el
+// usuario no tuviera permiso de verlo. Se borra para que no se quede
+// guardada en el celular; la nueva se descarga sola al abrir la app.
+const CLAVE_CATALOGO = 'offline_catalogo_v2';
+try {
+  localStorage.removeItem('offline_catalogo_v1');
+} catch {
+  // sin localStorage no hay copia vieja que borrar
+}
 const CLAVE_CLIENTES = 'offline_clientes_v1';
 const CLAVE_CONFIGURACION = 'offline_configuracion_v1';
 const CLAVE_COLA_VENTAS = 'offline_cola_ventas_v1';
