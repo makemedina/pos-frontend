@@ -13,6 +13,7 @@ import {
   MENSAJE_IMAGEN_COPIADA,
 } from './reciboExport';
 import { ComprobantePagoModal, type DatosComprobantePago } from './ComprobantePagoModal';
+import { CancelarPago, HistorialPagosAgrupados, ModalFotoComprobante, useCancelarConPin, useVerFotoComprobante } from './pagosCompartidos';
 import {
   obtenerResumenCartera,
   cambiarNotaVencida,
@@ -54,6 +55,9 @@ export function AdminCartera({ onCerrar, vencida = false }: Props) {
 
   const [nivel, setNivel] = useState<Nivel>('clientes');
   const [mensaje, setMensaje] = useState<string | null>(null);
+  const cancelarUnPago = useCancelarConPin(setMensaje);
+  const cancelarGrupo = useCancelarConPin(setMensaje);
+  const fotoComprobante = useVerFotoComprobante(obtenerComprobanteFotoPago, setMensaje);
   const [busquedaCartera, setBusquedaCartera] = useState('');
   const [ocultarSinSaldo, setOcultarSinSaldo] = useState(false);
   const [comprobanteActivo, setComprobanteActivo] = useState<DatosComprobantePago | null>(null);
@@ -101,8 +105,6 @@ export function AdminCartera({ onCerrar, vencida = false }: Props) {
   // que no se mezclen entre el pago multiple y el de una sola nota.
   const [fotoComprobantePagoMultiple, setFotoComprobantePagoMultiple] = useState<File | null>(null);
   const [fotoComprobantePago, setFotoComprobantePago] = useState<File | null>(null);
-  const [comprobanteFotoAbierto, setComprobanteFotoAbierto] = useState<string | null>(null);
-  const [cargandoComprobanteFoto, setCargandoComprobanteFoto] = useState(false);
   const [subiendoFotoPagoId, setSubiendoFotoPagoId] = useState<string | null>(null);
 
   // Nivel 3: pagos de una nota + formulario de abono
@@ -117,22 +119,12 @@ export function AdminCartera({ onCerrar, vencida = false }: Props) {
   const [montoSaldoFavor, setMontoSaldoFavor] = useState('');
 
   // Cancelar un pago ya registrado
-  const [confirmandoCancelarPagoId, setConfirmandoCancelarPagoId] = useState<string | null>(null);
-  const [necesitaAutorizacionPago, setNecesitaAutorizacionPago] = useState(false);
-  const [autorizadoPorTelefonoPago, setAutorizadoPorTelefonoPago] = useState('');
-  const [autorizadoPinPago, setAutorizadoPinPago] = useState('');
-  const [cancelandoPago, setCancelandoPago] = useState(false);
 
   // Nivel "historialPagos": TODOS los pagos que ha hecho el cliente, sin
   // importar a que nota(s) hayan cubierto -- para poder cancelar un pago
   // completo (todas las notas que abarco) desde un solo lugar, en vez de
   // tener que entrar nota por nota.
   const [gruposPago, setGruposPago] = useState<GrupoPagoCliente[]>([]);
-  const [confirmandoCancelarGrupoKey, setConfirmandoCancelarGrupoKey] = useState<string | null>(null);
-  const [necesitaAutorizacionGrupo, setNecesitaAutorizacionGrupo] = useState(false);
-  const [autorizadoPorTelefonoGrupo, setAutorizadoPorTelefonoGrupo] = useState('');
-  const [autorizadoPinGrupo, setAutorizadoPinGrupo] = useState('');
-  const [cancelandoGrupo, setCancelandoGrupo] = useState(false);
 
   useEffect(() => {
     cargarClientes();
@@ -207,7 +199,7 @@ export function AdminCartera({ onCerrar, vencida = false }: Props) {
     setMontoTransferencia('');
     setMontoSaldoFavor('');
     setMostrarPagoMultiple(false);
-    setConfirmandoCancelarPagoId(null);
+    cancelarUnPago.cerrar();
     setNivel('pagos');
     setCargando(true);
     if (clienteElegido) obtenerSaldoAFavor(clienteElegido.id).then(setSaldoFavorDisponible);
@@ -370,7 +362,7 @@ export function AdminCartera({ onCerrar, vencida = false }: Props) {
 
   async function abrirHistorialPagos() {
     if (!clienteElegido) return;
-    setConfirmandoCancelarGrupoKey(null);
+    cancelarGrupo.cerrar();
     setNivel('historialPagos');
     setCargando(true);
     try {
@@ -389,43 +381,12 @@ export function AdminCartera({ onCerrar, vencida = false }: Props) {
     cargarNotas();
   }
 
-  function pedirCancelarGrupo(grupoKey: string) {
-    setConfirmandoCancelarGrupoKey(grupoKey);
-    setNecesitaAutorizacionGrupo(false);
-    setAutorizadoPorTelefonoGrupo('');
-    setAutorizadoPinGrupo('');
-  }
-
   async function confirmarCancelarGrupo(grupoKey: string) {
     if (!clienteElegido) return;
-    setCancelandoGrupo(true);
-    try {
-      await cancelarGrupoPago(
-        grupoKey,
-        necesitaAutorizacionGrupo
-          ? { telefono: autorizadoPorTelefonoGrupo, pin: autorizadoPinGrupo }
-          : undefined
-      );
-      setMensaje('Pago cancelado. Las notas que cubría vuelven a quedar con saldo pendiente.');
-      setConfirmandoCancelarGrupoKey(null);
-      setNecesitaAutorizacionGrupo(false);
-      setAutorizadoPorTelefonoGrupo('');
-      setAutorizadoPinGrupo('');
-      const data = await obtenerPagosDeCliente(clienteElegido.id);
-      setGruposPago(data);
-    } catch (err: any) {
-      if (err.code === 'REQUIERE_AUTORIZACION') {
-        setNecesitaAutorizacionGrupo(true);
-        setMensaje(err.message || 'Se necesita el teléfono y PIN de un administrador para cancelarlo.');
-      } else if (err.code === 'PAGO_YA_CANCELADO') {
-        setMensaje('Este pago ya estaba cancelado.');
-        setConfirmandoCancelarGrupoKey(null);
-      } else {
-        setMensaje('No se pudo cancelar el pago.');
-      }
-    } finally {
-      setCancelandoGrupo(false);
-    }
+    await cancelarGrupo.confirmar((autorizacion) => cancelarGrupoPago(grupoKey, autorizacion), {
+      mensajeOk: 'Pago cancelado. Las notas que cubría vuelven a quedar con saldo pendiente.',
+      despues: async () => setGruposPago(await obtenerPagosDeCliente(clienteElegido.id)),
+    });
   }
 
   // Reimprime el comprobante tal como se genero la primera vez -- si el
@@ -448,23 +409,6 @@ export function AdminCartera({ onCerrar, vencida = false }: Props) {
     } finally {
       setSubiendoFotoPagoId(null);
     }
-  }
-
-  async function verComprobanteFoto(pagoId: string) {
-    setCargandoComprobanteFoto(true);
-    try {
-      const blob = await obtenerComprobanteFotoPago(pagoId);
-      setComprobanteFotoAbierto(URL.createObjectURL(blob));
-    } catch {
-      setMensaje('No se pudo cargar la foto del comprobante.');
-    } finally {
-      setCargandoComprobanteFoto(false);
-    }
-  }
-
-  function cerrarComprobanteFoto() {
-    if (comprobanteFotoAbierto) URL.revokeObjectURL(comprobanteFotoAbierto);
-    setComprobanteFotoAbierto(null);
   }
 
   async function reimprimirComprobante(p: PagoNota) {
@@ -561,50 +505,20 @@ export function AdminCartera({ onCerrar, vencida = false }: Props) {
     }
   }
 
-  function pedirCancelarPago(pagoId: string) {
-    setConfirmandoCancelarPagoId(pagoId);
-    setNecesitaAutorizacionPago(false);
-    setAutorizadoPorTelefonoPago('');
-    setAutorizadoPinPago('');
-  }
-
   async function confirmarCancelarPago(pagoId: string) {
     if (!notaElegida || !clienteElegido) return;
-    setCancelandoPago(true);
-    try {
-      await cancelarPagoVenta(
-        notaElegida.id,
-        pagoId,
-        necesitaAutorizacionPago
-          ? { telefono: autorizadoPorTelefonoPago, pin: autorizadoPinPago }
-          : undefined
-      );
-      setMensaje('Pago cancelado.');
-      setConfirmandoCancelarPagoId(null);
-      setNecesitaAutorizacionPago(false);
-      setAutorizadoPorTelefonoPago('');
-      setAutorizadoPinPago('');
-      const [notaData, pagosData] = await Promise.all([
-        notasDelCliente(clienteElegido.id, verPagadas),
-        obtenerPagosDeNota(notaElegida.id),
-      ]);
-      const notaActualizada = notaData.find((n) => n.id === notaElegida.id) ?? null;
-      setNotaElegida(notaActualizada);
-      setNotas(notaData);
-      setPagos(pagosData);
-    } catch (err: any) {
-      if (err.code === 'REQUIERE_AUTORIZACION') {
-        setNecesitaAutorizacionPago(true);
-        setMensaje(err.message || 'Se necesita el teléfono y PIN de un administrador para cancelarlo.');
-      } else if (err.code === 'PAGO_YA_CANCELADO') {
-        setMensaje('Este pago ya estaba cancelado.');
-        setConfirmandoCancelarPagoId(null);
-      } else {
-        setMensaje('No se pudo cancelar el pago.');
-      }
-    } finally {
-      setCancelandoPago(false);
-    }
+    await cancelarUnPago.confirmar((autorizacion) => cancelarPagoVenta(notaElegida.id, pagoId, autorizacion), {
+      mensajeOk: 'Pago cancelado.',
+      despues: async () => {
+        const [notaData, pagosData] = await Promise.all([
+          notasDelCliente(clienteElegido.id, verPagadas),
+          obtenerPagosDeNota(notaElegida.id),
+        ]);
+        setNotaElegida(notaData.find((n) => n.id === notaElegida.id) ?? null);
+        setNotas(notaData);
+        setPagos(pagosData);
+      },
+    });
   }
 
   const clientesFiltrados = clientes.filter((c) => {
@@ -1211,8 +1125,8 @@ export function AdminCartera({ onCerrar, vencida = false }: Props) {
                       {p.fotoComprobanteKey && (
                         <button
                           className="boton-secundario"
-                          onClick={() => verComprobanteFoto(p.id)}
-                          disabled={cargandoComprobanteFoto}
+                          onClick={() => fotoComprobante.ver(p.id)}
+                          disabled={fotoComprobante.cargando}
                           style={{ marginTop: 6, width: '100%' }}
                         >
                           <Icono nombre="camara" size={16} /> Ver foto de la transferencia
@@ -1245,45 +1159,15 @@ export function AdminCartera({ onCerrar, vencida = false }: Props) {
                     </>
                   )}
 
-                  {!p.cancelado &&
-                    (confirmandoCancelarPagoId === p.id ? (
-                      <div className="bloque-autorizacion mt-6">
-                        <p className="texto-alerta fw-600">
-                          ¿Seguro que quieres cancelar este pago? No se puede deshacer.
-                        </p>
-                        {necesitaAutorizacionPago && (
-                          <>
-                            <input
-                              placeholder="Teléfono del administrador"
-                              value={autorizadoPorTelefonoPago}
-                              onChange={(e) => setAutorizadoPorTelefonoPago(e.target.value)}
-                            />
-                            <input
-                              placeholder="PIN"
-                              type="password"
-                              value={autorizadoPinPago}
-                              onChange={(e) => setAutorizadoPinPago(e.target.value)}
-                            />
-                          </>
-                        )}
-                        <div className="fila-gap-8-mt-8">
-                          <button onClick={() => confirmarCancelarPago(p.id)} disabled={cancelandoPago} className="flex-1">
-                            {cancelandoPago ? 'Cancelando...' : 'Sí, cancelar'}
-                          </button>
-                          <button onClick={() => setConfirmandoCancelarPagoId(null)} className="flex-1">
-                            No, regresar
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <button
-                        className="boton-secundario"
-                        onClick={() => pedirCancelarPago(p.id)}
-                        style={{ marginTop: 6, width: '100%', background: 'var(--peligro-fondo)', color: 'var(--peligro)' }}
-                      >
-                        <Icono nombre="papelera" size={16} /> Cancelar pago
-                      </button>
-                    ))}
+                  {!p.cancelado && (
+                    <CancelarPago
+                      cancelar={cancelarUnPago}
+                      id={p.id}
+                      pregunta="¿Seguro que quieres cancelar este pago? No se puede deshacer."
+                      textoBoton="Cancelar pago"
+                      onConfirmar={() => confirmarCancelarPago(p.id)}
+                    />
+                  )}
                 </div>
               ))}
             </div>
@@ -1366,79 +1250,16 @@ export function AdminCartera({ onCerrar, vencida = false }: Props) {
               vez. Cancelar uno revierte TODAS las notas que cubrió.
             </p>
 
-            <div className="grid-gap-05">
-              {gruposPago.length === 0 && <p className="t-tenue">Este cliente aún no ha hecho ningún pago.</p>}
-              {gruposPago.map((g) => (
-                <div key={g.grupoKey} style={{ fontSize: 14, border: 'none', boxShadow: 'var(--sombra-tarjeta)', padding: '0.75rem', borderRadius: 14 }}>
-                  <div className="fila-entre">
-                    <span>
-                      {formatoFechaHora(new Date(g.fecha))} · {g.metodosPago.map(etiquetaMetodoPago).join(' + ') || '—'}
-                      <br />
-                      <small className="t-tenue">Registró: {g.registradoPor}</small>
-                    </span>
-                    <strong style={g.cancelado ? { textDecoration: 'line-through', color: 'var(--texto-tenue)' } : undefined}>
-                      {formatoMoneda(g.montoTotal)}
-                    </strong>
-                  </div>
-
-                  <div style={{ marginTop: 6, fontSize: 13, color: 'var(--ios-secondary-label)' }}>
-                    Cubrió{g.notas.length > 1 ? ` ${g.notas.length} notas` : ' 1 nota'}:{' '}
-                    {g.notas.map((n, idx) => (
-                      <span key={n.ventaId + idx} style={n.cancelado ? { textDecoration: 'line-through' } : undefined}>
-                        #{n.folio} ({formatoMoneda(n.monto)}){idx < g.notas.length - 1 ? ', ' : ''}
-                      </span>
-                    ))}
-                  </div>
-
-                  {g.cancelado && (
-                    <div className="aviso-alerta mt-6">
-                      ❌ Cancelado
-                    </div>
-                  )}
-
-                  {!g.cancelado &&
-                    (confirmandoCancelarGrupoKey === g.grupoKey ? (
-                      <div className="bloque-autorizacion mt-6">
-                        <p className="texto-alerta fw-600">
-                          ¿Seguro que quieres cancelar este pago? Se revertirán TODAS las notas que cubrió.
-                          No se puede deshacer.
-                        </p>
-                        {necesitaAutorizacionGrupo && (
-                          <>
-                            <input
-                              placeholder="Teléfono del administrador"
-                              value={autorizadoPorTelefonoGrupo}
-                              onChange={(e) => setAutorizadoPorTelefonoGrupo(e.target.value)}
-                            />
-                            <input
-                              placeholder="PIN"
-                              type="password"
-                              value={autorizadoPinGrupo}
-                              onChange={(e) => setAutorizadoPinGrupo(e.target.value)}
-                            />
-                          </>
-                        )}
-                        <div className="fila-gap-8-mt-8">
-                          <button onClick={() => confirmarCancelarGrupo(g.grupoKey)} disabled={cancelandoGrupo} className="flex-1">
-                            {cancelandoGrupo ? 'Cancelando...' : 'Sí, cancelar'}
-                          </button>
-                          <button onClick={() => setConfirmandoCancelarGrupoKey(null)} className="flex-1">
-                            No, regresar
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <button
-                        className="boton-secundario"
-                        onClick={() => pedirCancelarGrupo(g.grupoKey)}
-                        style={{ marginTop: 6, width: '100%', background: 'var(--peligro-fondo)', color: 'var(--peligro)' }}
-                      >
-                        <Icono nombre="papelera" size={16} /> Cancelar este pago
-                      </button>
-                    ))}
-                </div>
-              ))}
-            </div>
+            <HistorialPagosAgrupados
+              grupos={gruposPago.map((g) => ({
+                ...g,
+                renglones: g.notas.map((n) => ({ key: n.ventaId, etiqueta: `#${n.folio}`, monto: n.monto, cancelado: n.cancelado })),
+              }))}
+              queCubre={['nota', 'notas']}
+              sinPagos="Este cliente aún no ha hecho ningún pago."
+              cancelar={cancelarGrupo}
+              onCancelar={confirmarCancelarGrupo}
+            />
           </>
         )}
       </div>
@@ -1447,16 +1268,8 @@ export function AdminCartera({ onCerrar, vencida = false }: Props) {
         <ComprobantePagoModal datos={comprobanteActivo} onCerrar={() => setComprobanteActivo(null)} />
       )}
 
-      {comprobanteFotoAbierto && (
-        <div className="modal-fondo" onClick={cerrarComprobanteFoto}>
-          <div className="modal-contenido" onClick={(e) => e.stopPropagation()} style={{ maxHeight: '90vh', overflowY: 'auto' }}>
-            <div className="modal-header">
-              <p className="titulo">Comprobante de la transferencia</p>
-              <button className="boton-cerrar" onClick={cerrarComprobanteFoto} aria-label="Cerrar">✕</button>
-            </div>
-            <img src={comprobanteFotoAbierto} alt="Comprobante" style={{ maxWidth: '100%', borderRadius: 8 }} />
-          </div>
-        </div>
+      {fotoComprobante.foto && (
+        <ModalFotoComprobante foto={fotoComprobante.foto} titulo="Comprobante de la transferencia" onCerrar={fotoComprobante.cerrar} />
       )}
     </div>
   );

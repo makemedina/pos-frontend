@@ -18,47 +18,12 @@ import {
   type GrupoPagoProveedor,
 } from './api';
 import { ComprobantePagoModal, type DatosComprobantePago } from './ComprobantePagoModal';
+import { CampoFotoComprobante, CancelarPago, HistorialPagosAgrupados, ModalFotoComprobante, useCancelarConPin, useVerFotoComprobante } from './pagosCompartidos';
 
 // Campo de foto del comprobante de pago (obligatorio en los pagos a
 // proveedor que no son en efectivo). Mismo estilo que el de Gastos: el <input type="file"> queda
 // oculto y se dispara desde un recuadro grande facil de tocar; sin
 // "capture", para que en celular se pueda elegir camara o galeria.
-function CampoFotoComprobante({ id, archivo, onCambio }: { id: string; archivo: File | null; onCambio: (archivo: File | null) => void }) {
-  const previa = useMemo(() => (archivo ? URL.createObjectURL(archivo) : null), [archivo]);
-  useEffect(() => () => { if (previa) URL.revokeObjectURL(previa); }, [previa]);
-  return (
-    <div className="grid-gap-05">
-      <span>Foto del comprobante (obligatoria)</span>
-      <label
-        htmlFor={id}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 8,
-          border: '2px dashed var(--ios-gray-3)',
-          borderRadius: 12,
-          padding: '1.25rem',
-          cursor: 'pointer',
-          color: 'var(--acento)',
-          fontWeight: 600,
-          textAlign: 'center',
-        }}
-      >
-        {archivo ? <><Icono nombre="adjunto" size={16} /> {archivo.name} (toca para cambiarla)</> : <><Icono nombre="camara" size={16} /> Toca para elegir o tomar la foto</>}
-      </label>
-      <input
-        id={id}
-        type="file"
-        accept="image/*"
-        onChange={(e) => onCambio(e.target.files?.[0] ?? null)}
-        style={{ position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }}
-      />
-      {previa && <img src={previa} alt="Comprobante" style={{ maxWidth: '100%', maxHeight: 200, borderRadius: 8, objectFit: 'contain' }} />}
-    </div>
-  );
-}
-
 interface Props {
   onCerrar: () => void;
 }
@@ -84,6 +49,9 @@ export function AdminCuentasPorPagar({ onCerrar }: Props) {
   const [busqueda, setBusqueda] = useState('');
   const [cargando, setCargando] = useState(true);
   const [mensaje, setMensaje] = useState<string | null>(null);
+  const cancelarUnPago = useCancelarConPin(setMensaje);
+  const cancelarGrupo = useCancelarConPin(setMensaje);
+  const fotoComprobante = useVerFotoComprobante(obtenerComprobanteFotoPagoCompra, setMensaje);
 
   // Nivel 2: proveedor elegido + sus facturas
   const [proveedorElegido, setProveedorElegido] = useState<ProveedorResumen | null>(null);
@@ -99,8 +67,6 @@ export function AdminCuentasPorPagar({ onCerrar }: Props) {
   const [fotoPago, setFotoPago] = useState<File | null>(null);
   const [usarFavorAbono, setUsarFavorAbono] = useState(false);
   // URL (blob) de la foto de comprobante que se esta viendo, o null.
-  const [fotoComprobanteAbierta, setFotoComprobanteAbierta] = useState<string | null>(null);
-  const [cargandoFotoComprobante, setCargandoFotoComprobante] = useState(false);
   const [guardandoPago, setGuardandoPago] = useState(false);
 
   // Comprobante de cada pago a proveedor, sea parcial o deje la factura
@@ -115,22 +81,12 @@ export function AdminCuentasPorPagar({ onCerrar }: Props) {
 
   // Cancelar un abono ya registrado (p.ej. se capturo con el metodo de
   // pago equivocado) -- mismo patron que AdminCartera con pagos de clientes.
-  const [confirmandoCancelarPagoId, setConfirmandoCancelarPagoId] = useState<string | null>(null);
-  const [necesitaAutorizacionPago, setNecesitaAutorizacionPago] = useState(false);
-  const [autorizadoPorTelefonoPago, setAutorizadoPorTelefonoPago] = useState('');
-  const [autorizadoPinPago, setAutorizadoPinPago] = useState('');
-  const [cancelandoPago, setCancelandoPago] = useState(false);
 
   // Nivel "historialPagos": TODOS los pagos que se le han entregado a un
   // proveedor, sin importar a que factura(s) hayan cubierto -- para poder
   // cancelar un pago completo (todas las facturas que abarco) desde un
   // solo lugar, en vez de tener que entrar factura por factura.
   const [gruposPago, setGruposPago] = useState<GrupoPagoProveedor[]>([]);
-  const [confirmandoCancelarGrupoKey, setConfirmandoCancelarGrupoKey] = useState<string | null>(null);
-  const [necesitaAutorizacionGrupo, setNecesitaAutorizacionGrupo] = useState(false);
-  const [autorizadoPorTelefonoGrupo, setAutorizadoPorTelefonoGrupo] = useState('');
-  const [autorizadoPinGrupo, setAutorizadoPinGrupo] = useState('');
-  const [cancelandoGrupo, setCancelandoGrupo] = useState(false);
 
   useEffect(() => {
     cargar();
@@ -231,23 +187,6 @@ export function AdminCuentasPorPagar({ onCerrar }: Props) {
     setAsignacionesPago({});
     setMontoPagoMultiple('');
     setFotoPagoMultiple(null);
-  }
-
-  async function verFotoComprobante(pagoId: string) {
-    setCargandoFotoComprobante(true);
-    try {
-      const blob = await obtenerComprobanteFotoPagoCompra(pagoId);
-      setFotoComprobanteAbierta(URL.createObjectURL(blob));
-    } catch {
-      setMensaje('No se pudo cargar la foto del comprobante.');
-    } finally {
-      setCargandoFotoComprobante(false);
-    }
-  }
-
-  function cerrarFotoComprobante() {
-    if (fotoComprobanteAbierta) URL.revokeObjectURL(fotoComprobanteAbierta);
-    setFotoComprobanteAbierta(null);
   }
 
   function actualizarAsignacion(facturaId: string, valor: string) {
@@ -380,7 +319,7 @@ export function AdminCuentasPorPagar({ onCerrar }: Props) {
 
   async function abrirHistorialPagos() {
     if (!proveedorElegido) return;
-    setConfirmandoCancelarGrupoKey(null);
+    cancelarGrupo.cerrar();
     setNivel('historialPagos');
     setCargando(true);
     try {
@@ -399,47 +338,16 @@ export function AdminCuentasPorPagar({ onCerrar }: Props) {
     cargar();
   }
 
-  function pedirCancelarGrupo(grupoKey: string) {
-    setConfirmandoCancelarGrupoKey(grupoKey);
-    setNecesitaAutorizacionGrupo(false);
-    setAutorizadoPorTelefonoGrupo('');
-    setAutorizadoPinGrupo('');
-  }
-
   async function confirmarCancelarGrupo(grupoKey: string) {
     if (!proveedorElegido) return;
-    setCancelandoGrupo(true);
-    try {
-      await cancelarGrupoPagoCompra(
-        grupoKey,
-        necesitaAutorizacionGrupo
-          ? { telefono: autorizadoPorTelefonoGrupo, pin: autorizadoPinGrupo }
-          : undefined
-      );
-      setMensaje('Pago cancelado. Las facturas que cubría vuelven a quedar con saldo pendiente.');
-      setConfirmandoCancelarGrupoKey(null);
-      setNecesitaAutorizacionGrupo(false);
-      setAutorizadoPorTelefonoGrupo('');
-      setAutorizadoPinGrupo('');
-      refrescarSaldosAFavor();
-      const data = await obtenerPagosDeProveedor(proveedorElegido.id);
-      setGruposPago(data);
-    } catch (err: any) {
-      if (err.code === 'REQUIERE_AUTORIZACION') {
-        setNecesitaAutorizacionGrupo(true);
-        setMensaje(err.message || 'Se necesita el teléfono y PIN de un administrador para cancelarlo.');
-      } else if (err.code === 'PAGO_YA_CANCELADO') {
-        setMensaje('Este pago ya estaba cancelado.');
-        setConfirmandoCancelarGrupoKey(null);
-      } else if (CODIGOS_CON_MENSAJE_PROPIO.includes(err.code)) {
-        setMensaje(err.error);
-        setConfirmandoCancelarGrupoKey(null);
-      } else {
-        setMensaje('No se pudo cancelar el pago.');
-      }
-    } finally {
-      setCancelandoGrupo(false);
-    }
+    await cancelarGrupo.confirmar((autorizacion) => cancelarGrupoPagoCompra(grupoKey, autorizacion), {
+      mensajeOk: 'Pago cancelado. Las facturas que cubría vuelven a quedar con saldo pendiente.',
+      codigosConMensajePropio: CODIGOS_CON_MENSAJE_PROPIO,
+      despues: async () => {
+        refrescarSaldosAFavor();
+        setGruposPago(await obtenerPagosDeProveedor(proveedorElegido.id));
+      },
+    });
   }
 
   const favorDisponibleAbono = facturaElegida ? saldoAFavorDe(facturaElegida.proveedor.id) : 0;
@@ -530,54 +438,22 @@ export function AdminCuentasPorPagar({ onCerrar }: Props) {
     }
   }
 
-  function pedirCancelarPago(pagoId: string) {
-    setConfirmandoCancelarPagoId(pagoId);
-    setNecesitaAutorizacionPago(false);
-    setAutorizadoPorTelefonoPago('');
-    setAutorizadoPinPago('');
-  }
-
   async function confirmarCancelarPago(pagoId: string) {
     if (!facturaElegida) return;
-    setCancelandoPago(true);
-    try {
-      await cancelarPagoCompra(
-        facturaElegida.id,
-        pagoId,
-        necesitaAutorizacionPago
-          ? { telefono: autorizadoPorTelefonoPago, pin: autorizadoPinPago }
-          : undefined
-      );
-      setMensaje('Pago cancelado.');
-      setConfirmandoCancelarPagoId(null);
-      setNecesitaAutorizacionPago(false);
-      setAutorizadoPorTelefonoPago('');
-      setAutorizadoPinPago('');
-      refrescarSaldosAFavor();
-      const [facturasData, pagosData] = await Promise.all([
-        obtenerFacturasPendientes(),
-        obtenerPagosDeCompra(facturaElegida.id),
-      ]);
-      const facturaActualizada = facturasData.find((f) => f.id === facturaElegida.id) ?? facturaElegida;
-      setFacturas(facturasData);
-      setPagos(pagosData);
-      setFacturaElegida(facturaActualizada);
-    } catch (err: any) {
-      if (err.code === 'REQUIERE_AUTORIZACION') {
-        setNecesitaAutorizacionPago(true);
-        setMensaje(err.message || 'Se necesita el teléfono y PIN de un administrador para cancelarlo.');
-      } else if (err.code === 'PAGO_YA_CANCELADO') {
-        setMensaje('Este pago ya estaba cancelado.');
-        setConfirmandoCancelarPagoId(null);
-      } else if (CODIGOS_CON_MENSAJE_PROPIO.includes(err.code)) {
-        setMensaje(err.error);
-        setConfirmandoCancelarPagoId(null);
-      } else {
-        setMensaje('No se pudo cancelar el pago.');
-      }
-    } finally {
-      setCancelandoPago(false);
-    }
+    await cancelarUnPago.confirmar((autorizacion) => cancelarPagoCompra(facturaElegida.id, pagoId, autorizacion), {
+      mensajeOk: 'Pago cancelado.',
+      codigosConMensajePropio: CODIGOS_CON_MENSAJE_PROPIO,
+      despues: async () => {
+        refrescarSaldosAFavor();
+        const [facturasData, pagosData] = await Promise.all([
+          obtenerFacturasPendientes(),
+          obtenerPagosDeCompra(facturaElegida.id),
+        ]);
+        setFacturas(facturasData);
+        setPagos(pagosData);
+        setFacturaElegida(facturasData.find((f) => f.id === facturaElegida.id) ?? facturaElegida);
+      },
+    });
   }
 
   return (
@@ -871,8 +747,8 @@ export function AdminCuentasPorPagar({ onCerrar }: Props) {
                   {p.tieneComprobante && (
                     <button
                       className="boton-secundario mt-6"
-                      onClick={() => verFotoComprobante(p.id)}
-                      disabled={cargandoFotoComprobante}
+                      onClick={() => fotoComprobante.ver(p.id)}
+                      disabled={fotoComprobante.cargando}
                     >
                       <Icono nombre="recibo" size={16} /> Ver comprobante
                     </button>
@@ -884,45 +760,15 @@ export function AdminCuentasPorPagar({ onCerrar }: Props) {
                     </div>
                   )}
 
-                  {!p.cancelado &&
-                    (confirmandoCancelarPagoId === p.id ? (
-                      <div className="bloque-autorizacion mt-6">
-                        <p className="texto-alerta fw-600">
-                          ¿Seguro que quieres cancelar este pago? No se puede deshacer.
-                        </p>
-                        {necesitaAutorizacionPago && (
-                          <>
-                            <input
-                              placeholder="Teléfono del administrador"
-                              value={autorizadoPorTelefonoPago}
-                              onChange={(e) => setAutorizadoPorTelefonoPago(e.target.value)}
-                            />
-                            <input
-                              placeholder="PIN"
-                              type="password"
-                              value={autorizadoPinPago}
-                              onChange={(e) => setAutorizadoPinPago(e.target.value)}
-                            />
-                          </>
-                        )}
-                        <div className="fila-gap-8-mt-8">
-                          <button onClick={() => confirmarCancelarPago(p.id)} disabled={cancelandoPago} className="flex-1">
-                            {cancelandoPago ? 'Cancelando...' : 'Sí, cancelar'}
-                          </button>
-                          <button onClick={() => setConfirmandoCancelarPagoId(null)} className="flex-1">
-                            No, regresar
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <button
-                        className="boton-secundario"
-                        onClick={() => pedirCancelarPago(p.id)}
-                        style={{ marginTop: 6, width: '100%', background: 'var(--peligro-fondo)', color: 'var(--peligro)' }}
-                      >
-                        <Icono nombre="papelera" size={16} /> Cancelar pago
-                      </button>
-                    ))}
+                  {!p.cancelado && (
+                    <CancelarPago
+                      cancelar={cancelarUnPago}
+                      id={p.id}
+                      pregunta="¿Seguro que quieres cancelar este pago? No se puede deshacer."
+                      textoBoton="Cancelar pago"
+                      onConfirmar={() => confirmarCancelarPago(p.id)}
+                    />
+                  )}
                 </div>
               ))}
             </div>
@@ -994,89 +840,18 @@ export function AdminCuentasPorPagar({ onCerrar }: Props) {
               facturas a la vez. Cancelar uno revierte TODAS las facturas que cubrió.
             </p>
 
-            <div className="grid-gap-05">
-              {gruposPago.length === 0 && <p className="t-tenue">Aún no se le ha hecho ningún pago a este proveedor.</p>}
-              {gruposPago.map((g) => (
-                <div key={g.grupoKey} style={{ fontSize: 14, border: 'none', boxShadow: 'var(--sombra-tarjeta)', padding: '0.75rem', borderRadius: 14 }}>
-                  <div className="fila-entre">
-                    <span>
-                      {formatoFechaHora(new Date(g.fecha))} · {g.metodosPago.map(etiquetaMetodoPago).join(' + ') || '—'}
-                      <br />
-                      <small className="t-tenue">Registró: {g.registradoPor}</small>
-                    </span>
-                    <strong style={g.cancelado ? { textDecoration: 'line-through', color: 'var(--texto-tenue)' } : undefined}>
-                      {formatoMoneda(g.montoTotal)}
-                    </strong>
-                  </div>
-
-                  <div style={{ marginTop: 6, fontSize: 13, color: 'var(--ios-secondary-label)' }}>
-                    Cubrió{g.facturas.length > 1 ? ` ${g.facturas.length} facturas` : ' 1 factura'}:{' '}
-                    {g.facturas.map((f, idx) => (
-                      <span key={f.compraId + idx} style={f.cancelado ? { textDecoration: 'line-through' } : undefined}>
-                        {f.numeroFactura || 'sin número'} ({formatoMoneda(f.monto)}){idx < g.facturas.length - 1 ? ', ' : ''}
-                      </span>
-                    ))}
-                  </div>
-
-                  {g.comprobantePagoId && (
-                    <button
-                      className="boton-secundario mt-6"
-                      onClick={() => verFotoComprobante(g.comprobantePagoId!)}
-                      disabled={cargandoFotoComprobante}
-                    >
-                      <Icono nombre="recibo" size={16} /> Ver comprobante
-                    </button>
-                  )}
-
-                  {g.cancelado && (
-                    <div className="aviso-alerta mt-6">
-                      ❌ Cancelado
-                    </div>
-                  )}
-
-                  {!g.cancelado &&
-                    (confirmandoCancelarGrupoKey === g.grupoKey ? (
-                      <div className="bloque-autorizacion mt-6">
-                        <p className="texto-alerta fw-600">
-                          ¿Seguro que quieres cancelar este pago? Se revertirán TODAS las facturas que cubrió.
-                          No se puede deshacer.
-                        </p>
-                        {necesitaAutorizacionGrupo && (
-                          <>
-                            <input
-                              placeholder="Teléfono del administrador"
-                              value={autorizadoPorTelefonoGrupo}
-                              onChange={(e) => setAutorizadoPorTelefonoGrupo(e.target.value)}
-                            />
-                            <input
-                              placeholder="PIN"
-                              type="password"
-                              value={autorizadoPinGrupo}
-                              onChange={(e) => setAutorizadoPinGrupo(e.target.value)}
-                            />
-                          </>
-                        )}
-                        <div className="fila-gap-8-mt-8">
-                          <button onClick={() => confirmarCancelarGrupo(g.grupoKey)} disabled={cancelandoGrupo} className="flex-1">
-                            {cancelandoGrupo ? 'Cancelando...' : 'Sí, cancelar'}
-                          </button>
-                          <button onClick={() => setConfirmandoCancelarGrupoKey(null)} className="flex-1">
-                            No, regresar
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <button
-                        className="boton-secundario"
-                        onClick={() => pedirCancelarGrupo(g.grupoKey)}
-                        style={{ marginTop: 6, width: '100%', background: 'var(--peligro-fondo)', color: 'var(--peligro)' }}
-                      >
-                        <Icono nombre="papelera" size={16} /> Cancelar este pago
-                      </button>
-                    ))}
-                </div>
-              ))}
-            </div>
+            <HistorialPagosAgrupados
+              grupos={gruposPago.map((g) => ({
+                ...g,
+                renglones: g.facturas.map((f) => ({ key: f.compraId, etiqueta: f.numeroFactura || 'sin número', monto: f.monto, cancelado: f.cancelado })),
+              }))}
+              queCubre={['factura', 'facturas']}
+              sinPagos="Aún no se le ha hecho ningún pago a este proveedor."
+              cancelar={cancelarGrupo}
+              onCancelar={confirmarCancelarGrupo}
+              onVerComprobante={fotoComprobante.ver}
+              cargandoComprobante={fotoComprobante.cargando}
+            />
           </>
         )}
       </div>
@@ -1085,16 +860,8 @@ export function AdminCuentasPorPagar({ onCerrar }: Props) {
         <ComprobantePagoModal datos={comprobanteActivo} onCerrar={() => setComprobanteActivo(null)} />
       )}
 
-      {fotoComprobanteAbierta && (
-        <div className="modal-fondo" onClick={cerrarFotoComprobante} style={{ zIndex: 40 }}>
-          <div className="modal-contenido" onClick={(e) => e.stopPropagation()} style={{ maxHeight: '90vh', overflowY: 'auto' }}>
-            <div className="modal-header">
-              <p className="titulo">Comprobante</p>
-              <button className="boton-cerrar" onClick={cerrarFotoComprobante} aria-label="Cerrar">✕</button>
-            </div>
-            <img src={fotoComprobanteAbierta} alt="Comprobante" style={{ maxWidth: '100%', borderRadius: 8 }} />
-          </div>
-        </div>
+      {fotoComprobante.foto && (
+        <ModalFotoComprobante foto={fotoComprobante.foto} titulo="Comprobante" onCerrar={fotoComprobante.cerrar} />
       )}
     </div>
   );
