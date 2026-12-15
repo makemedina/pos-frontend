@@ -1,6 +1,6 @@
 import { Icono } from './iconos';
 import { useEffect, useState } from 'react';
-import { formatoMoneda, formatoFecha } from './formato';
+import { formatoMoneda, formatoDia } from './formato';
 import { obtenerHistorialCortes, actualizarCorte, eliminarCorte, type CorteHistorico } from './api';
 import { CorteHistoricoModal } from './CorteHistoricoModal';
 
@@ -54,7 +54,7 @@ export function AdminHistorialCortes({ onCerrar }: Props) {
         saldoBancoContado.trim() === '' ? null : Number(saldoBancoContado),
         observacion
       );
-      setMensaje(`Corte del ${formatoFecha(new Date(editando.fecha))} actualizado.`);
+      setMensaje(`Corte del ${formatoDia(editando.fecha)} actualizado.`);
       setEditando(null);
       cargar();
     } catch {
@@ -66,7 +66,7 @@ export function AdminHistorialCortes({ onCerrar }: Props) {
     setEliminando(true);
     try {
       await eliminarCorte(id);
-      setMensaje(`Corte del ${formatoFecha(new Date(fecha))} eliminado.`);
+      setMensaje(`Corte del ${formatoDia(fecha)} eliminado.`);
       setConfirmandoEliminarId(null);
       cargar();
     } catch (err: any) {
@@ -96,7 +96,7 @@ export function AdminHistorialCortes({ onCerrar }: Props) {
               <div key={c.id} className="tarjeta-sombra">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                   <div>
-                    <strong>{formatoFecha(new Date(c.fecha))}</strong>
+                    <strong>{formatoDia(c.fecha)}</strong>
                     <div className="t-tenue-13">Registró: {c.registradoPor}</div>
                     <div>Efectivo: {formatoMoneda(c.efectivoContado)}</div>
                     {c.saldoBancoContado == null ? (
@@ -151,7 +151,7 @@ export function AdminHistorialCortes({ onCerrar }: Props) {
                 {confirmandoEliminarId === c.id && (
                   <div className="bloque-autorizacion mt-8">
                     <p className="texto-alerta fw-600">
-                      ¿Seguro que quieres eliminar el corte del {formatoFecha(new Date(c.fecha))}?
+                      ¿Seguro que quieres eliminar el corte del {formatoDia(c.fecha)}?
                       Esto puede afectar el cuadre del corte del día siguiente que ya se guardó (se
                       comparará contra el corte anterior a este). No se puede deshacer.
                     </p>
@@ -172,7 +172,7 @@ export function AdminHistorialCortes({ onCerrar }: Props) {
 
         {editando && (
           <form onSubmit={guardarEdicion} className="tarjeta-grid-075">
-            <h3>Corregir corte del {formatoFecha(new Date(editando.fecha))}</h3>
+            <h3>Corregir corte del {formatoDia(editando.fecha)}</h3>
             <p className="t-tenue-13-m0">
               Solo se pueden corregir los montos contados. La utilidad y la balanza de ese día no se recalculan
               (salvo al capturar un banco que estaba pendiente: ese se suma a la balanza).

@@ -15,6 +15,17 @@ export function formatoFecha(fecha: string | Date): string {
   return `${nombreDia(d)}, ${d.toLocaleDateString()}`;
 }
 
+// Para fechas que representan un DIA (como el dia de un corte), no un
+// momento: el servidor las guarda como medianoche de su zona horaria, y
+// convertirlas a la zona del dispositivo puede recorrerlas un dia atras
+// (ej. una Mac en hora del Pacifico ve "13/12 11:00 p.m." para el corte
+// del 14/12). Se toma solo el YYYY-MM-DD y se arma ese dia en hora local.
+export function formatoDia(fecha: string | Date): string {
+  const iso = typeof fecha === 'string' ? fecha : fecha.toISOString();
+  const [anio, mes, dia] = iso.slice(0, 10).split('-').map(Number);
+  return formatoFecha(new Date(anio, mes - 1, dia));
+}
+
 // Igual que formatoFecha, pero con hora (equivalente a .toLocaleString()).
 export function formatoFechaHora(fecha: string | Date): string {
   const d = new Date(fecha);
