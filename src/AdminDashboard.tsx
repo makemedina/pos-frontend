@@ -184,6 +184,18 @@ function importeProducto(v: VentaHistorial, producto: string) {
   return v.items.filter((i) => i.producto === producto).reduce((acc, i) => acc + i.cantidad * i.precioUnitario, 0);
 }
 
+function kgProducto(v: VentaHistorial, producto: string) {
+  return v.items.filter((i) => i.producto === producto).reduce((acc, i) => acc + i.cantidad, 0);
+}
+
+// Kg de un producto por cliente, a partir del detalle cliente -> producto
+// (volumen) que ya manda el backend.
+function clientesPorVolumenDeProducto(d: DashboardData, producto: string): Array<[string, number]> {
+  return Object.entries(d.detalleClientesPorVolumen)
+    .flatMap(([cliente, lista]) => lista.filter(([p]) => p === producto).map(([, kg]) => [cliente, kg] as [string, number]))
+    .sort((a, b) => b[1] - a[1]);
+}
+
 function formatoValor(metrica: MetricaClave, valor: number) {
   return metrica === 'kgVendidos' ? `${formatoKg(valor)} kg` : formatoMoneda(valor);
 }
@@ -238,7 +250,7 @@ export function AdminDashboard({ esAdmin, onCerrar }: Props) {
   const [ventaAbierta, setVentaAbierta] = useState<string | null>(null);
   // Notas detras de un renglon de "por cliente"/"por producto"/origen: si
   // es una sola se abre directo, si son varias se listan.
-  const [notasFiltro, setNotasFiltro] = useState<{ titulo: string; cliente?: string; producto?: string } | null>(null);
+  const [notasFiltro, setNotasFiltro] = useState<{ titulo: string; cliente?: string; producto?: string; enKg?: boolean } | null>(null);
   // Detalle al hacer click en un producto de "Productos mas vendidos por
   // valor" (quien se lo compro) o en un cliente de "Mejores clientes por
   // valor" (que le compro) -- viene precalculado del backend, sin pedir
@@ -248,6 +260,9 @@ export function AdminDashboard({ esAdmin, onCerrar }: Props) {
   // El detalle de un cliente se puede ver por valor ($) o por volumen
   // (kg) -- se reinicia a "valor" cada vez que se abre un cliente nuevo.
   const [detalleClientePestana, setDetalleClientePestana] = useState<'valor' | 'volumen'>('valor');
+  // Igual para el detalle de un producto: por valor ($) o por volumen (kg),
+  // segun de que lista se abrio.
+  const [detalleProductoPestana, setDetalleProductoPestana] = useState<'valor' | 'volumen'>('valor');
   // Cada lista del dashboard (productos, clientes, vendedores) muestra
   // solo los primeros ESPACIOS_POR_SECCION por default, con un boton
   // "Mostrar todos" para desplegar el resto -- el backend ya manda la
@@ -342,7 +357,7 @@ export function AdminDashboard({ esAdmin, onCerrar }: Props) {
     }
   }
 
-  async function abrirNotasDe(filtro: { titulo: string; cliente?: string; producto?: string }) {
+  async function abrirNotasDe(filtro: { titulo: string; cliente?: string; producto?: string; enKg?: boolean }) {
     const lista = ventasPeriodo ?? (await cargarVentasPeriodo());
     if (lista) {
       const coinciden = lista.filter((v) => coincideFiltro(v, filtro));
@@ -651,7 +666,14 @@ export function AdminDashboard({ esAdmin, onCerrar }: Props) {
                 <div className="grid-gap-05">
                   {data.productosMasVendidos.length === 0 && <p className="t-tenue">Sin datos en este periodo.</p>}
                   {(mostrarTodosProductosVolumen ? data.productosMasVendidos : data.productosMasVendidos.slice(0, ESPACIOS_POR_SECCION)).map(([nombre, cantidad]) => (
-                    <div key={nombre} className="fila-entre">
+                    <div
+                      key={nombre}
+                      onClick={() => {
+                        setDetalleProducto(nombre);
+                        setDetalleProductoPestana('volumen');
+                      }}
+                      style={{ display: 'flex', justifyContent: 'space-between', cursor: 'pointer' }}
+                    >
                       <span>{nombre}</span>
                       <strong>{formatoKg(cantidad)} kg</strong>
                     </div>
@@ -675,7 +697,10 @@ export function AdminDashboard({ esAdmin, onCerrar }: Props) {
                   {(mostrarTodosProductos ? data.productosMasVendidosPorValor : data.productosMasVendidosPorValor.slice(0, ESPACIOS_POR_SECCION)).map(([nombre, valor]) => (
                     <div
                       key={nombre}
-                      onClick={() => setDetalleProducto(nombre)}
+                      onClick={() => {
+                        setDetalleProducto(nombre);
+                        setDetalleProductoPestana('valor');
+                      }}
                       style={{ display: 'flex', justifyContent: 'space-between', cursor: 'pointer' }}
                     >
                       <span>{nombre}</span>
@@ -951,34 +976,61 @@ export function AdminDashboard({ esAdmin, onCerrar }: Props) {
         </div>
       )}
 
-      {detalleProducto && data && (
-        <div className="modal-fondo" onClick={() => setDetalleProducto(null)}>
-          <div className="modal-contenido" onClick={(e) => e.stopPropagation()} style={{ maxHeight: '80vh', overflowY: 'auto' }}>
-            <div className="modal-header">
-              <p className="titulo">{detalleProducto} — por cliente</p>
-              <button className="boton-cerrar" onClick={() => setDetalleProducto(null)}>✕</button>
-            </div>
-            {(data.detalleProductosPorValor[detalleProducto] ?? []).length === 0 ? (
-              <p className="t-tenue">Sin datos en este periodo.</p>
-            ) : (
-              <div className="grid-gap-05">
-                {data.detalleProductosPorValor[detalleProducto].map(([cliente, valor]) => (
+      {detalleProducto && data && (() => {
+        const filas = detalleProductoPestana === 'valor'
+          ? data.detalleProductosPorValor[detalleProducto] ?? []
+          : clientesPorVolumenDeProducto(data, detalleProducto);
+        const enKg = detalleProductoPestana === 'volumen';
+        return (
+          <div className="modal-fondo" onClick={() => setDetalleProducto(null)}>
+            <div className="modal-contenido" onClick={(e) => e.stopPropagation()} style={{ maxHeight: '80vh', overflowY: 'auto' }}>
+              <div className="modal-header">
+                <p className="titulo">{detalleProducto} — por cliente</p>
+                <button className="boton-cerrar" onClick={() => setDetalleProducto(null)}>✕</button>
+              </div>
+
+              <div style={{ display: 'flex', gap: 8, borderBottom: '1px solid var(--ios-separator)', marginBottom: 8 }}>
+                {(['valor', 'volumen'] as const).map((p) => (
                   <button
-                    key={cliente}
-                    type="button"
-                    className="dash-detalle-fila"
-                    onClick={() => abrirNotasDe({ titulo: `${detalleProducto} — ${cliente}`, cliente, producto: detalleProducto })}
+                    key={p}
+                    onClick={() => setDetalleProductoPestana(p)}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      padding: '8px 4px',
+                      borderRadius: 0,
+                      borderBottom: detalleProductoPestana === p ? '2px solid var(--acento)' : '2px solid transparent',
+                      fontWeight: detalleProductoPestana === p ? 700 : 400,
+                      color: detalleProductoPestana === p ? 'var(--acento)' : 'var(--texto-fuerte)',
+                    }}
                   >
-                    <span className="dash-detalle-fila-texto"><span className="dash-detalle-fila-nombre">{cliente}</span></span>
-                    <strong>{formatoMoneda(valor)}</strong>
-                    <span className="dash-detalle-fila-flecha" aria-hidden>›</span>
+                    {p === 'valor' ? 'Por valor' : 'Por volumen'}
                   </button>
                 ))}
               </div>
-            )}
+
+              {filas.length === 0 ? (
+                <p className="t-tenue">Sin datos en este periodo.</p>
+              ) : (
+                <div className="grid-gap-05">
+                  {filas.map(([cliente, valor]) => (
+                    <button
+                      key={cliente}
+                      type="button"
+                      className="dash-detalle-fila"
+                      onClick={() => abrirNotasDe({ titulo: `${detalleProducto} — ${cliente}`, cliente, producto: detalleProducto, enKg })}
+                    >
+                      <span className="dash-detalle-fila-texto"><span className="dash-detalle-fila-nombre">{cliente}</span></span>
+                      <strong>{enKg ? `${formatoKg(valor)} kg` : formatoMoneda(valor)}</strong>
+                      <span className="dash-detalle-fila-flecha" aria-hidden>›</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {detalleCliente && data && (
         <div className="modal-fondo" onClick={() => setDetalleCliente(null)}>
@@ -1036,7 +1088,7 @@ export function AdminDashboard({ esAdmin, onCerrar }: Props) {
                     key={producto}
                     type="button"
                     className="dash-detalle-fila"
-                    onClick={() => abrirNotasDe({ titulo: `${detalleCliente} — ${producto}`, cliente: detalleCliente, producto })}
+                    onClick={() => abrirNotasDe({ titulo: `${detalleCliente} — ${producto}`, cliente: detalleCliente, producto, enKg: true })}
                   >
                     <span className="dash-detalle-fila-texto"><span className="dash-detalle-fila-nombre">{producto}</span></span>
                     <strong>{formatoKg(cantidad)} kg</strong>
@@ -1081,8 +1133,16 @@ export function AdminDashboard({ esAdmin, onCerrar }: Props) {
                     </span>
                   </span>
                   <span className="dash-detalle-fila-valor">
-                    <strong>{formatoMoneda(notasFiltro.producto ? importeProducto(v, notasFiltro.producto) : v.total)}</strong>
-                    {notasFiltro.producto && <span className="t-tenue-12">de {formatoMoneda(v.total)}</span>}
+                    <strong>
+                      {notasFiltro.producto && notasFiltro.enKg
+                        ? `${formatoKg(kgProducto(v, notasFiltro.producto))} kg`
+                        : formatoMoneda(notasFiltro.producto ? importeProducto(v, notasFiltro.producto) : v.total)}
+                    </strong>
+                    {notasFiltro.producto && (
+                      <span className="t-tenue-12">
+                        {notasFiltro.enKg ? formatoMoneda(importeProducto(v, notasFiltro.producto)) + ' · ' : ''}de {formatoMoneda(v.total)}
+                      </span>
+                    )}
                   </span>
                   <span className="dash-detalle-fila-flecha" aria-hidden>›</span>
                 </button>
