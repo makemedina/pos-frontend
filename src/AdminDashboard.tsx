@@ -119,14 +119,14 @@ const METRICAS_INFO: Record<MetricaClave, { titulo: string; obtenerValor: (d: Di
   facturacion: { titulo: 'Facturación por día', obtenerValor: (d) => formatoMoneda(d.facturacion) },
   ventas: { titulo: 'Ventas por día', obtenerValor: (d) => String(d.ventasCantidad) },
   ticketMedio: { titulo: 'Ticket medio por día', obtenerValor: (d) => formatoMoneda(d.ticketMedio) },
-  ganancia: { titulo: 'Utilidad en papel por día', obtenerValor: (d) => formatoMoneda(d.ganancia) },
+  ganancia: { titulo: 'Ganancia de lo vendido por día', obtenerValor: (d) => formatoMoneda(d.ganancia) },
   utilidadCobrada: { titulo: 'Utilidad cobrada por día', obtenerValor: (d) => formatoMoneda(d.utilidadCobrada) },
   kgVendidos: { titulo: 'Kg vendidos por día', obtenerValor: (d) => `${formatoKg(d.kgVendidos)} kg` },
   totalCobrado: { titulo: 'Total cobrado por día', obtenerValor: (d) => formatoMoneda(d.totalCobrado) },
   gastos: { titulo: 'Gastos por día', obtenerValor: (d) => formatoMoneda(d.gastos) },
   utilidadNeta: { titulo: 'Utilidad neta por día', obtenerValor: (d) => formatoMoneda(d.utilidadNeta) },
   utilidadNetaCobrada: { titulo: 'Utilidad neta cobrada por día', obtenerValor: (d) => formatoMoneda(d.utilidadNetaCobrada) },
-  utilidadPorPagos: { titulo: 'Utilidad de lo cobrado por día', obtenerValor: () => '' },
+  utilidadPorPagos: { titulo: 'Ganancia de lo cobrado por día', obtenerValor: () => '' },
   utilidadNetaPorPagos: { titulo: 'Utilidad neta de lo cobrado por día', obtenerValor: () => '' },
   medioDePago: { titulo: 'Medio de pago por día', obtenerValor: (d) => `${d.porcentajeEfectivo.toFixed(1)}% efectivo` },
 };
@@ -159,8 +159,14 @@ const METRICAS_CON_GASTOS: MetricaClave[] = ['gastos', 'utilidadNeta', 'utilidad
 // Estas se arman con los PAGOS del periodo (por fecha de pago), no con las ventas.
 const METRICAS_POR_PAGOS: MetricaClave[] = ['utilidadPorPagos', 'utilidadNetaPorPagos'];
 
+// La ganancia de cada nota viene calculada del servidor (cuentas.ts):
+// la pantalla solo la muestra, para que el detalle cuadre con la tarjeta.
 function utilidadDeVenta(v: VentaHistorial) {
-  return v.items.reduce((acc, i) => acc + (i.utilidad ?? 0), 0);
+  return v.utilidad ?? 0;
+}
+
+function utilidadCobradaDeVenta(v: VentaHistorial) {
+  return v.utilidadCobrada ?? 0;
 }
 
 function cobradoDeVenta(v: VentaHistorial) {
@@ -190,7 +196,7 @@ function valorDeVenta(metrica: MetricaClave, v: VentaHistorial) {
     case 'ganancia':
     case 'utilidadNeta': return utilidadDeVenta(v);
     case 'utilidadCobrada':
-    case 'utilidadNetaCobrada': return utilidadDeVenta(v) * proporcionCobrada(v);
+    case 'utilidadNetaCobrada': return utilidadCobradaDeVenta(v);
     case 'totalCobrado': return cobradoDeVenta(v);
     default: return v.total;
   }
@@ -426,13 +432,13 @@ export function AdminDashboard({ esAdmin, onCerrar }: Props) {
                 Ventas: data.ventasCantidad,
                 'Ticket medio': data.ticketMedio,
                 'Kg vendidos': data.kgVendidos,
-                'Utilidad en papel': data.utilidadBruta,
+                'Ganancia de lo vendido': data.utilidadBruta,
                 'Utilidad cobrada': data.utilidadCobrada,
                 'Total cobrado': data.totalCobrado,
                 'Total gastos': data.totalGastos,
                 'Utilidad neta': data.utilidadNeta,
                 'Utilidad neta cobrada': data.utilidadNetaCobrada,
-                'Utilidad de lo cobrado (por fecha de pago)': data.utilidadPorPagos ?? '',
+                'Ganancia de lo cobrado (por fecha de pago)': data.utilidadPorPagos ?? '',
                 'Utilidad neta de lo cobrado': data.utilidadNetaPorPagos ?? '',
                 '% pagos en efectivo': data.porcentajeEfectivo,
               },
@@ -471,7 +477,7 @@ export function AdminDashboard({ esAdmin, onCerrar }: Props) {
             filas: (data.ventasPorOrigen ?? []).map((o) => ({
               Origen: etiquetaOrigen(o.origen),
               Facturación: o.totalVentas,
-              'Utilidad en papel': o.utilidadBruta,
+              'Ganancia de lo vendido': o.utilidadBruta,
               Ventas: o.ventasCantidad,
               'Clientes que compraron': o.clientesConCompra,
               'Clientes nuevos': o.clientesNuevos,
@@ -606,8 +612,9 @@ export function AdminDashboard({ esAdmin, onCerrar }: Props) {
                 className="tarjeta-click"
                 onClick={() => setMetricaExpandida('ganancia')}
               >
-                <strong>Utilidad en papel</strong>
+                <strong>Ganancia de lo vendido</strong>
                 <div>{formatoMoneda(data.utilidadBruta)}</div>
+                <div className="t-tenue-12">Por fecha de venta, cobrado o no</div>
               </div>
               <div
                 className="tarjeta-click"
@@ -650,7 +657,7 @@ export function AdminDashboard({ esAdmin, onCerrar }: Props) {
             {data.utilidadPorPagos !== undefined && (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem' }}>
                 <div className="tarjeta-click" onClick={() => setMetricaExpandida('utilidadPorPagos')}>
-                  <strong>Utilidad de lo cobrado</strong>
+                  <strong>Ganancia de lo cobrado</strong>
                   <div>{formatoMoneda(data.utilidadPorPagos)}</div>
                   <div className="t-tenue-12">Por fecha de pago, incluye notas viejas</div>
                 </div>
@@ -1022,7 +1029,7 @@ export function AdminDashboard({ esAdmin, onCerrar }: Props) {
               <button className="boton-cerrar" onClick={() => setDetalleOrigen(null)}>✕</button>
             </div>
             <div style={{ fontSize: 13, color: 'var(--ios-secondary-label)', marginBottom: 8 }}>
-              Utilidad en papel: {formatoMoneda(detalleOrigen.utilidadBruta)} · Clientes nuevos en el periodo:{' '}
+              Ganancia de lo vendido: {formatoMoneda(detalleOrigen.utilidadBruta)} · Clientes nuevos en el periodo:{' '}
               {detalleOrigen.clientesNuevos} ({detalleOrigen.clientesNuevosQueCompraron} ya compraron)
             </div>
             {detalleOrigen.clientes.length === 0 ? (

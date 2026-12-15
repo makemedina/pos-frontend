@@ -730,7 +730,7 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
       {tieneUtilidad && (
         <div style={{ display: 'grid', gap: '0.5rem', border: 'none', boxShadow: 'var(--sombra-tarjeta)', padding: '1rem', borderRadius: 14, background: 'var(--advertencia-fondo-suave)' }}>
           <h3>Qué tan bien le fue al negocio (solo administración)</h3>
-          <div>{tituloPeriodo('Utilidad del día', 'Utilidad del período')}: <strong>{formatoMoneda(yaGuardado ? yaGuardado.utilidadDia : resumen.utilidadDia!)}</strong></div>
+          <div>{tituloPeriodo('Ganancia de lo vendido hoy', 'Ganancia de lo vendido en el período')}: <strong>{formatoMoneda(yaGuardado ? yaGuardado.utilidadDia : resumen.utilidadDia!)}</strong></div>
           {muestraBalanza && (<>
           <div className="t-tenue-13">
             Balanza (todo lo que vale el negocio) = efectivo + banco + lo que te deben (cartera) + valor de
@@ -764,7 +764,7 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
             <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid var(--borde-suave)' }}>
               <div className="t-tenue-13">
                 Cuadre: balanza de {tituloPeriodo('ayer', 'antes del período')} ({formatoMoneda(resumen.balanzaAyer)}) +{' '}
-                {tituloPeriodo('utilidad de hoy − gastos de hoy', 'utilidad del período − gastos del período')}{' '}
+                {tituloPeriodo('ganancia de lo vendido hoy − gastos de hoy', 'ganancia de lo vendido en el período − gastos del período')}{' '}
                 = {formatoMoneda(resumen.balanzaEsperada!)} esperado
               </div>
               <div style={{ fontWeight: 600, color: veredictoBalanza!.color }}>{veredictoBalanza!.texto}</div>

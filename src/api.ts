@@ -2203,6 +2203,9 @@ export interface VentaHistorial {
   cliente: { id: string; nombre: string; telefono: string };
   vendedor: { id: string; nombre: string };
   metodosPago: string[];
+  // Solo si el usuario puede ver utilidad. Calculadas en el servidor (cuentas.ts).
+  utilidad?: number;
+  utilidadCobrada?: number;
   items: ItemVentaHistorial[];
 }
 

@@ -113,7 +113,7 @@ export function AdminHistorialCortes({ onCerrar }: Props) {
                     {c.efectivoCuadra === false && <div className="texto-alerta" style={{ fontSize: 12 }}>⚠ Reportó que el efectivo no cuadra</div>}
                     {c.utilidadDia !== undefined && (
                       <>
-                        <div style={{ marginTop: 4 }}>Utilidad del día: {formatoMoneda(c.utilidadDia)}</div>
+                        <div style={{ marginTop: 4 }}>Ganancia de lo vendido: {formatoMoneda(c.utilidadDia)}</div>
                         <div>Valor de inventario: {formatoMoneda(c.valorInventario!)}</div>
                         <div>Balanza total: <strong>{formatoMoneda(c.balanzaTotal!)}</strong></div>
                         {c.saldoBancoContado === null && (
