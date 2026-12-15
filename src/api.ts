@@ -1575,9 +1575,16 @@ export interface ResumenCorteDia {
     saldoBancoContado?: number | null;
     // Casilla "el efectivo cuadra" (null = corte anterior a la casilla).
     efectivoCuadra?: boolean | null;
+    registradoPor?: string;
+    creadoEn?: string;
+    // Paso 2: el administrador lo completo. Mientras sea null, quien lo
+    // guardo puede modificar su conteo.
+    completadoEn?: string | null;
+    completadoPorNombre?: string | null;
     // Tal como quedaron capturados ESE dia (no se recalculan con datos de hoy).
-    utilidadDia: number;
-    valorInventario: number;
+    // Ausentes si el usuario no es administrador.
+    utilidadDia?: number;
+    valorInventario?: number;
     balanzaTotal?: number;
     observacion: string | null;
     facturasPendientesPorProveedor: FacturaPendientePorProveedor[];
@@ -1677,6 +1684,8 @@ export interface CorteHistorico {
   efectivoContado: number;
   saldoBancoContado?: number | null;
   efectivoCuadra?: boolean | null;
+  completadoEn?: string | null;
+  completadoPorNombre?: string | null;
   registradoPor: string;
   actualizadoEn: string;
   utilidadDia?: number;
@@ -1713,6 +1722,32 @@ export async function actualizarCorte(
     throw new Error(data.error || 'No se pudo actualizar el corte');
   }
   return res.json();
+}
+
+// Paso 1 (corregir): mientras el admin no complete el corte.
+export async function modificarConteoCorte(id: string, efectivoContado: number, efectivoCuadra: boolean, observacion: string) {
+  const res = await fetch(`${API_URL}/corte/caja/${id}/conteo`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...headerAuth() },
+    body: JSON.stringify({ efectivoContado, efectivoCuadra, observacion }),
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || 'No se pudo modificar el corte');
+  }
+}
+
+// Paso 2: el administrador captura el banco y completa el corte.
+export async function completarCorte(id: string, saldoBancoContado: number) {
+  const res = await fetch(`${API_URL}/corte/caja/${id}/completar`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headerAuth() },
+    body: JSON.stringify({ saldoBancoContado }),
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || 'No se pudo completar el corte');
+  }
 }
 
 export async function eliminarCorte(id: string): Promise<void> {

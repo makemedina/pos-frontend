@@ -104,6 +104,11 @@ export function AdminHistorialCortes({ onCerrar }: Props) {
                     ) : (
                       <div>Banco: {formatoMoneda(c.saldoBancoContado)}</div>
                     )}
+                    {c.completadoEn ? (
+                      <div className="t-tenue-12">Completado{c.completadoPorNombre ? ` por ${c.completadoPorNombre}` : ''}</div>
+                    ) : (
+                      <div className="texto-alerta" style={{ fontSize: 12 }}>Pendiente de completar (paso 2)</div>
+                    )}
                     {c.efectivoCuadra === true && <div style={{ color: 'var(--exito)', fontSize: 12 }}>✓ Confirmó que el efectivo cuadra</div>}
                     {c.efectivoCuadra === false && <div className="texto-alerta" style={{ fontSize: 12 }}>⚠ Reportó que el efectivo no cuadra</div>}
                     {c.utilidadDia !== undefined && (
