@@ -1635,6 +1635,11 @@ export interface ResumenCorteDia {
   // Ausente si el usuario no es administrador (el vendedor no ve bancos).
   saldoBancoSistema?: number;
   saldoEfectivoSistema: number;
+  // Cuanto debia haber, calculado en el servidor (cuadre.ts). La pantalla
+  // solo le resta lo que se va contando.
+  efectivoEsperado: number | null;
+  bancoEsperado?: number | null; // solo admin
+  balanzaSinConteo?: number; // cartera + inventario − por pagar (admin con permiso de utilidad)
   canceladas: { ventas: VentaCanceladaCorte[]; compras: CompraCanceladaCorte[] };
   // Solo presentes si el usuario tiene permiso de ver utilidad. Nota:
   // balanzaTotal/diferenciaCuadre de HOY no vienen del backend -- todavia

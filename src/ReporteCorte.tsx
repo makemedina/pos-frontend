@@ -19,24 +19,11 @@ interface Props {
 }
 
 /**
- * Efectivo que deberia haber, con la misma regla que usa el cuadre de
- * efectivo del reporte: para el corte de HOY sin guardar, el saldo en
- * vivo del sistema; para uno ya guardado, lo contado el corte anterior
- * mas los movimientos en efectivo de ese dia.
+ * Efectivo que deberia haber: lo calcula el servidor (cuadre.ts). En vivo
+ * si el corte no se ha cerrado; si ya se cerro, lo que se guardo ese dia.
  */
 export function calcularEfectivoEsperado(resumen: ResumenCorteDia): number | null {
-  if (!resumen.corteExistente) return resumen.saldoEfectivoSistema;
-  const efectivoAyer = resumen.efectivoAyer ?? null;
-  if (efectivoAyer === null) return null;
-  return (
-    efectivoAyer +
-    resumen.ventas.subtotalesPorMetodo.efectivo +
-    resumen.pagosClientes.efectivo -
-    resumen.compras.subtotalesPorMetodo.efectivo -
-    resumen.gastos.subtotalesPorMetodo.efectivo -
-    resumen.pagosProveedores.efectivo -
-    Number(resumen.depositosBanco.total ?? 0)
-  );
+  return resumen.efectivoEsperado;
 }
 
 // Convierte una diferencia de cuadre en un texto llano ("falta"/"sobra")
@@ -226,22 +213,9 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
   const totalFacturasPendientesMostrar = facturasPendientesMostrar.reduce((acc, g) => acc + g.subtotal, 0);
 
   // Cuadre de efectivo (distinto de la balanza de abajo, que es todo el
-  // negocio). Publico -- no requiere permiso de utilidad.
-  //
-  // Para el corte de HOY (todavia no guardado): se usa saldoEfectivoSistema
-  // directo -- es un total que el backend lleva en vivo, actualizado por
-  // cada venta/gasto/pago real conforme pasa, y por eso SIEMPRE esta al
-  // corriente sin importar si algun dia anterior se le olvido a alguien
-  // guardar su corte. Antes se calculaba encadenando "lo contado ayer +
-  // movimientos de hoy", pero esa cadena se rompe apenas se salta un dia:
-  // "ayer" termina siendo el corte guardado mas reciente (que puede ser
-  // de hace varios dias), y todo lo que paso en los dias saltados de por
-  // medio nunca se resta ni se suma -- el corte de hoy queda descuadrado
-  // para siempre por ese hueco.
-  //
-  // Para un corte YA GUARDADO (reimprimir historico): saldoEfectivoSistema
-  // es el total de HOY, no el de esa fecha pasada, asi que ahi se sigue
-  // usando la cadena "efectivoAyer + movimientos de ese dia" como antes.
+  // negocio). Publico -- no requiere permiso de utilidad. Cuanto debia
+  // haber lo manda el servidor (cuadre.ts): en vivo mientras el corte no
+  // se cierra, y lo guardado ese dia al reimprimir uno ya cerrado.
   const efectivoAyer = resumen.efectivoAyer ?? null;
   const ventasEfectivo = resumen.ventas.subtotalesPorMetodo.efectivo;
   const pagosClientesEfectivo = resumen.pagosClientes.efectivo;
@@ -252,14 +226,10 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
   const efectivoEsperado = calcularEfectivoEsperado(resumen);
   const diferenciaEfectivo = efectivoEsperado !== null ? efectivoUsado - efectivoEsperado : null;
 
-  // Cuadre de banco: a diferencia de efectivo, aqui nunca hubo una cadena
-  // dia-a-dia -- siempre se comparo contra saldoBancoSistema (el total en
-  // vivo), asi que no hay nada que "romper" con un dia saltado. Pero
-  // tampoco se guarda un "banco esperado" historico en CorteCaja, asi que
-  // el cuadre automatico solo aplica al corte de HOY (no guardado todavia);
-  // al reimprimir un corte pasado, saldoBancoSistema seria el de HOY, no
-  // el de esa fecha, y no serviria para comparar.
-  const bancoEsperado = (!yaGuardado || bancoPendienteCapturando) && !ocultarBanco ? resumen.saldoBancoSistema! : null;
+  // Cuadre de banco: tambien lo manda el servidor (en vivo si el banco
+  // esta pendiente; lo guardado al capturarlo; null en cortes anteriores
+  // al 2026-12-15, que no lo guardaban).
+  const bancoEsperado = ocultarBanco ? null : resumen.bancoEsperado ?? null;
   const diferenciaBanco = bancoEsperado !== null && bancoUsado !== null ? bancoUsado - bancoEsperado : null;
 
   // Balanza (todo el negocio: efectivo + banco + cartera + inventario −
@@ -269,7 +239,7 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
   const balanzaMostrada = muestraBalanza
     ? yaGuardado
       ? yaGuardado.balanzaTotal! + (bancoPendienteCapturando ? bancoPendienteEnVivo! : 0)
-      : efectivoUsado + (bancoUsado ?? 0) + resumen.cartera + resumen.valorInventario! - resumen.cuentasPorPagar
+      : efectivoUsado + (bancoUsado ?? 0) + resumen.balanzaSinConteo!
     : null;
   const diferenciaBalanza =
     muestraBalanza && resumen.balanzaEsperada != null && balanzaMostrada !== null
@@ -680,10 +650,10 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
 
       <div className="tarjeta-grid-05">
         <h3>Detalle del cuadre de efectivo</h3>
-        {!yaGuardado ? (
+        {(!yaGuardado || efectivoAyer === null) && efectivoEsperado !== null ? (
           <>
             <div style={{ fontWeight: 700 }}>
-              Efectivo que debería haber (según el sistema): {formatoMoneda(efectivoEsperado!)}
+              Efectivo que debería haber (según el sistema): {formatoMoneda(efectivoEsperado)}
             </div>
             <div>
               Efectivo que se está reportando (lo que vas escribiendo): <strong>{formatoMoneda(efectivoUsado)}</strong>
