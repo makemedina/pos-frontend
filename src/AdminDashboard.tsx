@@ -1,7 +1,8 @@
 import { Icono } from './iconos';
 import { useEffect, useMemo, useState } from 'react';
 import { formatoMoneda, formatoKg, formatoFecha, etiquetaMetodoPago } from './formato';
-import { headerAuth, API_URL, obtenerPendientesDeHoy, actualizarPendiente, type Pendiente, ORIGENES_CLIENTE } from './api';
+import { headerAuth, API_URL, obtenerPendientesDeHoy, actualizarPendiente, type Pendiente, ORIGENES_CLIENTE, obtenerHistorialVentas, type VentaHistorial, type FiltrosHistorial } from './api';
+import { VentaDetalleModal } from './VentaDetalleModal';
 import { exportarVariasHojas } from './exportarExcel';
 import { intentarActivarNotificacionesAutomatico } from './push';
 
@@ -79,6 +80,7 @@ interface DashboardData {
 }
 
 interface Props {
+  esAdmin?: boolean;
   onCerrar: () => void;
 }
 
@@ -110,11 +112,12 @@ const METRICAS_INFO: Record<MetricaClave, { titulo: string; obtenerValor: (d: Di
 };
 
 function formatearFechaDia(fecha: string) {
-  return new Date(`${fecha}T00:00:00`).toLocaleDateString('es-MX', {
+  const texto = new Date(`${fecha}T00:00:00`).toLocaleDateString('es-MX', {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
   });
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
 
 function formatDateInput(date: Date) {
@@ -126,13 +129,103 @@ function formatDateInput(date: Date) {
 
 const ESPACIOS_POR_SECCION = 10;
 
-export function AdminDashboard({ onCerrar }: Props) {
+// ---- Detallado de una tarjeta: las ventas (y/o gastos) que la forman ----
+
+interface GastoDelPeriodo extends GastoDetalle {
+  categoria: string;
+}
+
+const METRICAS_CON_GASTOS: MetricaClave[] = ['gastos', 'utilidadNeta', 'utilidadNetaCobrada'];
+
+function utilidadDeVenta(v: VentaHistorial) {
+  return v.items.reduce((acc, i) => acc + (i.utilidad ?? 0), 0);
+}
+
+function cobradoDeVenta(v: VentaHistorial) {
+  return v.total - v.saldoPendiente;
+}
+
+function proporcionCobrada(v: VentaHistorial) {
+  return v.total > 0 ? cobradoDeVenta(v) / v.total : 0;
+}
+
+function kgDeVenta(v: VentaHistorial) {
+  return v.items.reduce((acc, i) => acc + i.cantidad, 0);
+}
+
+function claveDiaLocal(fecha: string) {
+  return formatDateInput(new Date(fecha));
+}
+
+function horaDe(fecha: string) {
+  return new Date(fecha).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+}
+
+// Lo que aporta UNA venta a la tarjeta abierta (en $ o en kg).
+function valorDeVenta(metrica: MetricaClave, v: VentaHistorial) {
+  switch (metrica) {
+    case 'kgVendidos': return kgDeVenta(v);
+    case 'ganancia':
+    case 'utilidadNeta': return utilidadDeVenta(v);
+    case 'utilidadCobrada':
+    case 'utilidadNetaCobrada': return utilidadDeVenta(v) * proporcionCobrada(v);
+    case 'totalCobrado': return cobradoDeVenta(v);
+    default: return v.total;
+  }
+}
+
+function formatoValor(metrica: MetricaClave, valor: number) {
+  return metrica === 'kgVendidos' ? `${formatoKg(valor)} kg` : formatoMoneda(valor);
+}
+
+// Resumen de un dia del detallado, calculado con las mismas ventas y
+// gastos que se listan debajo (asi siempre cuadra con lo que se ve).
+function resumenDia(metrica: MetricaClave, ventas: VentaHistorial[], gastos: GastoDelPeriodo[]) {
+  const sumaVentas = ventas.reduce((acc, v) => acc + valorDeVenta(metrica, v), 0);
+  const sumaGastos = gastos.reduce((acc, g) => acc + g.monto, 0);
+  switch (metrica) {
+    case 'ventas': return `${ventas.length} venta${ventas.length === 1 ? '' : 's'}`;
+    case 'ticketMedio': return formatoMoneda(ventas.length > 0 ? sumaVentas / ventas.length : 0);
+    case 'gastos': return formatoMoneda(sumaGastos);
+    case 'utilidadNeta':
+    case 'utilidadNetaCobrada': return formatoMoneda(sumaVentas - sumaGastos);
+    case 'medioDePago': {
+      const efectivo = ventas.filter((v) => v.metodosPago.includes('efectivo')).length;
+      return `${efectivo} de ${ventas.length} con efectivo`;
+    }
+    default: return formatoValor(metrica, sumaVentas);
+  }
+}
+
+function valorTarjeta(metrica: MetricaClave, d: DashboardData) {
+  switch (metrica) {
+    case 'facturacion': return formatoMoneda(d.totalVentas);
+    case 'ventas': return `${d.ventasCantidad} venta${d.ventasCantidad === 1 ? '' : 's'}`;
+    case 'ticketMedio': return formatoMoneda(d.ticketMedio);
+    case 'ganancia': return formatoMoneda(d.utilidadBruta);
+    case 'utilidadCobrada': return formatoMoneda(d.utilidadCobrada);
+    case 'kgVendidos': return `${formatoKg(d.kgVendidos)} kg`;
+    case 'totalCobrado': return formatoMoneda(d.totalCobrado);
+    case 'gastos': return formatoMoneda(d.totalGastos);
+    case 'utilidadNeta': return formatoMoneda(d.utilidadNeta);
+    case 'utilidadNetaCobrada': return formatoMoneda(d.utilidadNetaCobrada);
+    case 'medioDePago': return `${d.porcentajeEfectivo.toFixed(1)}% efectivo`;
+  }
+}
+
+export function AdminDashboard({ esAdmin, onCerrar }: Props) {
   const [data, setData] = useState<DashboardData | null>(null);
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [periodo, setPeriodo] = useState('dia');
   const [desde, setDesde] = useState(() => formatDateInput(new Date(new Date().getFullYear(), new Date().getMonth(), 1)));
   const [hasta, setHasta] = useState(() => formatDateInput(new Date()));
   const [metricaExpandida, setMetricaExpandida] = useState<MetricaClave | null>(null);
+  // Las ventas del periodo, para el detallado de cada tarjeta: se piden
+  // la primera vez que se abre una y se tiran cuando cambia el filtro.
+  const [ventasPeriodo, setVentasPeriodo] = useState<VentaHistorial[] | null>(null);
+  const [cargandoVentas, setCargandoVentas] = useState(false);
+  const [errorVentas, setErrorVentas] = useState<string | null>(null);
+  const [ventaAbierta, setVentaAbierta] = useState<string | null>(null);
   // Detalle al hacer click en un producto de "Productos mas vendidos por
   // valor" (quien se lo compro) o en un cliente de "Mejores clientes por
   // valor" (que le compro) -- viene precalculado del backend, sin pedir
@@ -175,6 +268,8 @@ export function AdminDashboard({ onCerrar }: Props) {
   // ya no hace falta un boton de "Aplicar filtros".
   useEffect(() => {
     cargar({ periodo, desde, hasta });
+    setVentasPeriodo(null);
+    setErrorVentas(null);
     setMostrarTodosProductosVolumen(false);
     setMostrarTodosProductos(false);
     setMostrarTodosClientes(false);
@@ -206,6 +301,29 @@ export function AdminDashboard({ onCerrar }: Props) {
       obtenerPendientesDeHoy().then(setPendientesHoy).catch(() => {});
     } finally {
       setGuardandoPendienteId(null);
+    }
+  }
+
+  useEffect(() => {
+    if (!metricaExpandida || metricaExpandida === 'gastos' || ventasPeriodo || cargandoVentas) return;
+    cargarVentasPeriodo();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [metricaExpandida, ventasPeriodo]);
+
+  async function cargarVentasPeriodo() {
+    setCargandoVentas(true);
+    setErrorVentas(null);
+    try {
+      const lista = await obtenerHistorialVentas({
+        periodo: periodo as FiltrosHistorial['periodo'],
+        desde: periodo === 'rango' ? desde : undefined,
+        hasta: periodo === 'rango' ? hasta : undefined,
+      });
+      setVentasPeriodo(lista);
+    } catch {
+      setErrorVentas('No se pudieron cargar las ventas del periodo.');
+    } finally {
+      setCargandoVentas(false);
     }
   }
 
@@ -639,27 +757,121 @@ export function AdminDashboard({ onCerrar }: Props) {
         )}
       </div>
 
-      {metricaExpandida && data && (
-        <div className="modal-fondo" onClick={() => setMetricaExpandida(null)}>
-          <div className="modal-contenido" onClick={(e) => e.stopPropagation()} style={{ maxHeight: '80vh', overflowY: 'auto' }}>
-            <div className="modal-header">
-              <p className="titulo">{METRICAS_INFO[metricaExpandida].titulo}</p>
-              <button className="boton-cerrar" onClick={() => setMetricaExpandida(null)}>✕</button>
-            </div>
-            {data.detallePorDia.length === 0 ? (
-              <p className="t-tenue">Sin datos en este periodo.</p>
-            ) : (
-              <div className="grid-gap-05">
-                {data.detallePorDia.map((d) => (
-                  <div key={d.fecha} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, borderBottom: '1px solid var(--ios-separator)', paddingBottom: 6 }}>
-                    <span style={{ textTransform: 'capitalize' }}>{formatearFechaDia(d.fecha)}</span>
-                    <strong>{METRICAS_INFO[metricaExpandida].obtenerValor(d)}</strong>
-                  </div>
-                ))}
+      {metricaExpandida && data && (() => {
+        const metrica = metricaExpandida;
+        const usaVentas = metrica !== 'gastos';
+        const usaGastos = METRICAS_CON_GASTOS.includes(metrica);
+        const gastosPeriodo: GastoDelPeriodo[] = usaGastos
+          ? data.gastosPorCategoria.flatMap((c) => c.gastos.map((g) => ({ ...g, categoria: c.categoria })))
+          : [];
+        const ventas = usaVentas ? ventasPeriodo ?? [] : [];
+        const dias = new Map<string, { ventas: VentaHistorial[]; gastos: GastoDelPeriodo[] }>();
+        const diaDe = (clave: string) => {
+          let dia = dias.get(clave);
+          if (!dia) {
+            dia = { ventas: [], gastos: [] };
+            dias.set(clave, dia);
+          }
+          return dia;
+        };
+        ventas.forEach((v) => diaDe(claveDiaLocal(v.fecha)).ventas.push(v));
+        gastosPeriodo.forEach((g) => diaDe(claveDiaLocal(g.fecha)).gastos.push(g));
+        const clavesDias = [...dias.keys()].sort((a, b) => b.localeCompare(a));
+        dias.forEach((d) => {
+          d.ventas.sort((a, b) => b.fecha.localeCompare(a.fecha));
+          d.gastos.sort((a, b) => b.fecha.localeCompare(a.fecha));
+        });
+        const esperandoVentas = usaVentas && !ventasPeriodo;
+
+        return (
+          <div className="modal-fondo" onClick={() => setMetricaExpandida(null)}>
+            <div className="modal-contenido" onClick={(e) => e.stopPropagation()} style={{ maxHeight: '85vh', overflowY: 'auto' }}>
+              <div className="modal-header">
+                <p className="titulo">{METRICAS_INFO[metrica].titulo.replace(' por día', '')}</p>
+                <button className="boton-cerrar" onClick={() => setMetricaExpandida(null)}>✕</button>
               </div>
-            )}
+              <div className="dash-detalle-total">
+                <strong>{valorTarjeta(metrica, data)}</strong>
+                <span className="t-tenue-12">
+                  {filtroLabel}
+                  {usaVentas && ventasPeriodo && ` · ${ventasPeriodo.length} venta${ventasPeriodo.length === 1 ? '' : 's'} · toca una para abrirla`}
+                </span>
+              </div>
+
+              {esperandoVentas && cargandoVentas && <p className="t-tenue">Cargando ventas…</p>}
+              {esperandoVentas && errorVentas && (
+                <div className="grid-gap-05">
+                  <p className="t-tenue">{errorVentas}</p>
+                  <button className="boton-secundario" onClick={cargarVentasPeriodo}>Reintentar</button>
+                </div>
+              )}
+              {!esperandoVentas && clavesDias.length === 0 && <p className="t-tenue">Sin datos en este periodo.</p>}
+
+              {!esperandoVentas && clavesDias.map((clave) => {
+                const dia = dias.get(clave)!;
+                return (
+                  <div key={clave} className="dash-detalle-dia">
+                    <div className="dash-detalle-dia-titulo">
+                      <span>{formatearFechaDia(clave)}</span>
+                      <strong>{resumenDia(metrica, dia.ventas, dia.gastos)}</strong>
+                    </div>
+                    {dia.ventas.map((v) => {
+                      const parcial = (metrica === 'utilidadCobrada' || metrica === 'utilidadNetaCobrada' || metrica === 'totalCobrado') && v.saldoPendiente > 0;
+                      return (
+                        <button key={v.id} type="button" className="dash-detalle-fila" onClick={() => setVentaAbierta(v.id)}>
+                          <span className="dash-detalle-fila-texto">
+                            <span className="dash-detalle-fila-nombre">#{v.folio} · {v.cliente.nombre}</span>
+                            <span className="t-tenue-12">
+                              {horaDe(v.fecha)}
+                              {v.metodosPago.length > 0 && ` · ${v.metodosPago.map(etiquetaMetodoPago).join(', ')}`}
+                              {v.esCredito && v.saldoPendiente > 0 && ` · debe ${formatoMoneda(v.saldoPendiente)}`}
+                              {parcial && metrica !== 'totalCobrado' && ` · cobrado ${(proporcionCobrada(v) * 100).toFixed(0)}%`}
+                            </span>
+                          </span>
+                          <span className="dash-detalle-fila-valor">
+                            <strong>{formatoValor(metrica, valorDeVenta(metrica, v))}</strong>
+                            {metrica !== 'facturacion' && metrica !== 'ventas' && metrica !== 'ticketMedio' && metrica !== 'medioDePago' && (
+                              <span className="t-tenue-12">de {formatoMoneda(v.total)}</span>
+                            )}
+                          </span>
+                          <span className="dash-detalle-fila-flecha" aria-hidden>›</span>
+                        </button>
+                      );
+                    })}
+                    {dia.gastos.map((g) => (
+                      <div key={g.id} className="dash-detalle-fila dash-detalle-fila-gasto">
+                        <span className="dash-detalle-fila-texto">
+                          <span className="dash-detalle-fila-nombre">{g.concepto}</span>
+                          <span className="t-tenue-12">
+                            Gasto · {g.categoria} · {etiquetaMetodoPago(g.metodoPago)}
+                            {g.proveedor ? ` · ${g.proveedor}` : ''}
+                          </span>
+                        </span>
+                        <span className="dash-detalle-fila-valor">
+                          <strong style={{ color: 'var(--peligro)' }}>
+                            {metrica === 'gastos' ? '' : '−'}{formatoMoneda(g.monto)}
+                          </strong>
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })}
+            </div>
           </div>
-        </div>
+        );
+      })()}
+
+      {ventaAbierta && (
+        <VentaDetalleModal
+          ventaId={ventaAbierta}
+          esAdmin={esAdmin}
+          onCerrar={() => setVentaAbierta(null)}
+          onCancelada={() => {
+            cargar({ periodo, desde, hasta });
+            cargarVentasPeriodo();
+          }}
+        />
       )}
 
       {detalleGastos && (

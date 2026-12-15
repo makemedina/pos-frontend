@@ -1049,7 +1049,7 @@ export default function App() {
       return <ConfiguracionImpresora onCerrar={() => abrirPantalla('configuracionRecibo')} />;
     }
     if (pantallaActiva === 'dashboard') {
-      return <AdminDashboard onCerrar={() => abrirPantalla('finanzasMenu')} />;
+      return <AdminDashboard esAdmin={usuario.rolBase === 'administrador'} onCerrar={() => abrirPantalla('finanzasMenu')} />;
     }
     if (pantallaActiva === 'ajuste') {
       return (

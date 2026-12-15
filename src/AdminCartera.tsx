@@ -15,6 +15,7 @@ import {
 import { ComprobantePagoModal, type DatosComprobantePago } from './ComprobantePagoModal';
 import {
   obtenerResumenCartera,
+  cambiarNotaVencida,
   obtenerNotasCliente,
   obtenerPagosDeNota,
   obtenerPagosDeCliente,
@@ -82,6 +83,9 @@ export function AdminCartera({ onCerrar, vencida = false }: Props) {
   const [clienteElegido, setClienteElegido] = useState<ClienteCartera | null>(null);
   const [notas, setNotas] = useState<NotaCartera[]>([]);
   const [verPagadas, setVerPagadas] = useState(false);
+  // Sacar una nota de cartera vencida a mano (o regresarla).
+  const [confirmandoCambioVencida, setConfirmandoCambioVencida] = useState(false);
+  const [cambiandoVencida, setCambiandoVencida] = useState(false);
 
   // Pago repartido entre varias notas (desde el nivel de notas). El
   // importe recibido tambien se puede repartir entre efectivo y
@@ -198,6 +202,7 @@ export function AdminCartera({ onCerrar, vencida = false }: Props) {
 
   async function abrirNota(n: NotaCartera) {
     setNotaElegida(n);
+    setConfirmandoCambioVencida(false);
     setMontoEfectivo('');
     setMontoTransferencia('');
     setMontoSaldoFavor('');
@@ -337,7 +342,26 @@ export function AdminCartera({ onCerrar, vencida = false }: Props) {
     }
   }
 
+  async function moverNotaVencida(n: NotaCartera, aVencida: boolean) {
+    setCambiandoVencida(true);
+    try {
+      await cambiarNotaVencida(n.id, aVencida);
+      setConfirmandoCambioVencida(false);
+      setMensaje(
+        aVencida
+          ? `La venta #${n.folio} regresó a Cartera vencida.`
+          : `La venta #${n.folio} salió de Cartera vencida y ya aparece en Cartera.`
+      );
+      volverANotas();
+    } catch (err: any) {
+      setMensaje(err?.message || 'No se pudo cambiar la nota.');
+    } finally {
+      setCambiandoVencida(false);
+    }
+  }
+
   function volverANotas() {
+    setConfirmandoCambioVencida(false);
     setNivel('notas');
     setNotaElegida(null);
     setPagos([]);
@@ -1075,6 +1099,7 @@ export function AdminCartera({ onCerrar, vencida = false }: Props) {
                       <div>
                         <strong>Venta #{n.folio}</strong>
                         <div className="t-tenue-13">{formatoFecha(new Date(n.fecha))}</div>
+                        {!vencida && n.sacadaDeVencida && <div className="t-tenue-12">Sacada de cartera vencida</div>}
                       </div>
                       <div className="t-der">
                         <div>Total: {formatoMoneda(n.total)}</div>
@@ -1111,6 +1136,48 @@ export function AdminCartera({ onCerrar, vencida = false }: Props) {
                 </strong>
               </div>
             </div>
+
+            {(vencida || notaElegida.sacadaDeVencida) && (
+              <div className="tarjeta-sombra grid-gap-05">
+                {!confirmandoCambioVencida ? (
+                  <>
+                    <span className="t-tenue-13">
+                      {vencida
+                        ? 'Si esta nota no debería estar aquí, sácala y regresará a Cartera.'
+                        : 'Esta nota se sacó a mano de Cartera vencida.'}
+                    </span>
+                    <button className="boton-secundario" onClick={() => setConfirmandoCambioVencida(true)}>
+                      {vencida ? 'Sacar de cartera vencida' : 'Regresar a cartera vencida'}
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <strong>
+                      {vencida
+                        ? `¿Sacar la venta #${notaElegida.folio} de Cartera vencida?`
+                        : `¿Regresar la venta #${notaElegida.folio} a Cartera vencida?`}
+                    </strong>
+                    <span className="t-tenue-13">
+                      {vencida
+                        ? 'Se va a ver en Cartera y en Notas antiguas como una nota normal. Puedes regresarla después.'
+                        : 'Va a salir de Cartera y Notas antiguas y se verá otra vez en Cartera vencida.'}
+                    </span>
+                    <div className="fila-gap-8">
+                      <button
+                        className="flex-1"
+                        disabled={cambiandoVencida}
+                        onClick={() => moverNotaVencida(notaElegida, !vencida)}
+                      >
+                        {cambiandoVencida ? 'Guardando...' : vencida ? 'Sí, sacarla' : 'Sí, regresarla'}
+                      </button>
+                      <button className="flex-1" disabled={cambiandoVencida} onClick={() => setConfirmandoCambioVencida(false)}>
+                        Cancelar
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
 
             <h3>Historial de pagos</h3>
             <div className="grid-gap-05">

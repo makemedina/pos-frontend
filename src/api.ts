@@ -2251,6 +2251,8 @@ export interface NotaCartera {
   estadoPago: string;
   // Cartera vencida: +1 año o saldo heredado (sin productos).
   vencida?: boolean;
+  // Calificaria como vencida, pero se saco a mano (se puede regresar).
+  sacadaDeVencida?: boolean;
 }
 
 export interface PagoNota {
@@ -2286,6 +2288,19 @@ export async function obtenerComprobantePagoPorGrupo(grupoPagoId: string): Promi
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw { ...data, status: res.status };
   return data;
+}
+
+// Saca una nota de cartera vencida (vencida=false) o la regresa (vencida=true).
+export async function cambiarNotaVencida(ventaId: string, vencida: boolean): Promise<void> {
+  const res = await fetch(`${API_URL}/cartera/notas/${ventaId}/vencida`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...headerAuth() },
+    body: JSON.stringify({ vencida }),
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || 'No se pudo cambiar la nota');
+  }
 }
 
 export async function obtenerResumenCartera(vencida = false): Promise<ClienteCartera[]> {
