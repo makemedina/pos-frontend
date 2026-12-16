@@ -5,15 +5,20 @@ import {
   listarMantenimientosAutomovil,
   registrarMantenimiento,
   registrarKilometrajeAutomovil,
+  listarTalleres,
+  crearTallerServicio,
+  actualizarTallerServicio,
   type EstadoVehiculo,
   type EstadoServicio,
   type RegistroMantenimiento,
   type ServicioCalendario,
+  type TallerServicio,
   type TipoMantenimiento,
 } from './api';
 
 interface Props {
   onCerrar: () => void;
+  esAdmin: boolean;
 }
 
 const COLOR_ESTADO: Record<EstadoServicio, { texto: string; color: string }> = {
@@ -58,7 +63,7 @@ function lineaServicio(s: ServicioCalendario) {
 
 // Mantenimiento de la flotilla: calendario de servicios por kilometraje
 // (menor cada 5,000 km, mayor cada 15,000 km), alertas y registro de servicios.
-export function AdminMantenimientoAutomoviles({ onCerrar }: Props) {
+export function AdminMantenimientoAutomoviles({ onCerrar, esAdmin }: Props) {
   const [vehiculos, setVehiculos] = useState<EstadoVehiculo[]>([]);
   const [cargando, setCargando] = useState(true);
   const [mensaje, setMensaje] = useState<string | null>(null);
@@ -74,7 +79,15 @@ export function AdminMantenimientoAutomoviles({ onCerrar }: Props) {
   const [descripcion, setDescripcion] = useState('');
   const [kmServicio, setKmServicio] = useState('');
   const [costo, setCosto] = useState('');
-  const [proveedor, setProveedor] = useState('');
+  const [tallerId, setTallerId] = useState('');
+  const [notas, setNotas] = useState('');
+
+  // Catalogo de talleres
+  const [talleres, setTalleres] = useState<TallerServicio[]>([]);
+  const [todosTalleres, setTodosTalleres] = useState<TallerServicio[]>([]);
+  const [mostrarCatalogo, setMostrarCatalogo] = useState(false);
+  const [tallerNuevo, setTallerNuevo] = useState({ nombre: '', telefono: '', direccion: '' });
+  const [creandoTaller, setCreandoTaller] = useState(false);
 
   const seleccionado = vehiculos.find((v) => v.id === seleccionadoId) ?? null;
   const alertas = vehiculos.filter((v) => v.estado === 'critico' || v.estado === 'proximo');
@@ -89,8 +102,18 @@ export function AdminMantenimientoAutomoviles({ onCerrar }: Props) {
     }
   }
 
+  async function cargarTalleres() {
+    try {
+      setTalleres(await listarTalleres());
+      if (esAdmin) setTodosTalleres(await listarTalleres(true));
+    } catch (err: any) {
+      setMensaje(err?.message || 'No se pudieron cargar los talleres.');
+    }
+  }
+
   useEffect(() => {
     cargarResumen();
+    cargarTalleres();
   }, []);
 
   useEffect(() => {
@@ -114,11 +137,52 @@ export function AdminMantenimientoAutomoviles({ onCerrar }: Props) {
     setDescripcion('');
     setKmServicio('');
     setCosto('');
-    setProveedor('');
+    setTallerId('');
+    setNotas('');
+  }
+
+  async function crearTaller() {
+    if (!tallerNuevo.nombre.trim()) {
+      setMensaje('Escribe el nombre del taller.');
+      return;
+    }
+    setCreandoTaller(true);
+    try {
+      const nuevo = await crearTallerServicio(tallerNuevo);
+      setTallerNuevo({ nombre: '', telefono: '', direccion: '' });
+      setMensaje(`Taller "${nuevo.nombre}" agregado al catálogo.`);
+      await cargarTalleres();
+      setTallerId(nuevo.id);
+    } catch (err: any) {
+      setMensaje(err?.message || 'No se pudo agregar el taller.');
+    } finally {
+      setCreandoTaller(false);
+    }
+  }
+
+  async function cambiarActivoTaller(t: TallerServicio) {
+    try {
+      await actualizarTallerServicio(t.id, { activo: !t.activo });
+      await cargarTalleres();
+    } catch (err: any) {
+      setMensaje(err?.message || 'No se pudo actualizar el taller.');
+    }
   }
 
   async function guardarServicio() {
     if (!seleccionado) return;
+    if (!tallerId) {
+      setMensaje('Elige el taller o proveedor del servicio.');
+      return;
+    }
+    if (!descripcion.trim()) {
+      setMensaje('Describe el servicio realizado.');
+      return;
+    }
+    if (costo.trim() === '' || Number(costo) < 0) {
+      setMensaje('Escribe el costo del servicio (0 si fue de garantía).');
+      return;
+    }
     if (tipo !== 'correctivo' && !kmServicio) {
       setMensaje('Escribe el kilometraje al que se hizo el servicio: sin eso no se puede calcular el siguiente.');
       return;
@@ -130,10 +194,11 @@ export function AdminMantenimientoAutomoviles({ onCerrar }: Props) {
         automovilId: seleccionado.id,
         fecha,
         tipo,
-        descripcion: descripcion.trim() || (tipo === 'menor' ? NOMBRE_SERVICIO.menor : tipo === 'mayor' ? NOMBRE_SERVICIO.mayor : 'Reparación'),
+        descripcion: descripcion.trim(),
         kilometraje: kmServicio ? Number(kmServicio) : null,
-        costo: costo ? Number(costo) : null,
-        proveedor: proveedor.trim() || undefined,
+        costo: Number(costo),
+        tallerId,
+        notas: notas.trim() || undefined,
       });
       limpiarFormulario();
       setMostrarFormulario(false);
@@ -214,18 +279,27 @@ export function AdminMantenimientoAutomoviles({ onCerrar }: Props) {
               </select>
               <label className="etiqueta">Fecha</label>
               <input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
-              <label className="etiqueta">Kilometraje al momento del servicio {tipo !== 'correctivo' && '(obligatorio)'}</label>
+              <label className="etiqueta">Taller o proveedor (obligatorio)</label>
+              <select value={tallerId} onChange={(e) => setTallerId(e.target.value)}>
+                <option value="">Elige un taller</option>
+                {talleres.map((t) => (
+                  <option key={t.id} value={t.id}>{t.nombre}</option>
+                ))}
+              </select>
+              {talleres.length === 0 && <div className="t-tenue-12">No hay talleres en el catálogo: agrega uno abajo.</div>}
+              <label className="etiqueta">Qué se hizo (obligatorio)</label>
+              <input value={descripcion} onChange={(e) => setDescripcion(e.target.value)} placeholder="Ej. Cambio de aceite y filtro" />
+              <label className="etiqueta">Kilometraje al momento del servicio {tipo !== 'correctivo' ? '(obligatorio)' : '(opcional)'}</label>
               <input type="number" inputMode="numeric" value={kmServicio} onChange={(e) => setKmServicio(e.target.value)} />
-              <label className="etiqueta">Qué se hizo (opcional)</label>
-              <input
-                value={descripcion}
-                onChange={(e) => setDescripcion(e.target.value)}
-                placeholder={tipo === 'menor' ? NOMBRE_SERVICIO.menor : tipo === 'mayor' ? NOMBRE_SERVICIO.mayor : 'Ej. Cambio de balatas'}
+              <label className="etiqueta">Costo (obligatorio, 0 si fue de garantía)</label>
+              <input type="number" inputMode="decimal" min={0} value={costo} onChange={(e) => setCosto(e.target.value)} />
+              <label className="etiqueta">Notas (opcional: refacciones usadas, comentarios)</label>
+              <textarea
+                rows={3}
+                value={notas}
+                onChange={(e) => setNotas(e.target.value)}
+                placeholder="Ej. Balatas delanteras Brembo, se revisó la batería"
               />
-              <label className="etiqueta">Costo (opcional)</label>
-              <input type="number" inputMode="decimal" value={costo} onChange={(e) => setCosto(e.target.value)} />
-              <label className="etiqueta">Taller o proveedor (opcional)</label>
-              <input value={proveedor} onChange={(e) => setProveedor(e.target.value)} />
               <div className="fila-gap-8">
                 <button type="button" disabled={guardando} onClick={guardarServicio}>
                   Guardar servicio
@@ -244,10 +318,11 @@ export function AdminMantenimientoAutomoviles({ onCerrar }: Props) {
               </div>
               <div className="t-tenue-12">
                 {km(r.kilometraje)}
-                {r.proveedor ? ` · ${r.proveedor}` : ''}
+                {r.taller ? ` · ${r.taller.nombre}` : r.proveedor ? ` · ${r.proveedor}` : ''}
                 {r.costo !== undefined ? ` · $${Number(r.costo).toFixed(2)}` : ''}
                 {r.registradoPor ? ` · ${r.registradoPor.nombre}` : ''}
               </div>
+              {r.notas && <div className="t-tenue-12">Notas: {r.notas}</div>}
             </div>
           ))}
         </div>
@@ -284,6 +359,54 @@ export function AdminMantenimientoAutomoviles({ onCerrar }: Props) {
         {!cargando && vehiculos.length === 0 && (
           <p className="t-tenue">No hay vehículos activos. Agrégalos en Configuración &gt; Categorías y automóviles.</p>
         )}
+
+        <div className="tarjeta-grid-075 grid-gap-8" style={{ marginTop: 8 }}>
+          <div className="fila-entre-centro">
+            <strong>Talleres y proveedores</strong>
+            <button type="button" onClick={() => setMostrarCatalogo((v) => !v)}>
+              {mostrarCatalogo ? 'Cerrar' : 'Ver y agregar'}
+            </button>
+          </div>
+          {mostrarCatalogo && (
+            <>
+              {(esAdmin ? todosTalleres : talleres).map((t) => (
+                <div key={t.id} className="fila-entre-centro" style={{ borderTop: '1px solid var(--ios-separator)', paddingTop: 6 }}>
+                  <div>
+                    <strong>{t.nombre}</strong>
+                    {!t.activo && <small className="t-tenue"> · inactivo</small>}
+                    {(t.telefono || t.direccion) && (
+                      <div className="t-tenue-12">{[t.telefono, t.direccion].filter(Boolean).join(' · ')}</div>
+                    )}
+                  </div>
+                  {esAdmin && (
+                    <button type="button" className="boton-secundario" onClick={() => cambiarActivoTaller(t)}>
+                      {t.activo ? 'Desactivar' : 'Reactivar'}
+                    </button>
+                  )}
+                </div>
+              ))}
+              <label className="etiqueta">Agregar taller o proveedor</label>
+              <input
+                value={tallerNuevo.nombre}
+                onChange={(e) => setTallerNuevo({ ...tallerNuevo, nombre: e.target.value })}
+                placeholder="Nombre (obligatorio)"
+              />
+              <input
+                value={tallerNuevo.telefono}
+                onChange={(e) => setTallerNuevo({ ...tallerNuevo, telefono: e.target.value })}
+                placeholder="Teléfono (opcional)"
+              />
+              <input
+                value={tallerNuevo.direccion}
+                onChange={(e) => setTallerNuevo({ ...tallerNuevo, direccion: e.target.value })}
+                placeholder="Dirección (opcional)"
+              />
+              <button type="button" disabled={creandoTaller} onClick={crearTaller}>
+                {creandoTaller ? 'Guardando...' : 'Agregar al catálogo'}
+              </button>
+            </>
+          )}
+        </div>
 
         {vehiculos.map((v) => {
           const estado = COLOR_ESTADO[v.estado];

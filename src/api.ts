@@ -2037,6 +2037,14 @@ export interface ServicioCalendario {
   estado: EstadoServicio;
 }
 
+export interface TallerServicio {
+  id: string;
+  nombre: string;
+  telefono: string | null;
+  direccion: string | null;
+  activo: boolean;
+}
+
 export interface RegistroMantenimiento {
   id: string;
   automovilId: string;
@@ -2046,6 +2054,8 @@ export interface RegistroMantenimiento {
   kilometraje: number | null;
   costo?: string;
   proveedor: string | null;
+  taller?: TallerServicio | null;
+  notas: string | null;
   registradoPor?: { id: string; nombre: string };
 }
 
@@ -2066,8 +2076,9 @@ export interface NuevoMantenimiento {
   tipo: TipoMantenimiento;
   descripcion: string;
   kilometraje?: number | null;
-  costo?: number | null;
-  proveedor?: string;
+  costo: number;
+  tallerId: string;
+  notas?: string;
 }
 
 export async function resumenMantenimiento(): Promise<EstadoVehiculo[]> {
@@ -2094,6 +2105,33 @@ export async function registrarKilometrajeAutomovil(automovilId: string, kilomet
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', ...headerAuth() },
     body: JSON.stringify({ kilometraje }),
+  });
+  return manejarRespuesta(res);
+}
+
+// Catalogo de talleres y proveedores de servicio.
+export async function listarTalleres(todos = false): Promise<TallerServicio[]> {
+  const res = await fetch(`${API_URL}/talleres${todos ? '?todos=1' : ''}`, { headers: headerAuth() });
+  return manejarRespuesta(res);
+}
+
+export async function crearTallerServicio(datos: { nombre: string; telefono?: string; direccion?: string }): Promise<TallerServicio> {
+  const res = await fetch(`${API_URL}/talleres`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headerAuth() },
+    body: JSON.stringify(datos),
+  });
+  return manejarRespuesta(res);
+}
+
+export async function actualizarTallerServicio(
+  id: string,
+  cambios: { nombre?: string; telefono?: string; direccion?: string; activo?: boolean }
+): Promise<TallerServicio> {
+  const res = await fetch(`${API_URL}/talleres/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...headerAuth() },
+    body: JSON.stringify(cambios),
   });
   return manejarRespuesta(res);
 }

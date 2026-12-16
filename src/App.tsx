@@ -958,7 +958,12 @@ export default function App() {
       );
     }
     if (pantallaActiva === 'mantenimientoAutomoviles') {
-      return <AdminMantenimientoAutomoviles onCerrar={() => abrirPantalla('finanzasMenu')} />;
+      return (
+        <AdminMantenimientoAutomoviles
+          onCerrar={() => abrirPantalla('finanzasMenu')}
+          esAdmin={usuario.rolBase === 'administrador'}
+        />
+      );
     }
     if (pantallaActiva === 'categoriasGasto') {
       return <AdminCategoriasGasto onCerrar={() => abrirPantalla('configuracionMenu')} />;
