@@ -13,13 +13,13 @@ import {
 } from './api';
 import { CampoFoto } from './CampoFoto';
 import { faltaFotoTransferencia } from './cobrarVenta';
-import type { DatosRecibo } from './construirRecibo';
+import type { DatosReciboConAviso } from './ReciboModal';
 
 interface Props {
   vendedorNombre: string;
   onCerrar: () => void;
   onCambio: () => void;
-  onVentaConfirmada: (recibo: DatosRecibo) => void;
+  onVentaConfirmada: (recibo: DatosReciboConAviso) => void;
 }
 
 export function CotizacionesPendientes({ vendedorNombre, onCerrar, onCambio, onVentaConfirmada }: Props) {
@@ -139,6 +139,7 @@ export function CotizacionesPendientes({ vendedorNombre, onCerrar, onCambio, onV
         }
       }
       onVentaConfirmada({
+        aviso: avisoFoto || undefined,
         folio: resultado.venta.folio,
         fecha: formatoFechaHora(new Date(resultado.venta.fecha ?? Date.now())),
         vendedor: vendedorNombre,

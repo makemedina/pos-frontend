@@ -1686,6 +1686,7 @@ export interface ResumenCorteDia {
     cobrado: number;
     cantidad: number;
     kilosTotal?: number;
+    kilosPorProducto?: { productoId: string; nombre: string; kilos: number }[];
     subtotalesPorMetodo: SubtotalesPorMetodo;
     detalle: VentaDetalleCorte[];
   };
@@ -2529,6 +2530,7 @@ export interface PagoNota {
   registradoPor: { nombre: string };
   grupoPagoId: string | null;
   fotoComprobanteKey: string | null;
+  cambiosFoto?: { id: string; fecha: string; usuarioNombre: string }[];
 }
 
 export interface ComprobantePagoReconstruido {
@@ -2643,6 +2645,12 @@ export async function registrarPagoVenta(
 export async function obtenerComprobanteFotoPago(pagoId: string): Promise<Blob> {
   const res = await fetch(`${API_URL}/ventas/pagos/${pagoId}/comprobante`, { headers: headerAuth() });
   if (!res.ok) throw new Error('No se pudo cargar la foto del comprobante.');
+  return res.blob();
+}
+
+export async function obtenerFotoAnteriorCambio(cambioId: string): Promise<Blob> {
+  const res = await fetch(`${API_URL}/ventas/pagos/cambios-foto/${cambioId}/foto-anterior`, { headers: headerAuth() });
+  if (!res.ok) throw new Error('No se pudo cargar la foto anterior.');
   return res.blob();
 }
 

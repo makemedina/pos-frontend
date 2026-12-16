@@ -25,6 +25,7 @@ import {
 } from './api';
 import { VentaDetalleModal } from './VentaDetalleModal';
 import { ModalFotoComprobante, useVerFotoComprobante } from './pagosCompartidos';
+import { BotonCambiarFotoPago } from './BotonCambiarFotoPago';
 import { exportarAExcel } from './exportarExcel';
 import { obtenerClientesCache } from './offline';
 
@@ -950,6 +951,12 @@ export function AdminClientes({ onCerrar, onVerPendientes, esAdmin, usuarioId }:
                               </button>
                             ) : (
                               <small style={{ color: 'var(--peligro)' }}>Sin foto</small>
+                            )}
+                            {esAdmin && m.tieneFoto && !m.cancelado && (
+                              <>
+                                {' '}
+                                <BotonCambiarFotoPago compacto pagoId={m.id} />
+                              </>
                             )}
                           </>
                         )}

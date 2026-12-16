@@ -27,6 +27,7 @@ import {
   obtenerSaldoAFavor,
   obtenerComprobantePagoPorGrupo,
   obtenerComprobanteFotoPago,
+  obtenerFotoAnteriorCambio,
   subirComprobantePagoVenta,
   cambiarComprobantePagoVenta,
   type ClienteCartera,
@@ -61,6 +62,7 @@ export function AdminCartera({ onCerrar, vencida = false, esAdmin = false }: Pro
   const cancelarUnPago = useCancelarConPin(setMensaje);
   const cancelarGrupo = useCancelarConPin(setMensaje);
   const fotoComprobante = useVerFotoComprobante(obtenerComprobanteFotoPago, setMensaje);
+  const fotoAnterior = useVerFotoComprobante(obtenerFotoAnteriorCambio, setMensaje);
   const [busquedaCartera, setBusquedaCartera] = useState('');
   const [ocultarSinSaldo, setOcultarSinSaldo] = useState(false);
   const [comprobanteActivo, setComprobanteActivo] = useState<DatosComprobantePago | null>(null);
@@ -1175,6 +1177,24 @@ export function AdminCartera({ onCerrar, vencida = false, esAdmin = false }: Pro
                           />
                         </>
                       )}
+                      {(p.cambiosFoto ?? []).map((c) => (
+                        <div key={c.id} style={{ marginTop: 4, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <small className="t-tenue">
+                            Foto cambiada por {c.usuarioNombre} el {formatoFechaHora(new Date(c.fecha))}
+                          </small>
+                          {esAdmin && (
+                            <button
+                              type="button"
+                              className="boton-secundario"
+                              style={{ width: 'auto', padding: '2px 8px', fontSize: 12 }}
+                              disabled={fotoAnterior.cargando}
+                              onClick={() => fotoAnterior.ver(c.id)}
+                            >
+                              Ver foto anterior
+                            </button>
+                          )}
+                        </div>
+                      ))}
                       {!p.fotoComprobanteKey && p.metodoPago === 'transferencia' && (
                         <>
                           <label
@@ -1309,6 +1329,10 @@ export function AdminCartera({ onCerrar, vencida = false, esAdmin = false }: Pro
 
       {comprobanteActivo && (
         <ComprobantePagoModal datos={comprobanteActivo} onCerrar={() => setComprobanteActivo(null)} />
+      )}
+
+      {fotoAnterior.foto && (
+        <ModalFotoComprobante foto={fotoAnterior.foto} titulo="Foto anterior de la transferencia" onCerrar={fotoAnterior.cerrar} />
       )}
 
       {fotoComprobante.foto && (

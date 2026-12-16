@@ -6,9 +6,10 @@ import { CorteHistoricoModal } from './CorteHistoricoModal';
 
 interface Props {
   onCerrar: () => void;
+  esAdmin?: boolean;
 }
 
-export function AdminHistorialCortes({ onCerrar }: Props) {
+export function AdminHistorialCortes({ onCerrar, esAdmin = false }: Props) {
   const [cortes, setCortes] = useState<CorteHistorico[]>([]);
   const [cargando, setCargando] = useState(true);
   const [mensaje, setMensaje] = useState<string | null>(null);
@@ -204,7 +205,7 @@ export function AdminHistorialCortes({ onCerrar }: Props) {
       </div>
 
       {fechaAImprimir && (
-        <CorteHistoricoModal fecha={fechaAImprimir} onCerrar={() => setFechaAImprimir(null)} />
+        <CorteHistoricoModal esAdmin={esAdmin} fecha={fechaAImprimir} onCerrar={() => setFechaAImprimir(null)} />
       )}
     </div>
   );

@@ -3,6 +3,7 @@ import { formatoMoneda, formatoFecha, formatoFechaHora, etiquetaMetodoPago } fro
 import { obtenerComprobanteFotoDeposito, obtenerComprobanteFotoPago, type ResumenCorteDia, type GastoDetalleCorte } from './api';
 import { GastoDetalleModal } from './GastoDetalleModal';
 import { ModalFotoComprobante, useVerFotoComprobante } from './pagosCompartidos';
+import { BotonCambiarFotoPago } from './BotonCambiarFotoPago';
 import { VentaDetalleModal } from './VentaDetalleModal';
 import { CompraDetalleModal } from './CompraDetalleModal';
 
@@ -18,6 +19,8 @@ interface Props {
   // Corte de HOY ya guardado con el banco pendiente: lo que el admin va
   // escribiendo para completarlo, para ver banco y balanza en vivo.
   bancoPendienteEnVivo?: number | null;
+  // Si es administrador, junto a cada "Ver transferencia" aparece "Cambiar foto".
+  esAdmin?: boolean;
 }
 
 /**
@@ -145,7 +148,7 @@ function renderDetalleAgrupado<T>(grupos: GrupoDia<T>[], renderItem: (item: T) =
  * reimprimir un corte de un dia pasado desde el historico
  * (CorteHistoricoModal).
  */
-export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoBancoContadoEnVivo, bancoPendienteEnVivo }: Props) {
+export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoBancoContadoEnVivo, bancoPendienteEnVivo, esAdmin = false }: Props) {
   const [detalleAbierto, setDetalleAbierto] = useState<Record<string, boolean>>({});
   const toggleDetalle = (clave: string) =>
     setDetalleAbierto((prev) => ({ ...prev, [clave]: !prev[clave] }));
@@ -324,6 +327,12 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
             <div>Transferencia: {formatoMoneda(resumen.ventas.subtotalesPorMetodo.transferencia)}</div>
             <div>Crédito ({tituloPeriodo('sin abono hoy', 'sin abono en el período')}): {formatoMoneda(resumen.ventas.subtotalesPorMetodo.credito)}</div>
             <div>Kilos vendidos: {(resumen.ventas.kilosTotal ?? 0).toLocaleString('es-MX', { maximumFractionDigits: 3 })} kg</div>
+            {(resumen.ventas.kilosPorProducto ?? []).map((k) => (
+              <div key={k.productoId} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, paddingLeft: 10 }}>
+                <span>{k.nombre}</span>
+                <span>{k.kilos.toLocaleString('es-MX', { maximumFractionDigits: 3 })} kg</span>
+              </div>
+            ))}
           </div>
           <button type="button" className="boton-secundario" onClick={() => toggleDetalle('ventas')} style={{ width: 'auto', justifySelf: 'start' }}>
             {detalleAbierto.ventas ? 'Ocultar detalle' : `Ver detalle (${resumen.ventas.detalle.length})`}
@@ -363,8 +372,8 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
                       <div data-html2canvas-ignore="true" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
                         {(v.pagosTransferencia ?? []).map((pt, i, arr) =>
                           pt.tieneFoto ? (
+                            <span key={pt.id} style={{ display: 'inline-flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                             <button
-                              key={pt.id}
                               type="button"
                               className="boton-secundario"
                               style={{ width: 'auto', padding: '2px 8px', fontSize: 12 }}
@@ -376,6 +385,8 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
                             >
                               {arr.length > 1 ? `Ver transferencia ${i + 1}` : 'Ver transferencia'}
                             </button>
+                            {esAdmin && <BotonCambiarFotoPago compacto pagoId={pt.id} />}
+                            </span>
                           ) : (
                             <small key={pt.id} style={{ color: 'var(--peligro)' }}>Sin foto</small>
                           )
@@ -446,6 +457,12 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
                                 </button>
                               ) : (
                                 <small style={{ color: 'var(--peligro)' }}>Sin foto</small>
+                              )}
+                              {p.tieneFoto === true && esAdmin && (
+                                <>
+                                  {' '}
+                                  <BotonCambiarFotoPago compacto pagoId={p.id} />
+                                </>
                               )}
                             </span>
                           )}

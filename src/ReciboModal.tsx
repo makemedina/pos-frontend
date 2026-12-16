@@ -20,8 +20,11 @@ import {
   imprimirLineas,
 } from './impresionBluetooth';
 
+// Aviso opcional que viaja junto con los datos (App solo guarda y pasa el objeto).
+export type DatosReciboConAviso = DatosRecibo & { aviso?: string };
+
 interface Props {
-  datos: DatosRecibo;
+  datos: DatosReciboConAviso;
   onCerrar: () => void;
 }
 
@@ -142,6 +145,12 @@ export function ReciboModal({ datos, onCerrar }: Props) {
           <p className="titulo">Venta registrada</p>
           <button className="boton-cerrar" onClick={onCerrar} aria-label="Cerrar">✕</button>
         </div>
+
+        {datos.aviso && (
+          <div className="aviso-alerta" data-html2canvas-ignore="true" style={{ marginBottom: 12 }}>
+            {datos.aviso}
+          </div>
+        )}
 
         {mensaje && <div className="banner-mensaje" onClick={() => setMensaje(null)}>{mensaje}</div>}
 

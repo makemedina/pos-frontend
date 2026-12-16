@@ -7,11 +7,12 @@ import { ReporteCorte } from './ReporteCorte';
 interface Props {
   fecha: string; // yyyy-mm-dd
   onCerrar: () => void;
+  esAdmin?: boolean;
 }
 
 const ELEMENT_ID = 'corte-historico-reporte';
 
-export function CorteHistoricoModal({ fecha, onCerrar }: Props) {
+export function CorteHistoricoModal({ fecha, onCerrar, esAdmin = false }: Props) {
   const [resumen, setResumen] = useState<ResumenCorteDia | null>(null);
   const [cargando, setCargando] = useState(true);
   const [mensaje, setMensaje] = useState<string | null>(null);
@@ -122,7 +123,7 @@ export function CorteHistoricoModal({ fecha, onCerrar }: Props) {
         {cargando ? (
           <p>Cargando...</p>
         ) : !resumen ? null : (
-          <ReporteCorte resumen={resumen} elementId={ELEMENT_ID} />
+          <ReporteCorte resumen={resumen} elementId={ELEMENT_ID} esAdmin={esAdmin} />
         )}
       </div>
     </div>

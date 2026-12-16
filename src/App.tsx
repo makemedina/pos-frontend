@@ -981,7 +981,7 @@ export default function App() {
       );
     }
     if (pantallaActiva === 'historialCortes') {
-      return <AdminHistorialCortes onCerrar={() => abrirPantalla('corte')} />;
+      return <AdminHistorialCortes onCerrar={() => abrirPantalla('corte')} esAdmin={usuario.rolBase === 'administrador'} />;
     }
     if (pantallaActiva === 'configuracion') {
       return <AdminConfiguracion onCerrar={() => abrirPantalla('configuracionMenu')} onIrARecibo={() => abrirPantalla('configuracionRecibo')} />;

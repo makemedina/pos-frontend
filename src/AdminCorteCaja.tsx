@@ -470,6 +470,7 @@ export function AdminCorteCaja({ esAdmin, onCerrar, onVerHistorial }: Props) {
                 elementId="corte-reporte-cuerpo"
                 efectivoContadoEnVivo={Number(efectivoContado) || 0}
                 saldoBancoContadoEnVivo={saldoBancoContado.trim() === '' ? null : Number(saldoBancoContado)}
+                esAdmin={esAdmin}
                 bancoPendienteEnVivo={esAdmin && bancoPendiente.trim() !== '' ? Number(bancoPendiente) : null}
               />
             )}
