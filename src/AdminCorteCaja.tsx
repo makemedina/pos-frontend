@@ -29,6 +29,7 @@ export function AdminCorteCaja({ esAdmin, onCerrar, onVerHistorial }: Props) {
   // Paso 2 (solo admin): banco para completar un corte ya guardado.
   const [bancoPendiente, setBancoPendiente] = useState('');
   const [guardandoBanco, setGuardandoBanco] = useState(false);
+  const [guardando, setGuardando] = useState(false);
   // Paso 1 (corregir): modificar el conteo mientras no este completado.
   const [modificando, setModificando] = useState(false);
   const [efectivoEdit, setEfectivoEdit] = useState('');
@@ -39,7 +40,10 @@ export function AdminCorteCaja({ esAdmin, onCerrar, onVerHistorial }: Props) {
   const [fechaPersonalizada, setFechaPersonalizada] = useState(() => {
     const ayer = new Date();
     ayer.setDate(ayer.getDate() - 1);
-    return ayer.toISOString().slice(0, 10);
+    // fecha local (no UTC) para que en la tarde no salte al dia siguiente
+    const mes = String(ayer.getMonth() + 1).padStart(2, '0');
+    const dia = String(ayer.getDate()).padStart(2, '0');
+    return `${ayer.getFullYear()}-${mes}-${dia}`;
   });
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [resumen, setResumen] = useState<ResumenCorteDia | null>(null);
@@ -54,6 +58,9 @@ export function AdminCorteCaja({ esAdmin, onCerrar, onVerHistorial }: Props) {
 
   async function cargarResumen() {
     setCargando(true);
+    // el resumen cambio: la imagen y el PDF generados ya quedaron viejos
+    setImagenBlob(null);
+    setPdfBlob(null);
     try {
       const data = await obtenerCorteDelDia();
       setResumen(data);
@@ -70,6 +77,7 @@ export function AdminCorteCaja({ esAdmin, onCerrar, onVerHistorial }: Props) {
       setMensaje('Si el efectivo no cuadra, escribe en la observación por qué.');
       return;
     }
+    setGuardando(true);
     try {
       await guardarCorte(
         Number(efectivoContado),
@@ -92,6 +100,8 @@ export function AdminCorteCaja({ esAdmin, onCerrar, onVerHistorial }: Props) {
       } else {
         setMensaje(err.error || 'No se pudo guardar el corte');
       }
+    } finally {
+      setGuardando(false);
     }
   }
 
@@ -279,13 +289,13 @@ export function AdminCorteCaja({ esAdmin, onCerrar, onVerHistorial }: Props) {
                           {corte.efectivoCuadra === false && <div className="texto-alerta">⚠ Reportó que el efectivo no cuadra</div>}
                           {corte.observacion && <div className="t-tenue-13" style={{ whiteSpace: 'pre-wrap' }}>{corte.observacion}</div>}
                           {!completado && (
-                            <button type="button" className="boton-secundario" onClick={empezarModificacion}>
+                            <button type="button" className="boton-secundario" onClick={empezarModificacion} data-html2canvas-ignore="true">
                               Modificar conteo
                             </button>
                           )}
                         </>
                       ) : (
-                        <form onSubmit={guardarModificacion} className="grid-gap-05">
+                        <form onSubmit={guardarModificacion} data-html2canvas-ignore="true" className="grid-gap-05">
                           <span style={{ fontSize: 12, color: 'var(--ios-secondary-label)' }}>
                             Efectivo que debe haber: <strong>{formatoMoneda(esperadoParaEditar)}</strong>
                           </span>
@@ -331,7 +341,7 @@ export function AdminCorteCaja({ esAdmin, onCerrar, onVerHistorial }: Props) {
                         )}
                       </div>
                     ) : esAdmin ? (
-                      <form onSubmit={completarCorteDelDia} className="tarjeta-grid-05" style={{ background: 'var(--advertencia-fondo-suave)' }}>
+                      <form onSubmit={completarCorteDelDia} data-html2canvas-ignore="true" className="tarjeta-grid-05" style={{ background: 'var(--advertencia-fondo-suave)' }}>
                         <strong>Paso 2 · Revisar y completar el corte</strong>
                         <span className="t-tenue-13">
                           Revisa el reporte de abajo. Al completar el corte, el vendedor ya no podrá modificar su conteo.
@@ -363,7 +373,7 @@ export function AdminCorteCaja({ esAdmin, onCerrar, onVerHistorial }: Props) {
                 );
               })()
             ) : (
-              <form onSubmit={handleSubmit} className="tarjeta-grid-075">
+              <form onSubmit={handleSubmit} data-html2canvas-ignore="true" className="tarjeta-grid-075">
                 <h3>Paso 1 · Efectivo</h3>
                 {resumen && (
                   <p style={{ margin: 0 }}>
@@ -432,7 +442,7 @@ export function AdminCorteCaja({ esAdmin, onCerrar, onVerHistorial }: Props) {
                   </div>
                 )}
 
-                <button type="submit">Guardar corte</button>
+                <button type="submit" disabled={guardando}>{guardando ? 'Guardando...' : 'Guardar corte'}</button>
               </form>
             )}
 

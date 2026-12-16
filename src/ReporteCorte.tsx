@@ -287,7 +287,7 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
           </div>
         )}
         {veredictoBalanza && (
-          <div className="fila-entre-centro">
+          <div className="fila-entre-centro" data-html2canvas-ignore="true">
             <span>Negocio en general (balanza)</span>
             <strong style={{ color: veredictoBalanza.color }}>{veredictoBalanza.texto}</strong>
           </div>
@@ -692,14 +692,14 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
             Banco que debería haber (según el sistema): {formatoMoneda(bancoEsperado)}
           </div>
           <div>
-            Banco que se está reportando (lo que vas escribiendo): <strong>{formatoMoneda(bancoUsado)}</strong>
+            Banco que se está reportando{(!yaGuardado || bancoPendienteCapturando) && ' (lo que vas escribiendo)'}: <strong>{formatoMoneda(bancoUsado)}</strong>
           </div>
           <div style={{ fontWeight: 600, color: veredictoBanco!.color }}>{veredictoBanco!.texto}</div>
         </div>
       )}
 
       {tieneUtilidad && (
-        <div style={{ display: 'grid', gap: '0.5rem', border: 'none', boxShadow: 'var(--sombra-tarjeta)', padding: '1rem', borderRadius: 14, background: 'var(--advertencia-fondo-suave)' }}>
+        <div data-html2canvas-ignore="true" style={{ display: 'grid', gap: '0.5rem', border: 'none', boxShadow: 'var(--sombra-tarjeta)', padding: '1rem', borderRadius: 14, background: 'var(--advertencia-fondo-suave)' }}>
           <h3>Qué tan bien le fue al negocio (solo administración)</h3>
           <div>{tituloPeriodo('Ganancia de lo vendido hoy', 'Ganancia de lo vendido en el período')}: <strong>{formatoMoneda(yaGuardado ? yaGuardado.utilidadDia : resumen.utilidadDia!)}</strong></div>
           {muestraBalanza && (<>
@@ -742,13 +742,14 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
             </div>
           )}
           </>)}
+        </div>
+      )}
 
-          {yaGuardado?.observacion && (
-            <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid var(--borde-suave)' }}>
-              <strong className="fs-13">Observación</strong>
-              <p style={{ fontSize: 13, margin: '4px 0 0', whiteSpace: 'pre-wrap' }}>{yaGuardado.observacion}</p>
-            </div>
-          )}
+      {/* la observacion va aparte para que si salga en la imagen (la tarjeta de utilidad no sale) */}
+      {tieneUtilidad && yaGuardado?.observacion && (
+        <div className="tarjeta-grid-05">
+          <h3>Observación</h3>
+          <p style={{ fontSize: 13, margin: 0, whiteSpace: 'pre-wrap' }}>{yaGuardado.observacion}</p>
         </div>
       )}
 
