@@ -28,6 +28,7 @@ import {
   obtenerComprobantePagoPorGrupo,
   obtenerComprobanteFotoPago,
   subirComprobantePagoVenta,
+  cambiarComprobantePagoVenta,
   type ClienteCartera,
   type NotaCartera,
   type PagoNota,
@@ -38,6 +39,8 @@ interface Props {
   onCerrar: () => void;
   // Cartera vencida: misma pantalla, pero solo notas de +1 año o saldo heredado.
   vencida?: boolean;
+  // Solo el administrador puede cambiar la foto de una transferencia.
+  esAdmin?: boolean;
 }
 
 type Nivel = 'clientes' | 'notas' | 'pagos' | 'historialPagos';
@@ -45,7 +48,7 @@ type Nivel = 'clientes' | 'notas' | 'pagos' | 'historialPagos';
 const ELEMENT_ID_REPORTE_CARTERA = 'cartera-reporte';
 const ELEMENT_ID_REPORTE_NOTAS_CLIENTE = 'cartera-notas-cliente-reporte';
 
-export function AdminCartera({ onCerrar, vencida = false }: Props) {
+export function AdminCartera({ onCerrar, vencida = false, esAdmin = false }: Props) {
   // Cada modo muestra solo sus notas: Cartera las vigentes (y pagadas) y
   // Cartera vencida solo las vencidas (ver whereNotaVencida en el backend).
   async function notasDelCliente(clienteId: string, incluirPagadas: boolean) {
@@ -406,6 +409,22 @@ export function AdminCartera({ onCerrar, vencida = false }: Props) {
       setMensaje('Foto de la transferencia guardada.');
     } catch (err: any) {
       setMensaje(err?.error || 'No se pudo guardar la foto de la transferencia.');
+    } finally {
+      setSubiendoFotoPagoId(null);
+    }
+  }
+
+  // Reemplaza la foto de un pago que ya la tenia (solo administrador).
+  async function cambiarFotoDePago(pagoId: string, archivo: File) {
+    if (!window.confirm('¿Cambiar la foto de esta transferencia? La foto anterior se reemplaza.')) return;
+    setSubiendoFotoPagoId(pagoId);
+    setMensaje(null);
+    try {
+      await cambiarComprobantePagoVenta(pagoId, archivo);
+      if (notaElegida) setPagos(await obtenerPagosDeNota(notaElegida.id));
+      setMensaje('Foto de la transferencia cambiada.');
+    } catch (err: any) {
+      setMensaje(err?.error || err?.message || 'No se pudo cambiar la foto de la transferencia.');
     } finally {
       setSubiendoFotoPagoId(null);
     }
@@ -1131,6 +1150,30 @@ export function AdminCartera({ onCerrar, vencida = false }: Props) {
                         >
                           <Icono nombre="camara" size={16} /> Ver foto de la transferencia
                         </button>
+                      )}
+                      {esAdmin && p.fotoComprobanteKey && !p.cancelado && (
+                        <>
+                          <label
+                            htmlFor={`cambiar-foto-${p.id}`}
+                            className="boton-secundario"
+                            style={{ marginTop: 6, width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, cursor: 'pointer', opacity: subiendoFotoPagoId ? 0.6 : 1 }}
+                          >
+                            <Icono nombre="camara" size={16} />{' '}
+                            {subiendoFotoPagoId === p.id ? 'Cambiando foto...' : 'Cambiar foto'}
+                          </label>
+                          <input
+                            id={`cambiar-foto-${p.id}`}
+                            type="file"
+                            accept="image/*"
+                            disabled={!!subiendoFotoPagoId}
+                            onChange={(e) => {
+                              const archivo = e.target.files?.[0];
+                              e.target.value = '';
+                              if (archivo) cambiarFotoDePago(p.id, archivo);
+                            }}
+                            style={{ position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }}
+                          />
+                        </>
                       )}
                       {!p.fotoComprobanteKey && p.metodoPago === 'transferencia' && (
                         <>

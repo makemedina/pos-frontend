@@ -2674,6 +2674,16 @@ export function subirComprobantePagoVenta(pagoId: string, foto: File) {
   return subirFotoA(`${API_URL}/ventas/pagos/${pagoId}/comprobante`, foto);
 }
 
+// Cambiar la foto de un pago que ya la tiene (solo administrador).
+export async function cambiarComprobantePagoVenta(pagoId: string, foto: File): Promise<{ actualizados: number }> {
+  const cuerpo = new FormData();
+  cuerpo.append('foto', foto);
+  const res = await fetch(`${API_URL}/ventas/pagos/${pagoId}/comprobante`, { method: 'PUT', headers: headerAuth(), body: cuerpo });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
+  return data;
+}
+
 export async function obtenerComprobanteFotoPagoCompra(pagoId: string): Promise<Blob> {
   const res = await fetch(`${API_URL}/compras/pagos/${pagoId}/comprobante`, { headers: headerAuth() });
   if (!res.ok) throw new Error('No se pudo cargar la foto del comprobante.');

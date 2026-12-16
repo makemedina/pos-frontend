@@ -898,10 +898,10 @@ export default function App() {
       return <PantallaCompra onCompletada={compraCompletada} onCerrar={() => abrirPantalla('proveedoresMenu')} />;
     }
     if (pantallaActiva === 'cartera') {
-      return <AdminCartera onCerrar={() => abrirPantalla('clientesMenu')} />;
+      return <AdminCartera esAdmin={usuario.rolBase === 'administrador'} onCerrar={() => abrirPantalla('clientesMenu')} />;
     }
     if (pantallaActiva === 'carteraVencida') {
-      return <AdminCartera key="vencida" vencida onCerrar={() => abrirPantalla('clientesMenu')} />;
+      return <AdminCartera key="vencida" vencida esAdmin={usuario.rolBase === 'administrador'} onCerrar={() => abrirPantalla('clientesMenu')} />;
     }
     if (pantallaActiva === 'notasAntiguas') {
       return <AdminNotasAntiguas onCerrar={() => abrirPantalla('clientesMenu')} />;
