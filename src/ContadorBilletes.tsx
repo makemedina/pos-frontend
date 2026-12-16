@@ -35,21 +35,28 @@ export function ContadorEfectivo({ onTotal }: Props) {
           onChange={(e) => cambiar(d.id, e.target.value)}
           aria-label={`Piezas de ${tipo} de ${d.etiqueta}`}
         />
-        <span className="t-tenue-12">{formatoMoneda(subtotalDenominacion(d, cantidades[d.id]))}</span>
+        <span className="t-tenue-12 contador-subtotal">{formatoMoneda(subtotalDenominacion(d, cantidades[d.id]))}</span>
       </div>
     ));
   }
 
   return (
     <div className="tarjeta-grid-05">
-      <strong>Billetes</strong>
-      <div className="contador-rejilla">{renglones('billete')}</div>
-      <strong>Monedas</strong>
-      <div className="contador-rejilla">{renglones('moneda')}</div>
-      <div className="fila-entre-centro">
-        <strong>Total contado: {formatoMoneda(totalContado(cantidades))}</strong>
-        <button type="button" className="boton-secundario" onClick={limpiar}>Limpiar</button>
+      <div className="contador-bloques">
+        <div className="contador-bloque">
+          <strong>Billetes</strong>
+          <div className="contador-lista">{renglones('billete')}</div>
+        </div>
+        <div className="contador-bloque">
+          <strong>Monedas</strong>
+          <div className="contador-lista">{renglones('moneda')}</div>
+        </div>
       </div>
+      <div className="contador-total">
+        <strong>Total contado</strong>
+        <span className="contador-total-monto">{formatoMoneda(totalContado(cantidades))}</span>
+      </div>
+      <button type="button" className="boton-secundario contador-limpiar" onClick={limpiar}>Limpiar</button>
     </div>
   );
 }

@@ -1982,7 +1982,14 @@ button.dash-detalle-fila:hover { background: var(--ios-secondary-system-backgrou
 .menu-movil-panel::-webkit-scrollbar-thumb { background: var(--ios-secondary-label, #999); border-radius: 3px; }
 
 /* Contador de billetes y monedas (corte de caja) */
-.contador-rejilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.4rem 0.75rem; }
-.contador-renglon { display: grid; grid-template-columns: 3.2rem 1fr 5rem; align-items: center; gap: 0.4rem; }
-.contador-renglon input { padding: 0.35rem 0.5rem; min-width: 0; }
-.contador-renglon .t-tenue-12 { text-align: right; }
+.contador-bloques { min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 1rem 1.5rem; }
+.contador-bloque { min-width: 0; display: grid; gap: 0.25rem; align-content: start; }
+.contador-lista { display: grid; }
+.contador-renglon { display: grid; grid-template-columns: 3.4rem 5rem minmax(0, 1fr); align-items: center; gap: 0.4rem; padding: 0.3rem 0; border-bottom: 1px solid var(--ios-separator); }
+.contador-renglon input { width: 100%; min-width: 0; box-sizing: border-box; padding: 0.35rem 0.5rem; text-align: center; font-size: 16px; font-weight: 600; appearance: textfield; -moz-appearance: textfield; }
+.contador-renglon input::-webkit-inner-spin-button,
+.contador-renglon input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.contador-subtotal { text-align: right; white-space: nowrap; }
+.contador-total { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.contador-total-monto { font-size: 20px; font-weight: 700; }
+.contador-limpiar { width: auto; justify-self: start; }
