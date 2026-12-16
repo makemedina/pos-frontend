@@ -8,6 +8,7 @@ import {
   type EstadoVehiculo,
   type EstadoServicio,
   type RegistroMantenimiento,
+  type ServicioCalendario,
   type TipoMantenimiento,
 } from './api';
 
@@ -15,45 +16,70 @@ interface Props {
   onCerrar: () => void;
 }
 
-const TEXTO_ESTADO: Record<EstadoServicio, { texto: string; color: string }> = {
-  vencido: { texto: 'Vencido', color: '#c0392b' },
-  proximo: { texto: 'Próximo servicio', color: '#d68910' },
+const COLOR_ESTADO: Record<EstadoServicio, { texto: string; color: string }> = {
+  critico: { texto: 'Vencido', color: '#c0392b' },
+  proximo: { texto: 'Próximo', color: '#d68910' },
   al_dia: { texto: 'Al día', color: '#1e8449' },
-  sin_programar: { texto: 'Sin programar', color: '#7f8c8d' },
+  sin_historial: { texto: 'Sin historial', color: '#7f8c8d' },
+};
+
+const NOMBRE_SERVICIO: Record<'menor' | 'mayor', string> = {
+  menor: 'Cambio de aceite y filtro',
+  mayor: 'Servicio mayor',
+};
+
+const ETIQUETA_TIPO: Record<TipoMantenimiento, string> = {
+  menor: 'Menor (aceite y filtro)',
+  mayor: 'Mayor',
+  correctivo: 'Correctivo (reparación)',
 };
 
 const hoyLocal = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD
-
-// Las fechas vienen como ISO; se muestran como dd/mm/aaaa sin cambiar el dia por zona horaria.
 const fechaCorta = (iso: string | null) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '');
+const km = (n: number | null | undefined) => (n == null ? '—' : `${n.toLocaleString('es-MX')} km`);
 
-const formatoKm = (n: number | null | undefined) => (n == null ? '—' : `${n.toLocaleString('es-MX')} km`);
+// Lo que falta (o lo que ya se paso) para un servicio, en una linea.
+function lineaServicio(s: ServicioCalendario) {
+  const color = COLOR_ESTADO[s.estado].color;
+  let detalle: string;
+  if (s.estado === 'sin_historial') {
+    detalle = `sin historial: registra el último servicio (próximo sugerido a ${km(s.proximoKm)})`;
+  } else if (s.restanteKm <= 0) {
+    detalle = `pasado por ${km(-s.restanteKm)} · debía ser a ${km(s.proximoKm)}`;
+  } else {
+    detalle = `faltan ${km(s.restanteKm)} · a los ${km(s.proximoKm)}`;
+  }
+  return (
+    <div className="t-tenue-12">
+      {NOMBRE_SERVICIO[s.tipo]}: <span style={{ color, fontWeight: 600 }}>{COLOR_ESTADO[s.estado].texto}</span> · {detalle}
+    </div>
+  );
+}
 
-// Mantenimiento de la flotilla de reparto: estado de cada vehiculo, historial
-// y registro de servicios. Cualquier usuario registra; el costo se oculta a
-// quien no puede ver costos (lo quita el servidor).
+// Mantenimiento de la flotilla: calendario de servicios por kilometraje
+// (menor cada 5,000 km, mayor cada 15,000 km), alertas y registro de servicios.
 export function AdminMantenimientoAutomoviles({ onCerrar }: Props) {
   const [vehiculos, setVehiculos] = useState<EstadoVehiculo[]>([]);
   const [cargando, setCargando] = useState(true);
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
 
-  const [seleccionado, setSeleccionado] = useState<EstadoVehiculo | null>(null);
+  const [seleccionadoId, setSeleccionadoId] = useState<string | null>(null);
   const [historial, setHistorial] = useState<RegistroMantenimiento[]>([]);
   const [mostrarFormulario, setMostrarFormulario] = useState(false);
   const [kmNuevo, setKmNuevo] = useState('');
 
-  const [tipo, setTipo] = useState<TipoMantenimiento>('preventivo');
+  const [tipo, setTipo] = useState<TipoMantenimiento>('menor');
   const [fecha, setFecha] = useState(hoyLocal());
   const [descripcion, setDescripcion] = useState('');
-  const [km, setKm] = useState('');
+  const [kmServicio, setKmServicio] = useState('');
   const [costo, setCosto] = useState('');
   const [proveedor, setProveedor] = useState('');
-  const [proximoKm, setProximoKm] = useState('');
-  const [proximaFecha, setProximaFecha] = useState('');
+
+  const seleccionado = vehiculos.find((v) => v.id === seleccionadoId) ?? null;
+  const alertas = vehiculos.filter((v) => v.estado === 'critico' || v.estado === 'proximo');
 
   async function cargarResumen() {
-    setCargando(true);
     try {
       setVehiculos(await resumenMantenimiento());
     } catch (err: any) {
@@ -63,37 +89,38 @@ export function AdminMantenimientoAutomoviles({ onCerrar }: Props) {
     }
   }
 
-  async function abrirVehiculo(v: EstadoVehiculo) {
-    setSeleccionado(v);
-    setMostrarFormulario(false);
-    setKmNuevo('');
-    setMensaje(null);
-    try {
-      setHistorial(await listarMantenimientosAutomovil(v.id));
-    } catch (err: any) {
-      setMensaje(err?.message || 'No se pudo cargar el historial.');
-    }
-  }
-
   useEffect(() => {
     cargarResumen();
   }, []);
 
-  function limpiarFormulario() {
-    setTipo('preventivo');
-    setFecha(hoyLocal());
-    setDescripcion('');
-    setKm('');
-    setCosto('');
-    setProveedor('');
-    setProximoKm('');
-    setProximaFecha('');
+  useEffect(() => {
+    if (!seleccionadoId) return;
+    setHistorial([]);
+    listarMantenimientosAutomovil(seleccionadoId)
+      .then(setHistorial)
+      .catch((err: any) => setMensaje(err?.message || 'No se pudo cargar el historial.'));
+  }, [seleccionadoId]);
+
+  function abrir(id: string) {
+    setSeleccionadoId(id);
+    setMostrarFormulario(false);
+    setKmNuevo('');
+    setMensaje(null);
   }
 
-  async function guardarMantenimiento() {
+  function limpiarFormulario() {
+    setTipo('menor');
+    setFecha(hoyLocal());
+    setDescripcion('');
+    setKmServicio('');
+    setCosto('');
+    setProveedor('');
+  }
+
+  async function guardarServicio() {
     if (!seleccionado) return;
-    if (!descripcion.trim()) {
-      setMensaje('Describe el servicio realizado.');
+    if (tipo !== 'correctivo' && !kmServicio) {
+      setMensaje('Escribe el kilometraje al que se hizo el servicio: sin eso no se puede calcular el siguiente.');
       return;
     }
     setGuardando(true);
@@ -103,24 +130,18 @@ export function AdminMantenimientoAutomoviles({ onCerrar }: Props) {
         automovilId: seleccionado.id,
         fecha,
         tipo,
-        descripcion: descripcion.trim(),
-        kilometraje: km ? Number(km) : null,
+        descripcion: descripcion.trim() || (tipo === 'menor' ? NOMBRE_SERVICIO.menor : tipo === 'mayor' ? NOMBRE_SERVICIO.mayor : 'Reparación'),
+        kilometraje: kmServicio ? Number(kmServicio) : null,
         costo: costo ? Number(costo) : null,
         proveedor: proveedor.trim() || undefined,
-        proximoKilometraje: proximoKm ? Number(proximoKm) : null,
-        proximaFecha: proximaFecha || null,
       });
       limpiarFormulario();
       setMostrarFormulario(false);
-      setMensaje('Mantenimiento registrado.');
+      setMensaje('Servicio registrado.');
       await cargarResumen();
-      const actualizado = (await resumenMantenimiento()).find((v) => v.id === seleccionado.id) ?? null;
-      if (actualizado) {
-        setSeleccionado(actualizado);
-        setHistorial(await listarMantenimientosAutomovil(actualizado.id));
-      }
+      setHistorial(await listarMantenimientosAutomovil(seleccionado.id));
     } catch (err: any) {
-      setMensaje(err?.message || 'No se pudo registrar el mantenimiento.');
+      setMensaje(err?.message || 'No se pudo registrar el servicio.');
     } finally {
       setGuardando(false);
     }
@@ -135,8 +156,6 @@ export function AdminMantenimientoAutomoviles({ onCerrar }: Props) {
       setKmNuevo('');
       setMensaje('Kilometraje actualizado.');
       await cargarResumen();
-      const actualizado = (await resumenMantenimiento()).find((v) => v.id === seleccionado.id) ?? null;
-      setSeleccionado(actualizado);
     } catch (err: any) {
       setMensaje(err?.message || 'No se pudo actualizar el kilometraje.');
     } finally {
@@ -145,19 +164,20 @@ export function AdminMantenimientoAutomoviles({ onCerrar }: Props) {
   }
 
   if (seleccionado) {
-    const estado = TEXTO_ESTADO[seleccionado.estado];
+    const estado = COLOR_ESTADO[seleccionado.estado];
     return (
       <div className="pantalla-centrada pantalla-arriba">
         <div className="contenido-pantalla contenido-760">
           <div className="fila-entre-centro">
             <h2>{seleccionado.nombre}</h2>
-            <button onClick={() => setSeleccionado(null)}>Volver</button>
+            <button onClick={() => setSeleccionadoId(null)}>Volver</button>
           </div>
           <p className="t-tenue">
             {seleccionado.placas ? `Placas ${seleccionado.placas} · ` : ''}
-            {formatoKm(seleccionado.kilometraje)} ·{' '}
-            <strong style={{ color: estado.color }}>{estado.texto}</strong>
+            {km(seleccionado.kilometraje)} · <strong style={{ color: estado.color }}>{estado.texto}</strong>
           </p>
+          {lineaServicio(seleccionado.menor)}
+          {lineaServicio(seleccionado.mayor)}
 
           {mensaje && <div className="banner-mensaje" onClick={() => setMensaje(null)}>{mensaje}</div>}
 
@@ -188,25 +208,26 @@ export function AdminMantenimientoAutomoviles({ onCerrar }: Props) {
             <div className="tarjeta-grid-075 grid-gap-8">
               <label className="etiqueta">Tipo de servicio</label>
               <select value={tipo} onChange={(e) => setTipo(e.target.value as TipoMantenimiento)}>
-                <option value="preventivo">Preventivo (cambio de aceite, frenos, llantas…)</option>
-                <option value="correctivo">Correctivo (reparación de una falla)</option>
+                <option value="menor">Menor: cambio de aceite y filtro (cada 5,000 km)</option>
+                <option value="mayor">Mayor: servicio completo (cada 15,000 km)</option>
+                <option value="correctivo">Correctivo: reparación de una falla</option>
               </select>
               <label className="etiqueta">Fecha</label>
               <input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
-              <label className="etiqueta">Qué se hizo</label>
-              <input value={descripcion} onChange={(e) => setDescripcion(e.target.value)} placeholder="Ej. Cambio de aceite y filtro" />
-              <label className="etiqueta">Kilometraje al momento del servicio</label>
-              <input type="number" inputMode="numeric" value={km} onChange={(e) => setKm(e.target.value)} />
+              <label className="etiqueta">Kilometraje al momento del servicio {tipo !== 'correctivo' && '(obligatorio)'}</label>
+              <input type="number" inputMode="numeric" value={kmServicio} onChange={(e) => setKmServicio(e.target.value)} />
+              <label className="etiqueta">Qué se hizo (opcional)</label>
+              <input
+                value={descripcion}
+                onChange={(e) => setDescripcion(e.target.value)}
+                placeholder={tipo === 'menor' ? NOMBRE_SERVICIO.menor : tipo === 'mayor' ? NOMBRE_SERVICIO.mayor : 'Ej. Cambio de balatas'}
+              />
               <label className="etiqueta">Costo (opcional)</label>
               <input type="number" inputMode="decimal" value={costo} onChange={(e) => setCosto(e.target.value)} />
               <label className="etiqueta">Taller o proveedor (opcional)</label>
               <input value={proveedor} onChange={(e) => setProveedor(e.target.value)} />
-              <label className="etiqueta">Próximo servicio a los km (opcional)</label>
-              <input type="number" inputMode="numeric" value={proximoKm} onChange={(e) => setProximoKm(e.target.value)} />
-              <label className="etiqueta">Próximo servicio en fecha (opcional)</label>
-              <input type="date" value={proximaFecha} onChange={(e) => setProximaFecha(e.target.value)} />
               <div className="fila-gap-8">
-                <button type="button" disabled={guardando} onClick={guardarMantenimiento}>
+                <button type="button" disabled={guardando} onClick={guardarServicio}>
                   Guardar servicio
                 </button>
                 <button type="button" onClick={() => setMostrarFormulario(false)}>Cancelar</button>
@@ -215,18 +236,16 @@ export function AdminMantenimientoAutomoviles({ onCerrar }: Props) {
           )}
 
           <h3>Historial</h3>
-          {historial.length === 0 && <p className="t-tenue">Este vehículo no tiene servicios registrados.</p>}
+          {historial.length === 0 && <p className="t-tenue">Sin servicios registrados.</p>}
           {historial.map((r) => (
             <div key={r.id} className="tarjeta-grid-075" style={{ padding: '8px 0', borderTop: '1px solid var(--ios-separator)' }}>
               <div>
-                <strong>{fechaCorta(r.fecha)}</strong> · {r.tipo === 'correctivo' ? 'Correctivo' : 'Preventivo'} · {r.descripcion}
+                <strong>{fechaCorta(r.fecha)}</strong> · {ETIQUETA_TIPO[r.tipo]} · {r.descripcion}
               </div>
               <div className="t-tenue-12">
-                {formatoKm(r.kilometraje)}
+                {km(r.kilometraje)}
                 {r.proveedor ? ` · ${r.proveedor}` : ''}
                 {r.costo !== undefined ? ` · $${Number(r.costo).toFixed(2)}` : ''}
-                {r.proximoKilometraje != null ? ` · próximo a ${formatoKm(r.proximoKilometraje)}` : ''}
-                {r.proximaFecha ? ` · próximo el ${fechaCorta(r.proximaFecha)}` : ''}
                 {r.registradoPor ? ` · ${r.registradoPor.nombre}` : ''}
               </div>
             </div>
@@ -244,23 +263,36 @@ export function AdminMantenimientoAutomoviles({ onCerrar }: Props) {
           <button onClick={onCerrar}>Cerrar</button>
         </div>
         <p className="t-tenue">
-          Estado de cada vehículo de reparto. Toca uno para ver su historial o registrar un servicio.
+          Servicio menor (aceite y filtro) cada 5,000 km y mayor cada 15,000 km. Aviso 500 km antes; después,
+          alerta de vencido.
         </p>
 
         {mensaje && <div className="banner-mensaje" onClick={() => setMensaje(null)}>{mensaje}</div>}
+
+        {alertas.length > 0 && (
+          <div className="tarjeta-grid-075" style={{ borderLeft: '4px solid #c0392b' }}>
+            <strong>Atención</strong>
+            {alertas.map((v) => (
+              <div key={v.id} className="t-tenue-12">
+                {v.nombre}:                 {[v.menor, v.mayor].filter((s) => s.estado === 'critico' || s.estado === 'proximo').map((s) => `${NOMBRE_SERVICIO[s.tipo]} (${s.estado === 'critico' ? 'vencido' : 'próximo'})`).join(' · ')}
+              </div>
+            ))}
+          </div>
+        )}
+
         {cargando && <p className="t-tenue">Cargando...</p>}
         {!cargando && vehiculos.length === 0 && (
           <p className="t-tenue">No hay vehículos activos. Agrégalos en Configuración &gt; Categorías y automóviles.</p>
         )}
 
         {vehiculos.map((v) => {
-          const estado = TEXTO_ESTADO[v.estado];
+          const estado = COLOR_ESTADO[v.estado];
           return (
             <button
               key={v.id}
               type="button"
               className="boton-secundario"
-              onClick={() => abrirVehiculo(v)}
+              onClick={() => abrir(v.id)}
               style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', textAlign: 'left', marginTop: 8 }}
             >
               <div className="icono-menu" style={{ background: estado.color, width: 36, height: 36, minWidth: 36, borderRadius: 10 }}>
@@ -270,13 +302,10 @@ export function AdminMantenimientoAutomoviles({ onCerrar }: Props) {
                 <strong>{v.nombre}</strong>
                 {v.placas && <small className="t-tenue"> ({v.placas})</small>}
                 <div className="t-tenue-12">
-                  {formatoKm(v.kilometraje)} · <span style={{ color: estado.color, fontWeight: 600 }}>{estado.texto}</span>
+                  {km(v.kilometraje)} · <span style={{ color: estado.color, fontWeight: 600 }}>{estado.texto}</span>
                 </div>
-                {v.ultimoServicio && (
-                  <div className="t-tenue-12">
-                    Último: {fechaCorta(v.ultimoServicio.fecha)} · {v.ultimoServicio.descripcion}
-                  </div>
-                )}
+                {lineaServicio(v.menor)}
+                {lineaServicio(v.mayor)}
               </div>
             </button>
           );

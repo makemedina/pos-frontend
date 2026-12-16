@@ -21,6 +21,7 @@ import {
   cancelarGasto,
 } from './api';
 import { exportarAExcel, numeroSemana } from './exportarExcel';
+import { CampoFoto } from './CampoFoto';
 import { DEPARTAMENTOS, ESTILO_DEPARTAMENTO } from './categoriasGasto';
 
 type Gasto = GastoHistorial;
@@ -40,8 +41,8 @@ const METODOS_PAGO: { valor: string; titulo: string; descripcion: string; icono:
 
 // Pasos del registro de un gasto, en orden.
 // 'automovil' solo aparece si la subcategoria lo pide (ver usoAutomovil).
-type PasoRegistro = 'categoria' | 'subcategoria' | 'automovil' | 'importe' | 'concepto' | 'metodo' | 'comprobante';
-const PASOS: PasoRegistro[] = ['categoria', 'subcategoria', 'automovil', 'importe', 'concepto', 'metodo', 'comprobante'];
+type PasoRegistro = 'categoria' | 'subcategoria' | 'automovil' | 'kilometraje' | 'importe' | 'concepto' | 'metodo' | 'comprobante';
+const PASOS: PasoRegistro[] = ['categoria', 'subcategoria', 'automovil', 'kilometraje', 'importe', 'concepto', 'metodo', 'comprobante'];
 
 function nombreMetodo(valor: string) {
   return METODOS_PAGO.find((m) => m.valor === valor)?.titulo ?? valor;
@@ -80,6 +81,9 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
   // gasto -- a cualquier otro usuario el backend le ignora este campo.
   const [fecha, setFecha] = useState(() => formatDateInput(new Date()));
   const [fotoComprobante, setFotoComprobante] = useState<File | null>(null);
+  // Gasolina (subcategoria con exigeKilometraje): odometro y foto del odometro.
+  const [kilometrajeInput, setKilometrajeInput] = useState('');
+  const [fotoKilometraje, setFotoKilometraje] = useState<File | null>(null);
   const [previaFoto, setPreviaFoto] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [mensaje, setMensaje] = useState<string | null>(null);
@@ -327,6 +331,18 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
     });
   }
 
+  // Kilometraje y foto del odometro al cargar gasolina. Mismo criterio que el servidor.
+  function validarKilometrajeCaptura(km: string, auto: Automovil | undefined, foto: File | null): string | null {
+    if (km.trim() === '') return 'Escribe el kilometraje que marca el odómetro.';
+    const n = Number(km);
+    if (!Number.isInteger(n) || n < 0) return 'El kilometraje debe ser un número entero.';
+    if (auto && n < auto.kilometraje) {
+      return `El kilometraje no puede ser menor al último registrado (${auto.kilometraje.toLocaleString('es-MX')} km).`;
+    }
+    if (!foto) return 'Toma o sube la foto del odómetro.';
+    return null;
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!categoriaId) {
@@ -341,6 +357,13 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
       setMensaje('Sube una foto del comprobante antes de guardar.');
       return;
     }
+    if (categoriaElegida?.exigeKilometraje) {
+      const errorKm = validarKilometrajeCaptura(kilometrajeInput, automovilElegido, fotoKilometraje);
+      if (errorKm) {
+        setMensaje(errorKm);
+        return;
+      }
+    }
     setGuardando(true);
     try {
       const cuerpo = new FormData();
@@ -352,6 +375,10 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
       cuerpo.append('metodoPago', metodoPago);
       if (esAdmin) cuerpo.append('fecha', fecha);
       cuerpo.append('foto', fotoComprobante);
+      if (categoriaElegida?.exigeKilometraje) {
+        cuerpo.append('kilometraje', kilometrajeInput);
+        if (fotoKilometraje) cuerpo.append('fotoKilometraje', fotoKilometraje);
+      }
 
       // Sin Content-Type manual: el navegador lo pone solo (con el boundary
       // correcto) al mandar un FormData con multipart/form-data.
@@ -370,6 +397,8 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
       if (previaFoto) URL.revokeObjectURL(previaFoto);
       setFotoComprobante(null);
       setPreviaFoto(null);
+      setKilometrajeInput('');
+      setFotoKilometraje(null);
       cargarHistorial();
       cargarProveedoresUsados();
     } catch (err: any) {
@@ -384,6 +413,8 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
     setDepartamento('');
     setCategoriaId('');
     setAutomovilId('');
+    setKilometrajeInput('');
+    setFotoKilometraje(null);
     setConcepto('');
     setMonto('');
     setMetodoPago('efectivo');
@@ -473,7 +504,9 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
   // Las subcategorias ocultas (activa = false) no se ofrecen para gastos nuevos.
   const subcategorias = categorias.filter((c) => c.departamento === departamento && c.activa !== false);
   const usoAuto = categoriaElegida?.usoAutomovil ?? 'no';
-  const pasosActivos = PASOS.filter((p) => p !== 'automovil' || usoAuto !== 'no');
+  const pasosActivos = PASOS.filter(
+    (p) => (p !== 'automovil' || usoAuto !== 'no') && (p !== 'kilometraje' || !!categoriaElegida?.exigeKilometraje)
+  );
   const numeroPaso = pasosActivos.indexOf(paso) + 1;
   const automovilesActivos = automoviles.filter((a) => a.activo);
   const automovilElegido = automoviles.find((a) => a.id === automovilId);
@@ -602,6 +635,7 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
               <div className="t-tenue-12" style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 12px' }}>
                 <span><strong>{departamento}</strong>{categoriaElegida && paso !== 'subcategoria' ? ` › ${categoriaElegida.nombre}` : ''}</span>
                 {automovilElegido && PASOS.indexOf(paso) > PASOS.indexOf('automovil') && <span>{nombreAutomovil(automovilElegido)}</span>}
+                {kilometrajeInput && PASOS.indexOf(paso) > PASOS.indexOf('kilometraje') && <span>{kilometrajeInput} km</span>}
                 {monto && PASOS.indexOf(paso) > PASOS.indexOf('importe') && <span>{formatoMoneda(Number(monto))}</span>}
                 {concepto && PASOS.indexOf(paso) > PASOS.indexOf('concepto') && <span>{concepto}</span>}
                 {paso === 'comprobante' && <span>{nombreMetodo(metodoPago)}</span>}
@@ -688,7 +722,7 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
                       className="resultado-cliente"
                       onClick={() => {
                         setAutomovilId(a.id);
-                        setPaso('importe');
+                        setPaso(categoriaElegida?.exigeKilometraje ? 'kilometraje' : 'importe');
                       }}
                     >
                       <strong>{a.nombre}</strong>
@@ -702,7 +736,7 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
                       className="resultado-cliente"
                       onClick={() => {
                         setAutomovilId('');
-                        setPaso('importe');
+                        setPaso(categoriaElegida?.exigeKilometraje ? 'kilometraje' : 'importe');
                       }}
                     >
                       <span className="t-tenue">No es de un vehículo</span>
@@ -718,6 +752,45 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
                   </p>
                 )}
               </>
+            )}
+
+            {paso === 'kilometraje' && (
+              <form
+                className="grid-gap-8"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const error = validarKilometrajeCaptura(kilometrajeInput, automovilElegido, fotoKilometraje);
+                  if (error) {
+                    setMensaje(error);
+                    return;
+                  }
+                  setMensaje(null);
+                  setPaso('importe');
+                }}
+              >
+                <h3>¿Cuántos kilómetros marca el odómetro?</h3>
+                {automovilElegido && (
+                  <p className="t-tenue">
+                    {nombreAutomovil(automovilElegido)} · último registrado: {automovilElegido.kilometraje.toLocaleString('es-MX')} km
+                  </p>
+                )}
+                <input
+                  autoFocus
+                  type="number"
+                  inputMode="numeric"
+                  min={automovilElegido?.kilometraje ?? 0}
+                  value={kilometrajeInput}
+                  onChange={(e) => setKilometrajeInput(e.target.value)}
+                  placeholder="Ej. 45210"
+                />
+                <CampoFoto
+                  id="foto-kilometraje-gasto"
+                  etiqueta="Foto del odómetro (obligatoria)"
+                  archivo={fotoKilometraje}
+                  onCambio={setFotoKilometraje}
+                />
+                <button type="submit">Siguiente</button>
+              </form>
             )}
 
             {paso === 'importe' && (

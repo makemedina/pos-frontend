@@ -1980,6 +1980,8 @@ export interface CategoriaGasto {
   activa?: boolean;
   // Si al registrar un gasto en esta subcategoria se pide el automovil.
   usoAutomovil?: UsoAutomovil;
+  // Si al registrar un gasto hay que pedir kilometraje y foto del odometro (ej. Gasolina).
+  exigeKilometraje?: boolean;
   _count?: { gastos: number };
 }
 
@@ -1988,6 +1990,7 @@ export interface Automovil {
   nombre: string;
   placas: string | null;
   activo: boolean;
+  kilometraje: number;
   _count?: { gastos: number };
 }
 
@@ -2023,8 +2026,16 @@ export async function actualizarAutomovil(
 
 // ---------- MANTENIMIENTO DE VEHICULOS ----------
 
-export type TipoMantenimiento = 'preventivo' | 'correctivo';
-export type EstadoServicio = 'vencido' | 'proximo' | 'al_dia' | 'sin_programar';
+export type TipoMantenimiento = 'menor' | 'mayor' | 'correctivo';
+export type EstadoServicio = 'critico' | 'proximo' | 'al_dia' | 'sin_historial';
+
+export interface ServicioCalendario {
+  tipo: 'menor' | 'mayor';
+  ultimoKm: number | null;
+  proximoKm: number;
+  restanteKm: number;
+  estado: EstadoServicio;
+}
 
 export interface RegistroMantenimiento {
   id: string;
@@ -2035,8 +2046,6 @@ export interface RegistroMantenimiento {
   kilometraje: number | null;
   costo?: string;
   proveedor: string | null;
-  proximoKilometraje: number | null;
-  proximaFecha: string | null;
   registradoPor?: { id: string; nombre: string };
 }
 
@@ -2046,6 +2055,8 @@ export interface EstadoVehiculo {
   placas: string | null;
   kilometraje: number;
   estado: EstadoServicio;
+  menor: ServicioCalendario;
+  mayor: ServicioCalendario;
   ultimoServicio: RegistroMantenimiento | null;
 }
 
@@ -2057,8 +2068,6 @@ export interface NuevoMantenimiento {
   kilometraje?: number | null;
   costo?: number | null;
   proveedor?: string;
-  proximoKilometraje?: number | null;
-  proximaFecha?: string | null;
 }
 
 export async function resumenMantenimiento(): Promise<EstadoVehiculo[]> {

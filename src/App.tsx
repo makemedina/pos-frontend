@@ -861,6 +861,7 @@ export default function App() {
       return renderSubmenu('Finanzas', [
         { pantalla: 'corte', icono: 'calculadora', titulo: 'Corte de caja', descripcion: 'Cierre diario de efectivo y banco', clase: 'boton-flotante-corte' },
         { pantalla: 'gastos', icono: 'cartera', titulo: 'Gastos', descripcion: 'Registrar y ver gastos operativos', clase: 'boton-flotante-gastos' },
+        { pantalla: 'mantenimientoAutomoviles', icono: 'herramientas', titulo: 'Mantenimiento de vehículos', descripcion: 'Servicios, kilometraje y próximos cambios', clase: 'boton-flotante-gastos' },
         { pantalla: 'depositos', icono: 'banco', titulo: 'Depósitos a banco', descripcion: 'Traspasar efectivo a banco', clase: 'boton-flotante-gastos' },
         { pantalla: 'dashboard', icono: 'finanzas', titulo: 'Estadísticas', descripcion: 'Ventas, utilidad y mas vendidos', clase: 'boton-flotante-dashboard' },
         { pantalla: 'analiticaVentas', icono: 'objetivo', titulo: 'Analítica de ventas', descripcion: 'Clientes que dejaron de comprar o compran menos', clase: 'boton-flotante-dashboard' },
