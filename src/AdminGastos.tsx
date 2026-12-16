@@ -134,6 +134,8 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [editConcepto, setEditConcepto] = useState('');
   const [editMonto, setEditMonto] = useState('');
+  // Kilometraje del odometro: obligatorio al editar un gasto de gasolina.
+  const [editKilometraje, setEditKilometraje] = useState('');
   const [editMetodoPago, setEditMetodoPago] = useState('efectivo');
   const [editCategoriaId, setEditCategoriaId] = useState('');
   const [editFecha, setEditFecha] = useState('');
@@ -294,6 +296,7 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
     setEditMetodoPago(gasto.metodoPago);
     setEditCategoriaId(gasto.categoria.id);
     setEditAutomovilId(gasto.automovil?.id ?? '');
+    setEditKilometraje(gasto.kilometraje != null ? String(gasto.kilometraje) : '');
     setEditFecha(formatDateInput(new Date(gasto.fecha)));
   }
 
@@ -302,6 +305,10 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
   }
 
   async function guardarEdicion(gastoId: string) {
+    if (exigeKmEdicion && !editKilometraje.trim()) {
+      setMensaje('Escribe el kilometraje del odómetro: un gasto de gasolina no se guarda sin él.');
+      return;
+    }
     setGuardandoEdicion(true);
     try {
       const resultado = await editarGasto(gastoId, {
@@ -311,6 +318,7 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
         categoriaId: editCategoriaId,
         automovilId: usoAutoEdicion === 'no' ? null : editAutomovilId || null,
         fecha: editFecha,
+        ...(exigeKmEdicion ? { kilometraje: Number(editKilometraje) } : {}),
       });
       setMensaje(`Gasto actualizado.${avisoCortesRecalculados(resultado.cortesRecalculados ?? [])}`);
       setEditandoId(null);
@@ -511,6 +519,7 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
   const automovilesActivos = automoviles.filter((a) => a.activo);
   const automovilElegido = automoviles.find((a) => a.id === automovilId);
   const usoAutoEdicion = categorias.find((c) => c.id === editCategoriaId)?.usoAutomovil ?? 'no';
+  const exigeKmEdicion = !!categorias.find((c) => c.id === editCategoriaId)?.exigeKilometraje;
 
   const categoriasPorDepartamento = categorias.reduce<Record<string, CategoriaGasto[]>>((acc, c) => {
     (acc[c.departamento] ??= []).push(c);
@@ -1164,10 +1173,29 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
                           </select>
                         </>
                       )}
+                      {exigeKmEdicion && (
+                        <>
+                          <label className="etiqueta">Kilometraje del odómetro (obligatorio)</label>
+                          <input
+                            type="number"
+                            inputMode="numeric"
+                            value={editKilometraje}
+                            onChange={(e) => setEditKilometraje(e.target.value)}
+                            placeholder="Ej. 45210"
+                          />
+                          {!editKilometraje.trim() && (
+                            <div className="t-tenue-12">Escribe el kilometraje para poder guardar.</div>
+                          )}
+                        </>
+                      )}
                       <label className="etiqueta">Día en que se aplica el gasto</label>
                       <input type="date" value={editFecha} onChange={(e) => setEditFecha(e.target.value)} />
                       <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
-                        <button onClick={() => guardarEdicion(gasto.id)} disabled={guardandoEdicion} className="flex-1">
+                        <button
+                          onClick={() => guardarEdicion(gasto.id)}
+                          disabled={guardandoEdicion || (exigeKmEdicion && !editKilometraje.trim())}
+                          className="flex-1"
+                        >
                           {guardandoEdicion ? 'Guardando...' : 'Guardar cambios'}
                         </button>
                         <button className="boton-secundario flex-1" onClick={cancelarEdicion} disabled={guardandoEdicion}>

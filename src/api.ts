@@ -2137,6 +2137,8 @@ export interface GastoHistorial {
   cancelado: boolean;
   canceladoEn: string | null;
   fotoComprobanteKey: string | null;
+  // Odometro al cargar gasolina (null en gastos que no lo piden).
+  kilometraje?: number | null;
 }
 
 export interface FiltrosHistorialGastos {
@@ -2187,6 +2189,7 @@ export async function editarGasto(
     monto?: number;
     metodoPago?: string;
     fecha?: string;
+    kilometraje?: number | null;
   }
 ): Promise<RespuestaGastoConCortes> {
   const res = await fetch(`${API_URL}/gastos/${gastoId}`, {
