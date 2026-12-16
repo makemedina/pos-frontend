@@ -3,37 +3,22 @@
 // los dos lados, asi que se ven y funcionan igual.
 import { useEffect, useMemo, useState } from 'react';
 import { Icono } from './iconos';
+import { AutorizacionCanceladaError } from './autorizacion';
 import { formatoMoneda, formatoFechaHora, etiquetaMetodoPago } from './formato';
 
-type Autorizacion = { telefono: string; pin: string };
-
-// ---------- Cancelar un pago (con PIN de administrador si hace falta) ----------
+// ---------- Cancelar un pago ----------
 
 /**
- * Estado y pasos para cancelar un pago: preguntar "¿seguro?", y si el
- * servidor pide autorizacion (dia anterior, corte cerrado o PIN invalido)
- * mostrar el telefono y PIN del administrador con el motivo que manda.
+ * Estado y pasos para cancelar un pago: preguntar "¿seguro?" y cancelar. Si
+ * el servidor pide autorizacion (dia anterior o corte cerrado), api.ts abre
+ * la espera de autorizacion y la cancelacion sigue sola cuando la aprueban.
  */
 export function useCancelarConPin(setMensaje: (mensaje: string) => void) {
   const [confirmandoId, setConfirmandoId] = useState<string | null>(null);
-  const [necesitaAutorizacion, setNecesitaAutorizacion] = useState(false);
-  const [telefono, setTelefono] = useState('');
-  const [pin, setPin] = useState('');
   const [cancelando, setCancelando] = useState(false);
 
-  function limpiar() {
-    setNecesitaAutorizacion(false);
-    setTelefono('');
-    setPin('');
-  }
-
-  function pedir(id: string) {
-    setConfirmandoId(id);
-    limpiar();
-  }
-
   async function confirmar(
-    accion: (autorizacion?: Autorizacion) => Promise<unknown>,
+    accion: () => Promise<unknown>,
     opciones: {
       mensajeOk: string;
       /** Recargar lo que cambio (saldos, lista de pagos...). */
@@ -44,15 +29,13 @@ export function useCancelarConPin(setMensaje: (mensaje: string) => void) {
   ) {
     setCancelando(true);
     try {
-      await accion(necesitaAutorizacion ? { telefono, pin } : undefined);
+      await accion();
       setMensaje(opciones.mensajeOk);
       setConfirmandoId(null);
-      limpiar();
       await opciones.despues?.();
     } catch (err: any) {
-      if (err.code === 'REQUIERE_AUTORIZACION') {
-        setNecesitaAutorizacion(true);
-        setMensaje(err.message || 'Se necesita el teléfono y PIN de un administrador para cancelarlo.');
+      if (err instanceof AutorizacionCanceladaError || err.code === 'AUTORIZACION_RECHAZADA' || err.code === 'REQUIERE_AUTORIZACION') {
+        setMensaje(err.message);
       } else if (err.code === 'PAGO_YA_CANCELADO') {
         setMensaje('Este pago ya estaba cancelado.');
         setConfirmandoId(null);
@@ -69,13 +52,8 @@ export function useCancelarConPin(setMensaje: (mensaje: string) => void) {
 
   return {
     confirmandoId,
-    necesitaAutorizacion,
-    telefono,
-    setTelefono,
-    pin,
-    setPin,
     cancelando,
-    pedir,
+    pedir: (id: string) => setConfirmandoId(id),
     cerrar: () => setConfirmandoId(null),
     confirmar,
   };
@@ -83,7 +61,7 @@ export function useCancelarConPin(setMensaje: (mensaje: string) => void) {
 
 export type CancelarConPin = ReturnType<typeof useCancelarConPin>;
 
-/** Boton "Cancelar pago" y, al tocarlo, el "¿seguro?" con el PIN si hace falta. */
+/** Boton "Cancelar pago" y, al tocarlo, el "¿seguro?". */
 export function CancelarPago({
   cancelar,
   id,
@@ -111,16 +89,6 @@ export function CancelarPago({
   return (
     <div className="bloque-autorizacion mt-6">
       <p className="texto-alerta fw-600">{pregunta}</p>
-      {cancelar.necesitaAutorizacion && (
-        <>
-          <input
-            placeholder="Teléfono del administrador"
-            value={cancelar.telefono}
-            onChange={(e) => cancelar.setTelefono(e.target.value)}
-          />
-          <input placeholder="PIN" type="password" value={cancelar.pin} onChange={(e) => cancelar.setPin(e.target.value)} />
-        </>
-      )}
       <div className="fila-gap-8-mt-8">
         <button onClick={onConfirmar} disabled={cancelar.cancelando} className="flex-1">
           {cancelar.cancelando ? 'Cancelando...' : 'Sí, cancelar'}

@@ -18,8 +18,7 @@ interface Props {
     pagos: { monto: number; metodoPago: string }[];
     // Servicio a domicilio (0 si no aplica), se suma al total de la nota.
     cargoDomicilio: number;
-    autorizadoPorTelefono?: string;
-    autorizadoPin?: string;
+    // Obligatorio si algun precio queda bajo costo: va en la solicitud de autorizacion.
     motivoAutorizacion?: string;
     // Foto opcional del comprobante si se cobro algo por transferencia.
     fotoComprobante?: File;
@@ -75,8 +74,6 @@ export function Checkout({
   // mas -- no es dinero nuevo, se descuenta de esa otra nota.
   const [saldoFavorDisponible, setSaldoFavorDisponible] = useState(0);
   const [montoSaldoFavor, setMontoSaldoFavor] = useState(0);
-  const [autorizadoPorTelefono, setAutorizadoPorTelefono] = useState('');
-  const [autorizadoPin, setAutorizadoPin] = useState('');
   const [motivoAutorizacion, setMotivoAutorizacion] = useState('');
   const [errorAutorizacion, setErrorAutorizacion] = useState<string | null>(null);
   const [errorMontos, setErrorMontos] = useState<string | null>(null);
@@ -140,11 +137,8 @@ export function Checkout({
       setErrorMontos(`Falta ${formatoMoneda(diferenciaContado)} para completar el total.`);
       return;
     }
-    if (
-      requiereAutorizacion &&
-      (!autorizadoPorTelefono.trim() || !autorizadoPin.trim() || !motivoAutorizacion.trim())
-    ) {
-      setErrorAutorizacion('Se necesita ID, PIN y motivo de autorizacion para completar esta venta.');
+    if (requiereAutorizacion && !motivoAutorizacion.trim()) {
+      setErrorAutorizacion('Escribe el motivo: se le manda al administrador junto con la solicitud.');
       return;
     }
 
@@ -160,8 +154,6 @@ export function Checkout({
       esCredito,
       pagos,
       cargoDomicilio,
-      autorizadoPorTelefono: autorizadoPorTelefono.trim() || undefined,
-      autorizadoPin: autorizadoPin.trim() || undefined,
       motivoAutorizacion: motivoAutorizacion.trim() || undefined,
       fotoComprobante: montoTransferencia > 0 && fotoComprobante ? fotoComprobante : undefined,
     });
@@ -322,31 +314,12 @@ export function Checkout({
         {requiereAutorizacion && (
           <div className="bloque-autorizacion">
             <p className="texto-alerta">
-              Esta venta incluye productos con precio debajo del costo. Llama al administrador
-              para que te dicte su telefono y su PIN.
+              Esta venta incluye productos con precio debajo del costo. Si tú no puedes
+              autorizar, al cobrar se le pide permiso a un administrador.
             </p>
-            <label className="etiqueta">Telefono del administrador</label>
+            <label className="etiqueta">Motivo</label>
             <input
-              placeholder="Telefono de quien autoriza"
-              value={autorizadoPorTelefono}
-              onChange={(e) => {
-                setAutorizadoPorTelefono(e.target.value);
-                setErrorAutorizacion(null);
-              }}
-            />
-            <label className="etiqueta">PIN del administrador</label>
-            <input
-              placeholder="PIN dictado por el administrador"
-              type="password"
-              value={autorizadoPin}
-              onChange={(e) => {
-                setAutorizadoPin(e.target.value);
-                setErrorAutorizacion(null);
-              }}
-            />
-            <label className="etiqueta">Motivo de autorizacion</label>
-            <input
-              placeholder="Motivo de autorizacion"
+              placeholder="¿Por qué se vende a este precio?"
               value={motivoAutorizacion}
               onChange={(e) => {
                 setMotivoAutorizacion(e.target.value);

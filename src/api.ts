@@ -89,6 +89,7 @@ export async function fetchServidor(url: RequestInfo | URL, init?: RequestInit):
 }
 
 const fetch = fetchServidor;
+import { conAutorizacion } from './autorizacion';
 
 export type ErrorServidor = Error & { status: number; code?: string; error?: string; [extra: string]: unknown };
 
@@ -794,20 +795,22 @@ async function postCorreccion(url: string, body: unknown) {
 export function corregirRenglonCompra(
   compraId: string,
   loteId: string,
-  cambios: { varianteId?: string; costoUnitario?: number },
-  autorizacion: { telefono: string; pin: string }
+  cambios: { varianteId?: string; costoUnitario?: number }
 ) {
-  return postCorreccion(`${API_URL}/compras/${compraId}/renglones/${loteId}/corregir`, { ...cambios, ...autorizacion });
+  return conAutorizacion((autorizacion) =>
+    postCorreccion(`${API_URL}/compras/${compraId}/renglones/${loteId}/corregir`, { ...cambios, autorizacion })
+  );
 }
 
 // Cambia el producto de un renglon de una nota (precio y total no cambian).
 export function corregirRenglonVenta(
   ventaId: string,
   itemId: string,
-  varianteId: string,
-  autorizacion: { telefono: string; pin: string }
+  varianteId: string
 ) {
-  return postCorreccion(`${API_URL}/ventas/${ventaId}/renglones/${itemId}/corregir`, { varianteId, ...autorizacion });
+  return conAutorizacion((autorizacion) =>
+    postCorreccion(`${API_URL}/ventas/${ventaId}/renglones/${itemId}/corregir`, { varianteId, autorizacion })
+  );
 }
 
 export interface VentaDetalle {
@@ -867,17 +870,18 @@ export async function obtenerUtilidadVenta(ventaId: string): Promise<UtilidadVen
 }
 
 export async function cancelarVenta(
-  ventaId: string,
-  autorizacion?: { telefono: string; pin: string }
+  ventaId: string
 ): Promise<VentaDetalle> {
-  const res = await fetch(`${API_URL}/ventas/${ventaId}/cancelar`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...headerAuth() },
-    body: JSON.stringify(autorizacion || {}),
+  return conAutorizacion(async (autorizacion) => {
+    const res = await fetch(`${API_URL}/ventas/${ventaId}/cancelar`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headerAuth() },
+      body: JSON.stringify({ autorizacion }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
+    return data;
   });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
-  return data;
 }
 
 // ---------- PROVEEDORES ----------
@@ -1237,17 +1241,18 @@ export async function obtenerPagosDeCompra(compraId: string): Promise<PagoCompra
 
 export async function cancelarPagoCompra(
   compraId: string,
-  pagoId: string,
-  autorizacion?: { telefono: string; pin: string }
+  pagoId: string
 ) {
-  const res = await fetch(`${API_URL}/compras/${compraId}/pagos/${pagoId}/cancelar`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...headerAuth() },
-    body: JSON.stringify(autorizacion ?? {}),
+  return conAutorizacion(async (autorizacion) => {
+    const res = await fetch(`${API_URL}/compras/${compraId}/pagos/${pagoId}/cancelar`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headerAuth() },
+      body: JSON.stringify({ autorizacion }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
+    return data;
   });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
-  return data;
 }
 
 export interface FacturaDeGrupoPago {
@@ -1285,17 +1290,18 @@ export async function obtenerPagosDeProveedor(proveedorId: string): Promise<Grup
 // Cancela TODOS los renglones de un mismo pago (grupoKey), aunque hayan
 // cubierto varias facturas -- revierte cada una.
 export async function cancelarGrupoPagoCompra(
-  grupoKey: string,
-  autorizacion?: { telefono: string; pin: string }
+  grupoKey: string
 ) {
-  const res = await fetch(`${API_URL}/compras/grupos-pago/${grupoKey}/cancelar`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...headerAuth() },
-    body: JSON.stringify(autorizacion ?? {}),
+  return conAutorizacion(async (autorizacion) => {
+    const res = await fetch(`${API_URL}/compras/grupos-pago/${grupoKey}/cancelar`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headerAuth() },
+      body: JSON.stringify({ autorizacion }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
+    return data;
   });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
-  return data;
 }
 
 // ---------- INVENTARIO (ajustes/merma) ----------
@@ -1322,22 +1328,20 @@ export interface AjusteInventarioPayload {
   tipo: 'merma' | 'correccion_positiva' | 'correccion_negativa';
   cantidad: number;
   motivo: string;
-  // Siempre obligatorios: un ajuste de inventario SIEMPRE requiere
-  // autorizacion, sin excepcion (a diferencia de precio bajo costo,
-  // que solo la requiere cuando el precio cae por debajo del costo).
-  autorizadoPorTelefono: string;
-  autorizadoPin: string;
 }
 
+/** Un ajuste siempre necesita autorizacion (si quien lo hace no puede autorizar, se espera la aprobacion). */
 export async function registrarAjusteInventario(payload: AjusteInventarioPayload) {
-  const res = await fetch(`${API_URL}/inventario/ajustes`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...headerAuth() },
-    body: JSON.stringify(payload),
+  return conAutorizacion(async (autorizacion) => {
+    const res = await fetch(`${API_URL}/inventario/ajustes`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headerAuth() },
+      body: JSON.stringify({ ...payload, autorizacion }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
+    return data;
   });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
-  return data;
 }
 
 // ---------- VENTAS ----------
@@ -1346,12 +1350,6 @@ export interface ItemVentaPayload {
   varianteId: string;
   cantidad: number;
   precioUnitario: number;
-  // Se requieren los tres SOLO si el precio queda por debajo del costo del lote.
-  // El administrador se identifica por su TELEFONO (el mismo que usa para
-  // hacer login), no por un ID interno que nadie se sabe de memoria.
-  autorizadoPorTelefono?: string;
-  autorizadoPin?: string;
-  motivoAutorizacion?: string;
 }
 
 export interface PagoInicialPayload {
@@ -1368,6 +1366,8 @@ export interface CrearVentaPayload {
   pagos?: PagoInicialPayload[];
   // Cargo por servicio a domicilio, se suma al total de la nota.
   cargoDomicilio?: number;
+  // Obligatorio si algun precio queda bajo costo (la venta pide autorizacion).
+  motivoAutorizacion?: string;
   // Solo para ventas capturadas sin conexion: el id de la cola local. Si
   // la misma venta se sube dos veces, el servidor regresa la que ya tenia.
   idLocal?: string;
@@ -1384,6 +1384,19 @@ export async function revisarPrecioBajoCosto(varianteId: string, cantidad: numbe
   return !!data.bajoCosto;
 }
 
+/** Venta desde la pantalla: si hay precio bajo costo, espera la autorizacion. */
+export async function registrarVentaConAutorizacion(payload: CrearVentaPayload) {
+  return conAutorizacion(async (autorizacion) => {
+    const res = await fetch(`${API_URL}/ventas`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headerAuth() },
+      body: JSON.stringify({ ...payload, autorizacion }),
+    });
+    return manejarRespuesta(res);
+  });
+}
+
+/** Sin esperar autorizacion (la usa la cola de ventas sin internet). */
 export async function registrarVenta(payload: CrearVentaPayload) {
   const res = await fetch(`${API_URL}/ventas`, {
     method: 'POST',
@@ -1463,18 +1476,18 @@ export async function confirmarCotizacion(
   datos: {
     esCredito: boolean;
     pagos?: PagoInicialPayload[];
-    autorizadoPorTelefono?: string;
-    autorizadoPin?: string;
     motivoAutorizacion?: string;
     cargoDomicilio?: number;
   }
 ) {
-  const res = await fetch(`${API_URL}/cotizaciones/${id}/confirmar`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...headerAuth() },
-    body: JSON.stringify(datos),
+  return conAutorizacion(async (autorizacion) => {
+    const res = await fetch(`${API_URL}/cotizaciones/${id}/confirmar`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headerAuth() },
+      body: JSON.stringify({ ...datos, autorizacion }),
+    });
+    return manejarRespuesta(res);
   });
-  return manejarRespuesta(res);
 }
 
 export async function cancelarCotizacion(id: string) {
@@ -1872,17 +1885,18 @@ export interface CompraDetalle {
 }
 
 export async function cancelarCompra(
-  compraId: string,
-  autorizacion?: { telefono: string; pin: string }
+  compraId: string
 ): Promise<CompraDetalle> {
-  const res = await fetch(`${API_URL}/compras/${compraId}/cancelar`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...headerAuth() },
-    body: JSON.stringify(autorizacion || {}),
+  return conAutorizacion(async (autorizacion) => {
+    const res = await fetch(`${API_URL}/compras/${compraId}/cancelar`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headerAuth() },
+      body: JSON.stringify({ autorizacion }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
+    return data;
   });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
-  return data;
 }
 
 // Devuelve la Compra "plana" (sin proveedor/items/metodosPago) -- despues
@@ -2003,6 +2017,74 @@ export async function actualizarAutomovil(
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', ...headerAuth() },
     body: JSON.stringify(cambios),
+  });
+  return manejarRespuesta(res);
+}
+
+// ---------- MANTENIMIENTO DE VEHICULOS ----------
+
+export type TipoMantenimiento = 'preventivo' | 'correctivo';
+export type EstadoServicio = 'vencido' | 'proximo' | 'al_dia' | 'sin_programar';
+
+export interface RegistroMantenimiento {
+  id: string;
+  automovilId: string;
+  fecha: string;
+  tipo: TipoMantenimiento;
+  descripcion: string;
+  kilometraje: number | null;
+  costo?: string;
+  proveedor: string | null;
+  proximoKilometraje: number | null;
+  proximaFecha: string | null;
+  registradoPor?: { id: string; nombre: string };
+}
+
+export interface EstadoVehiculo {
+  id: string;
+  nombre: string;
+  placas: string | null;
+  kilometraje: number;
+  estado: EstadoServicio;
+  ultimoServicio: RegistroMantenimiento | null;
+}
+
+export interface NuevoMantenimiento {
+  automovilId: string;
+  fecha?: string;
+  tipo: TipoMantenimiento;
+  descripcion: string;
+  kilometraje?: number | null;
+  costo?: number | null;
+  proveedor?: string;
+  proximoKilometraje?: number | null;
+  proximaFecha?: string | null;
+}
+
+export async function resumenMantenimiento(): Promise<EstadoVehiculo[]> {
+  const res = await fetch(`${API_URL}/mantenimiento/resumen`, { headers: headerAuth() });
+  return manejarRespuesta(res);
+}
+
+export async function listarMantenimientosAutomovil(automovilId: string): Promise<RegistroMantenimiento[]> {
+  const res = await fetch(`${API_URL}/automoviles/${automovilId}/mantenimientos`, { headers: headerAuth() });
+  return manejarRespuesta(res);
+}
+
+export async function registrarMantenimiento(datos: NuevoMantenimiento): Promise<RegistroMantenimiento> {
+  const res = await fetch(`${API_URL}/mantenimientos`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headerAuth() },
+    body: JSON.stringify(datos),
+  });
+  return manejarRespuesta(res);
+}
+
+export async function registrarKilometrajeAutomovil(automovilId: string, kilometraje: number) {
+  const res = await fetch(`${API_URL}/automoviles/${automovilId}/kilometraje`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...headerAuth() },
+    body: JSON.stringify({ kilometraje }),
   });
   return manejarRespuesta(res);
 }
@@ -2540,17 +2622,18 @@ export async function obtenerComprobanteFotoDeposito(depositoId: string): Promis
 
 export async function cancelarPagoVenta(
   ventaId: string,
-  pagoId: string,
-  autorizacion?: { telefono: string; pin: string }
+  pagoId: string
 ) {
-  const res = await fetch(`${API_URL}/ventas/${ventaId}/pagos/${pagoId}/cancelar`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...headerAuth() },
-    body: JSON.stringify(autorizacion ?? {}),
+  return conAutorizacion(async (autorizacion) => {
+    const res = await fetch(`${API_URL}/ventas/${ventaId}/pagos/${pagoId}/cancelar`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headerAuth() },
+      body: JSON.stringify({ autorizacion }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
+    return data;
   });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
-  return data;
 }
 
 export interface NotaDeGrupoPago {
@@ -2585,17 +2668,18 @@ export async function obtenerPagosDeCliente(clienteId: string): Promise<GrupoPag
 // Cancela TODOS los renglones de un mismo pago (grupoKey), aunque hayan
 // cubierto varias notas -- revierte cada una.
 export async function cancelarGrupoPago(
-  grupoKey: string,
-  autorizacion?: { telefono: string; pin: string }
+  grupoKey: string
 ) {
-  const res = await fetch(`${API_URL}/cartera/grupos-pago/${grupoKey}/cancelar`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...headerAuth() },
-    body: JSON.stringify(autorizacion ?? {}),
+  return conAutorizacion(async (autorizacion) => {
+    const res = await fetch(`${API_URL}/cartera/grupos-pago/${grupoKey}/cancelar`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headerAuth() },
+      body: JSON.stringify({ autorizacion }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
+    return data;
   });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
-  return data;
 }
 
 export interface AsignacionPagoMultiple {
@@ -3178,4 +3262,60 @@ export async function enviarPlantillaWhatsapp(chatId: string, nombre: string, id
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw errorDelServidor(res.status, data, 'Error del servidor');
+}
+
+// ---------- CANCELAR GASTOS Y DEPOSITOS ----------
+
+async function postCancelar(url: string) {
+  return conAutorizacion(async (autorizacion) => {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headerAuth() },
+      body: JSON.stringify({ autorizacion }),
+    });
+    return manejarRespuesta(res);
+  });
+}
+
+export const cancelarGasto = (gastoId: string): Promise<{ corteRecalculado?: string | null }> =>
+  postCancelar(`${API_URL}/gastos/${gastoId}/cancelar`);
+export const cancelarDeposito = (depositoId: string) => postCancelar(`${API_URL}/depositos/${depositoId}/cancelar`);
+
+// ---------- AUTORIZACIONES ----------
+
+export interface AutorizacionPendiente {
+  id: string;
+  tipo: 'venta_bajo_costo' | 'cancelacion' | 'ajuste_inventario' | 'correccion';
+  descripcion: string;
+  detalle: Record<string, any> | null;
+  solicitadoPor: string;
+  creadaEn: string;
+  expiraEn: string;
+  tieneCodigo: boolean;
+}
+
+export async function listarAutorizacionesPendientes(): Promise<AutorizacionPendiente[]> {
+  const res = await fetch(`${API_URL}/autorizaciones/pendientes`, { headers: headerAuth() });
+  return manejarRespuesta(res);
+}
+
+async function postAutorizacion(id: string, accion: 'aprobar' | 'rechazar' | 'codigo' | 'cancelar') {
+  const res = await fetch(`${API_URL}/autorizaciones/${id}/${accion}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headerAuth() },
+  });
+  return manejarRespuesta(res);
+}
+
+export const aprobarAutorizacion = (id: string) => postAutorizacion(id, 'aprobar');
+export const rechazarAutorizacion = (id: string) => postAutorizacion(id, 'rechazar');
+export const generarCodigoAutorizacion = (id: string): Promise<{ codigo: string; expiraEn: string }> =>
+  postAutorizacion(id, 'codigo');
+export const cancelarSolicitudAutorizacion = (id: string) => postAutorizacion(id, 'cancelar');
+
+export async function estadoSolicitudAutorizacion(
+  id: string
+): Promise<{ id: string; estado: 'pendiente' | 'aprobada' | 'rechazada' | 'usada' | 'caducada' | 'cancelada'; resueltaPor: string | null }> {
+  const res = await fetch(`${API_URL}/autorizaciones/${id}`, { headers: headerAuth() });
+  return manejarRespuesta(res);
 }

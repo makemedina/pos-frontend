@@ -1,4 +1,5 @@
 import { Icono } from './iconos';
+import { AutorizacionCanceladaError } from './autorizacion';
 import { useEffect, useState } from 'react';
 import { formatoMoneda, etiquetaMetodoPago, formatoFechaHora } from './formato';
 import { obtenerDetalleVenta, cancelarVenta, obtenerUtilidadVenta, corregirRenglonVenta, type VentaDetalle, type UtilidadVenta } from './api';
@@ -19,9 +20,6 @@ export function VentaDetalleModal({ ventaId, esAdmin, onCerrar, onCancelada }: P
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [mostrarRecibo, setMostrarRecibo] = useState(false);
   const [confirmandoCancelacion, setConfirmandoCancelacion] = useState(false);
-  const [necesitaAutorizacion, setNecesitaAutorizacion] = useState(false);
-  const [autorizadoPorTelefono, setAutorizadoPorTelefono] = useState('');
-  const [autorizadoPin, setAutorizadoPin] = useState('');
   const [cancelando, setCancelando] = useState(false);
   const [pestana, setPestana] = useState<'detalle' | 'utilidad'>('detalle');
   const [utilidad, setUtilidad] = useState<UtilidadVenta | null>(null);
@@ -47,8 +45,8 @@ export function VentaDetalleModal({ ventaId, esAdmin, onCerrar, onCancelada }: P
       .finally(() => setCargandoUtilidad(false));
   }, [ventaId, esAdmin]);
 
-  async function guardarCorreccion(itemId: string, varianteId: string, autorizacion: { telefono: string; pin: string }) {
-    await corregirRenglonVenta(ventaId, itemId, varianteId, autorizacion);
+  async function guardarCorreccion(itemId: string, varianteId: string) {
+    await corregirRenglonVenta(ventaId, itemId, varianteId);
     setItemACorregir(null);
     setEligiendoRenglon(false);
     setMensaje('Corrección guardada. El inventario de los dos productos ya quedó ajustado.');
@@ -60,20 +58,15 @@ export function VentaDetalleModal({ ventaId, esAdmin, onCerrar, onCancelada }: P
   async function confirmarCancelacion() {
     setCancelando(true);
     try {
-      await cancelarVenta(
-        ventaId,
-        necesitaAutorizacion ? { telefono: autorizadoPorTelefono, pin: autorizadoPin } : undefined
-      );
+      await cancelarVenta(ventaId);
       setMensaje('Venta cancelada. El stock se regresó al inventario.');
       setConfirmandoCancelacion(false);
-      setNecesitaAutorizacion(false);
       onCancelada?.();
       const actualizada = await obtenerDetalleVenta(ventaId);
       setVenta(actualizada);
     } catch (err: any) {
-      if (err.code === 'REQUIERE_AUTORIZACION') {
-        setNecesitaAutorizacion(true);
-        setMensaje(err.message || 'Se necesita el teléfono y PIN de un administrador para cancelarlo.');
+      if (err instanceof AutorizacionCanceladaError || err.code === 'AUTORIZACION_RECHAZADA' || err.code === 'REQUIERE_AUTORIZACION') {
+        setMensaje(err.message);
       } else {
         setMensaje(err.error || 'No se pudo cancelar la venta.');
       }
@@ -271,7 +264,7 @@ export function VentaDetalleModal({ ventaId, esAdmin, onCerrar, onCancelada }: P
                   key={itemACorregir}
                   modo="venta"
                   renglon={{ varianteId: it.varianteId, producto: it.producto, marca: it.marca, cantidad: it.cantidad }}
-                  onGuardar={(cambios, aut) => guardarCorreccion(itemACorregir, cambios.varianteId!, aut)}
+                  onGuardar={(cambios) => guardarCorreccion(itemACorregir, cambios.varianteId!)}
                   onCancelar={() => setItemACorregir(null)}
                 />
               );
@@ -294,31 +287,12 @@ export function VentaDetalleModal({ ventaId, esAdmin, onCerrar, onCancelada }: P
                   y el saldo pendiente quedará en cero. Esta acción no se puede deshacer.
                 </p>
 
-                {necesitaAutorizacion && (
-                  <>
-                    <input
-                      placeholder="Teléfono del administrador"
-                      value={autorizadoPorTelefono}
-                      onChange={(e) => setAutorizadoPorTelefono(e.target.value)}
-                    />
-                    <input
-                      placeholder="PIN"
-                      type="password"
-                      value={autorizadoPin}
-                      onChange={(e) => setAutorizadoPin(e.target.value)}
-                    />
-                  </>
-                )}
-
                 <div className="fila-gap-8-mt-8">
                   <button onClick={confirmarCancelacion} disabled={cancelando} className="flex-1">
                     {cancelando ? 'Cancelando...' : 'Sí, cancelar venta'}
                   </button>
                   <button
-                    onClick={() => {
-                      setConfirmandoCancelacion(false);
-                      setNecesitaAutorizacion(false);
-                    }}
+                    onClick={() => setConfirmandoCancelacion(false)}
                     className="flex-1"
                   >
                     No, regresar

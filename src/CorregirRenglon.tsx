@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
+import { AutorizacionCanceladaError } from './autorizacion';
 import { formatoMoneda, formatoFechaHora } from './formato';
 import { obtenerCatalogo, type VarianteCatalogo, type Correccion } from './api';
 
 /**
  * Bloque para corregir un renglon ya capturado (compra o nota): cambiar
- * el producto y, en compras, el costo por kg. Siempre pide telefono y PIN
- * de un administrador. El que lo usa hace la llamada en onGuardar.
+ * el producto y, en compras, el costo por kg. Siempre necesita autorizacion
+ * (si quien corrige no puede autorizar, se espera la aprobacion). El que lo
+ * usa hace la llamada en onGuardar.
  */
 
 interface Props {
@@ -23,8 +25,7 @@ interface Props {
   renglonesVenta?: number;
   compra?: { total: number; saldoPendiente: number };
   onGuardar: (
-    cambios: { varianteId?: string; costoUnitario?: number },
-    autorizacion: { telefono: string; pin: string }
+    cambios: { varianteId?: string; costoUnitario?: number }
   ) => Promise<void>;
   onCancelar: () => void;
 }
@@ -35,8 +36,6 @@ export function CorregirRenglon({ modo, renglon, cantidadVendida = 0, renglonesV
   const [catalogo, setCatalogo] = useState<VarianteCatalogo[] | null>(null);
   const [varianteId, setVarianteId] = useState(renglon.varianteId);
   const [costo, setCosto] = useState(renglon.costoUnitario !== undefined ? String(renglon.costoUnitario) : '');
-  const [telefono, setTelefono] = useState('');
-  const [pin, setPin] = useState('');
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -63,7 +62,7 @@ export function CorregirRenglon({ modo, renglon, cantidadVendida = 0, renglonesV
   }, [cambiaCosto, compra, costoNum, renglon]);
 
   const puedeGuardar =
-    (cambiaProducto || cambiaCosto) && !sinStock && telefono.trim() !== '' && pin.trim() !== '' && !guardando &&
+    (cambiaProducto || cambiaCosto) && !sinStock && !guardando &&
     (modo === 'venta' || costo === '' || (Number.isFinite(costoNum) && costoNum >= 0));
 
   async function guardar() {
@@ -74,11 +73,10 @@ export function CorregirRenglon({ modo, renglon, cantidadVendida = 0, renglonesV
         {
           varianteId: cambiaProducto ? varianteId : undefined,
           costoUnitario: cambiaCosto ? costoNum : undefined,
-        },
-        { telefono: telefono.trim(), pin: pin.trim() }
+        }
       );
     } catch (err: any) {
-      if (err?.code === 'REQUIERE_AUTORIZACION') setError('Teléfono o PIN de administrador incorrecto.');
+      if (err instanceof AutorizacionCanceladaError || err?.code === 'AUTORIZACION_RECHAZADA' || err?.code === 'REQUIERE_AUTORIZACION') setError(err.message);
       else setError(err?.error || 'No se pudo guardar la corrección.');
     } finally {
       setGuardando(false);
@@ -158,8 +156,7 @@ export function CorregirRenglon({ modo, renglon, cantidadVendida = 0, renglonesV
         </p>
       )}
 
-      <input placeholder="Teléfono del administrador" inputMode="tel" value={telefono} onChange={(e) => setTelefono(e.target.value)} />
-      <input placeholder="PIN" type="password" inputMode="numeric" value={pin} onChange={(e) => setPin(e.target.value)} />
+      <p className="t-tenue-12">Si tú no puedes autorizar, al guardar se le pide permiso a un administrador.</p>
 
       {error && (
         <p className="texto-alerta t-tenue-13" style={{ marginTop: 8 }}>

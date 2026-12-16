@@ -26,7 +26,12 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((lista) => {
       for (const cliente of lista) {
-        if ('focus' in cliente) return cliente.focus();
+        if (!('focus' in cliente)) continue;
+        // Si el aviso lleva a una pantalla (ej. /?pantalla=autorizaciones), la abre.
+        if (url !== '/' && 'navigate' in cliente) {
+          return cliente.navigate(url).then((c) => (c || cliente).focus());
+        }
+        return cliente.focus();
       }
       if (self.clients.openWindow) return self.clients.openWindow(url);
     })

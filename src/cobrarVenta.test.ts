@@ -2,9 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 
 // api.ts y offline.ts usan el navegador al cargarse; aqui no hacen falta
 // porque cada prueba manda sus propias versiones falsas.
-vi.mock('./api', () => ({ registrarVenta: vi.fn(), confirmarCotizacion: vi.fn(), subirComprobanteTransferenciaVenta: vi.fn() }));
+vi.mock('./api', () => ({ registrarVentaConAutorizacion: vi.fn(), confirmarCotizacion: vi.fn(), subirComprobanteTransferenciaVenta: vi.fn() }));
 vi.mock('./offline', () => ({ encolarVenta: vi.fn(), descontarStockLocal: vi.fn() }));
 
+import { AutorizacionCanceladaError } from './autorizacion';
 import { cobrarVenta, productoSinStockSuficiente, renglonRequiereAutorizacion, type DatosCobro } from './cobrarVenta';
 import type { ItemCarrito } from './Carrito';
 
@@ -36,12 +37,19 @@ describe('cobrarVenta', () => {
     expect(dep.encolarVenta).not.toHaveBeenCalled();
   });
 
-  it('el PIN solo viaja en los renglones por debajo del costo', async () => {
+  it('el motivo va una vez con la nota; ningun renglon lleva PIN', async () => {
     const dep = falsas();
-    await cobrarVenta({ carrito: [arrachera, bajoCosto], datos: { ...datos, autorizadoPin: '1234' }, cotizacionId: null, catalogo }, dep);
-    const items = dep.registrarVenta.mock.calls[0][0].items;
-    expect(items[0].autorizadoPin).toBeUndefined();
-    expect(items[1].autorizadoPin).toBe('1234');
+    await cobrarVenta({ carrito: [arrachera, bajoCosto], datos: { ...datos, motivoAutorizacion: 'cliente mayorista' }, cotizacionId: null, catalogo }, dep);
+    const payload = dep.registrarVenta.mock.calls[0][0];
+    expect(payload.motivoAutorizacion).toBe('cliente mayorista');
+    expect(JSON.stringify(payload.items)).not.toMatch(/autorizado|Pin|telefono/);
+  });
+
+  it('si cancelan la espera de autorizacion, se muestra el aviso y no se guarda sin internet', async () => {
+    const dep = falsas({ registrarVenta: vi.fn().mockRejectedValue(new AutorizacionCanceladaError()) });
+    const r = await cobrarVenta({ carrito: [bajoCosto], datos, cotizacionId: null, catalogo }, dep);
+    expect(r).toEqual({ tipo: 'error', mensaje: 'Se canceló la solicitud de autorización.' });
+    expect(dep.encolarVenta).not.toHaveBeenCalled();
   });
 
   it('sin internet: se guarda en el celular con su total y descuenta el stock local', async () => {
@@ -59,7 +67,7 @@ describe('cobrarVenta', () => {
     expect(dep.encolarVenta).not.toHaveBeenCalled();
   });
 
-  it('sin internet y con precio bajo costo: no se guarda (el PIN no se puede revisar)', async () => {
+  it('sin internet y con precio bajo costo: no se guarda (nadie la puede aprobar)', async () => {
     const dep = falsas({ registrarVenta: vi.fn().mockRejectedValue(sinRed) });
     const r = await cobrarVenta({ carrito: [bajoCosto], datos, cotizacionId: null, catalogo }, dep);
     expect(r.tipo).toBe('error');

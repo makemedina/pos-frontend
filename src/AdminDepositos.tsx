@@ -1,8 +1,9 @@
 import { coincideBusqueda } from './busqueda';
+import { esErrorDeAutorizacion } from './autorizacion';
 import { Icono } from './iconos';
 import { useEffect, useState } from 'react';
 import { formatoMoneda, formatoFecha, formatoFechaHora } from './formato';
-import { headerAuth, API_URL, fetchServidor } from './api';
+import { headerAuth, API_URL, fetchServidor, cancelarDeposito } from './api';
 import { exportarAExcel, numeroSemana } from './exportarExcel';
 
 interface Deposito {
@@ -34,9 +35,6 @@ export function AdminDepositos({ onCerrar }: Props) {
   const [busqueda, setBusqueda] = useState('');
 
   const [confirmandoId, setConfirmandoId] = useState<string | null>(null);
-  const [necesitaAutorizacion, setNecesitaAutorizacion] = useState(false);
-  const [autorizadoPorTelefono, setAutorizadoPorTelefono] = useState('');
-  const [autorizadoPin, setAutorizadoPin] = useState('');
   const [cancelando, setCancelando] = useState(false);
 
   useEffect(() => {
@@ -118,33 +116,17 @@ export function AdminDepositos({ onCerrar }: Props) {
   async function confirmarCancelacion(depositoId: string) {
     setCancelando(true);
     try {
-      const res = await fetchServidor(`${API_URL}/depositos/${depositoId}/cancelar`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...headerAuth() },
-        body: JSON.stringify(
-          necesitaAutorizacion ? { telefono: autorizadoPorTelefono, pin: autorizadoPin } : {}
-        ),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        if (data.code === 'REQUIERE_AUTORIZACION') {
-          setNecesitaAutorizacion(true);
-          setMensaje(data.error || 'Se necesita el teléfono y PIN de un administrador para cancelarlo.');
-        } else {
-          setMensaje(data.error || 'No se pudo cancelar el depósito.');
-        }
-        return;
-      }
+      await cancelarDeposito(depositoId);
       setMensaje('Depósito cancelado: se regresó el monto a efectivo.');
       setConfirmandoId(null);
-      setNecesitaAutorizacion(false);
-      setAutorizadoPorTelefono('');
-      setAutorizadoPin('');
       cargar();
+    } catch (err: any) {
+      setMensaje(esErrorDeAutorizacion(err) ? err.message : err.error || 'No se pudo cancelar el depósito.');
     } finally {
       setCancelando(false);
     }
   }
+
 
   async function exportar() {
     try {
@@ -296,26 +278,11 @@ export function AdminDepositos({ onCerrar }: Props) {
                       <p className="texto-alerta fw-600">
                         ¿Seguro que quieres cancelar este depósito? No se puede deshacer.
                       </p>
-                      {necesitaAutorizacion && (
-                        <>
-                          <input
-                            placeholder="Teléfono del administrador"
-                            value={autorizadoPorTelefono}
-                            onChange={(e) => setAutorizadoPorTelefono(e.target.value)}
-                          />
-                          <input
-                            placeholder="PIN"
-                            type="password"
-                            value={autorizadoPin}
-                            onChange={(e) => setAutorizadoPin(e.target.value)}
-                          />
-                        </>
-                      )}
                       <div className="fila-gap-8-mt-8">
                         <button onClick={() => confirmarCancelacion(deposito.id)} disabled={cancelando} className="flex-1">
                           {cancelando ? 'Cancelando...' : 'Sí, cancelar'}
                         </button>
-                        <button onClick={() => { setConfirmandoId(null); setNecesitaAutorizacion(false); }} className="flex-1">
+                        <button onClick={() => setConfirmandoId(null)} className="flex-1">
                           No, regresar
                         </button>
                       </div>

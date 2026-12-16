@@ -3,12 +3,13 @@
 // La pantalla (App.tsx) solo pinta lo que regresa: mensaje, recibo y carrito.
 import {
   confirmarCotizacion,
-  registrarVenta,
+  registrarVentaConAutorizacion,
   subirComprobanteTransferenciaVenta,
   type VarianteCatalogo,
 } from './api';
 import type { ItemCarrito } from './Carrito';
 import { descontarStockLocal, encolarVenta } from './offline';
+import { AutorizacionCanceladaError } from './autorizacion';
 
 export interface DatosCobro {
   clienteId: string;
@@ -17,8 +18,6 @@ export interface DatosCobro {
   esCredito: boolean;
   pagos: { monto: number; metodoPago: string }[];
   cargoDomicilio: number;
-  autorizadoPorTelefono?: string;
-  autorizadoPin?: string;
   motivoAutorizacion?: string;
   fotoComprobante?: File;
 }
@@ -30,7 +29,7 @@ export type ResultadoCobro =
 
 // Lo que usa cobrarVenta de afuera; las pruebas lo cambian por versiones falsas.
 export const dependenciasReales = {
-  registrarVenta,
+  registrarVenta: registrarVentaConAutorizacion,
   confirmarCotizacion,
   subirComprobanteTransferenciaVenta,
   encolarVenta,
@@ -71,7 +70,9 @@ export function mensajeDeErrorDelServidor(err: any): string {
     case 'STOCK_INSUFICIENTE':
       return 'No hay stock suficiente para completar la venta.';
     case 'REQUIERE_AUTORIZACION':
-      return 'El telefono, PIN o motivo de autorizacion no son validos. Verifica con el administrador.';
+    case 'AUTORIZACION_RECHAZADA':
+    case 'MOTIVO_REQUERIDO':
+      return err.message;
     case 'CLIENTE_SIN_CREDITO':
       return 'Este cliente no tiene autorizado comprar a credito.';
     case 'COTIZACION_YA_RESUELTA':
@@ -95,8 +96,6 @@ export async function cobrarVenta(
           esCredito: datos.esCredito,
           pagos: datos.pagos,
           cargoDomicilio: datos.cargoDomicilio,
-          autorizadoPorTelefono: datos.autorizadoPorTelefono,
-          autorizadoPin: datos.autorizadoPin,
           motivoAutorizacion: datos.motivoAutorizacion,
         })
       : await dep.registrarVenta({
@@ -105,16 +104,8 @@ export async function cobrarVenta(
             varianteId: i.varianteId,
             cantidad: i.cantidad,
             precioUnitario: i.precioUnitario,
-            // Solo se manda la autorizacion en las lineas que realmente
-            // la necesitan, no a toda la nota.
-            ...(renglonRequiereAutorizacion(i)
-              ? {
-                  autorizadoPorTelefono: datos.autorizadoPorTelefono,
-                  autorizadoPin: datos.autorizadoPin,
-                  motivoAutorizacion: datos.motivoAutorizacion,
-                }
-              : {}),
           })),
+          motivoAutorizacion: datos.motivoAutorizacion,
           esCredito: datos.esCredito,
           pagos: datos.pagos,
           cargoDomicilio: datos.cargoDomicilio,
@@ -132,6 +123,7 @@ export async function cobrarVenta(
     }
     return { tipo: 'vendida', venta: resultado.venta, saldoTotalCliente: resultado.saldoTotalCliente, avisoFoto };
   } catch (err: any) {
+    if (err instanceof AutorizacionCanceladaError) return { tipo: 'error', mensaje: err.message };
     if (!esFalloDeRed(err)) {
       return {
         tipo: 'error',
@@ -145,7 +137,7 @@ export async function cobrarVenta(
       return { tipo: 'error', mensaje: 'No se pudo confirmar la cotización sin conexión. Intenta de nuevo cuando vuelva internet.' };
     }
     if (carrito.some(renglonRequiereAutorizacion)) {
-      // Sin conexion no se puede validar el PIN contra el servidor.
+      // Sin conexion nadie puede aprobarla.
       return {
         tipo: 'error',
         mensaje: 'Esta venta necesita autorización de un administrador y no se puede completar sin conexión a internet.',

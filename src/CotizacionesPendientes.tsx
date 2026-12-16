@@ -1,4 +1,5 @@
 import { Icono } from './iconos';
+import { esErrorDeAutorizacion } from './autorizacion';
 import { useEffect, useState } from 'react';
 import { formatoMoneda, formatoFechaHora } from './formato';
 import {
@@ -30,8 +31,6 @@ export function CotizacionesPendientes({ vendedorNombre, onCerrar, onCambio, onV
   const [montoEfectivo, setMontoEfectivo] = useState(0);
   const [montoTransferencia, setMontoTransferencia] = useState(0);
   const [necesitaAutorizacion, setNecesitaAutorizacion] = useState(false);
-  const [autorizadoPorTelefono, setAutorizadoPorTelefono] = useState('');
-  const [autorizadoPin, setAutorizadoPin] = useState('');
   const [motivoAutorizacion, setMotivoAutorizacion] = useState('');
   const [confirmando, setConfirmando] = useState(false);
   const [confirmandoCancelar, setConfirmandoCancelar] = useState(false);
@@ -55,8 +54,6 @@ export function CotizacionesPendientes({ vendedorNombre, onCerrar, onCambio, onV
   async function abrirDetalle(id: string) {
     setCargandoDetalle(true);
     setNecesitaAutorizacion(false);
-    setAutorizadoPorTelefono('');
-    setAutorizadoPin('');
     setMotivoAutorizacion('');
     setEsCredito(false);
     setConfirmandoCancelar(false);
@@ -120,8 +117,6 @@ export function CotizacionesPendientes({ vendedorNombre, onCerrar, onCambio, onV
       const resultado = await confirmarCotizacion(detalle.id, {
         esCredito,
         pagos,
-        autorizadoPorTelefono: autorizadoPorTelefono.trim() || undefined,
-        autorizadoPin: autorizadoPin.trim() || undefined,
         motivoAutorizacion: motivoAutorizacion.trim() || undefined,
       });
       onVentaConfirmada({
@@ -145,9 +140,11 @@ export function CotizacionesPendientes({ vendedorNombre, onCerrar, onCambio, onV
       cargar();
       onCambio();
     } catch (err: any) {
-      if (err.code === 'REQUIERE_AUTORIZACION') {
+      if (err.code === 'MOTIVO_REQUERIDO') {
         setNecesitaAutorizacion(true);
-        setMensaje('Algún producto quedó con precio bajo costo: se necesita teléfono, PIN y motivo de un administrador.');
+        setMensaje('Algún producto quedó con precio bajo costo: escribe el motivo y vuelve a confirmar para pedir autorización.');
+      } else if (esErrorDeAutorizacion(err)) {
+        setMensaje(err.message);
       } else if (err.code === 'STOCK_INSUFICIENTE') {
         setMensaje('Ya no hay stock suficiente para completar esta venta.');
       } else if (err.code === 'CLIENTE_SIN_CREDITO') {
@@ -301,22 +298,9 @@ export function CotizacionesPendientes({ vendedorNombre, onCerrar, onCambio, onV
 
               {necesitaAutorizacion && (
                 <div className="bloque-autorizacion">
-                  <label className="etiqueta">Telefono del administrador</label>
+                  <label className="etiqueta">Motivo</label>
                   <input
-                    placeholder="Telefono de quien autoriza"
-                    value={autorizadoPorTelefono}
-                    onChange={(e) => setAutorizadoPorTelefono(e.target.value)}
-                  />
-                  <label className="etiqueta">PIN del administrador</label>
-                  <input
-                    placeholder="PIN dictado por el administrador"
-                    type="password"
-                    value={autorizadoPin}
-                    onChange={(e) => setAutorizadoPin(e.target.value)}
-                  />
-                  <label className="etiqueta">Motivo de autorizacion</label>
-                  <input
-                    placeholder="Motivo de autorizacion"
+                    placeholder="¿Por qué se vende a este precio?"
                     value={motivoAutorizacion}
                     onChange={(e) => setMotivoAutorizacion(e.target.value)}
                   />

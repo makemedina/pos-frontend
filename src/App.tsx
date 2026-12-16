@@ -15,6 +15,7 @@ import {
   obtenerProspectosDeHoy,
   obtenerPendientes,
   chatsNoLeidosWhatsapp,
+  listarAutorizacionesPendientes,
   listarChatsWhatsapp,
   obtenerSesionActual,
   alExpirarLaSesion,
@@ -48,6 +49,7 @@ import { AdminBackups } from './AdminBackups';
 import { AdminWhatsapp } from './AdminWhatsapp';
 import { ChatsWhatsapp } from './ChatsWhatsapp';
 import { AdminGastos } from './AdminGastos';
+import { AdminMantenimientoAutomoviles } from './AdminMantenimientoAutomoviles';
 import { AdminDepositos } from './AdminDepositos';
 import { AdminCorteCaja } from './AdminCorteCaja';
 import { AdminDashboard } from './AdminDashboard';
@@ -83,6 +85,8 @@ import {
   obtenerVentasPendientes,
 } from './offline';
 import { VentasOffline } from './VentasOffline';
+import { AdminAutorizaciones } from './AdminAutorizaciones';
+import { EsperaAutorizacion } from './EsperaAutorizacion';
 
 type Pantalla =
   | 'inicio'
@@ -100,6 +104,7 @@ type Pantalla =
   | 'usuarios'
   | 'gastos'
   | 'categoriasGasto'
+  | 'mantenimientoAutomoviles'
   | 'depositos'
   | 'corte'
   | 'dashboard'
@@ -129,7 +134,8 @@ type Pantalla =
   | 'whatsapp'
   | 'chats'
   | 'prospeccion'
-  | 'prospectos';
+  | 'prospectos'
+  | 'autorizaciones';
 
 interface OpcionMenu {
   pantalla: Pantalla;
@@ -148,6 +154,7 @@ const OPCIONES_MENU: OpcionMenu[] = [
   { pantalla: 'inicio', icono: 'casa', titulo: 'Inicio', descripcion: 'Pantalla principal: nueva venta y pendientes', color: '#475569' },
   { pantalla: 'ventas', icono: 'ventas', titulo: 'Ventas', descripcion: 'Historial de ventas y exportar a Excel', color: 'var(--acento-solido)' },
   { pantalla: 'clientes', icono: 'clientes', titulo: 'Clientes', descripcion: 'Lista de clientes: alta, edición y datos', color: '#ab6f47' },
+  { pantalla: 'autorizaciones', icono: 'objetivo', titulo: 'Autorizaciones', descripcion: 'Lo que esperan que apruebes', color: '#b4543a' },
   { pantalla: 'chats', icono: 'telefono', titulo: 'Chats de WhatsApp', descripcion: 'Mensajes del número de los anuncios', color: '#1f8f4e' },
   { pantalla: 'prospectos', icono: 'objetivo', titulo: 'Prospectos', descripcion: 'Posibles clientes: bitácora y seguimientos', color: '#8a5a6e' },
   { pantalla: 'clientesMenu', icono: 'cobranza', titulo: 'Cobranza', descripcion: 'Cartera, cartera vencida, notas antiguas y llamadas', color: '#4f7a5f' },
@@ -182,6 +189,7 @@ const SECCION_DE_PANTALLA: Partial<Record<Pantalla, Pantalla>> = {
   corte: 'finanzasMenu',
   historialCortes: 'finanzasMenu',
   gastos: 'finanzasMenu',
+  mantenimientoAutomoviles: 'finanzasMenu',
   depositos: 'finanzasMenu',
   dashboard: 'finanzasMenu',
   analiticaVentas: 'finanzasMenu',
@@ -225,6 +233,8 @@ function puedeVer(pantalla: Pantalla, usuario: UsuarioSesion): boolean {
       return true; // cualquiera puede configurar el recibo/impresora (lo usan al vender)
     case 'gastos':
       return true; // cualquiera puede registrar/ver sus propios gastos
+    case 'mantenimientoAutomoviles':
+      return true; // cualquiera registra servicios; el costo se oculta sin permiso (lo quita el servidor)
     case 'depositos':
       return true; // cualquiera puede registrar/ver sus propios depositos a banco
     case 'corte':
@@ -253,6 +263,8 @@ function puedeVer(pantalla: Pantalla, usuario: UsuarioSesion): boolean {
       return false; // solo administrador puede editar cortes pasados
     case 'prospeccion':
       return false; // solo administrador
+    case 'autorizaciones':
+      return !!usuario.permisos?.puedeAutorizar; // y el administrador (arriba)
     case 'clientesMenu':
       return (
         puedeVer('clientes', usuario) ||
@@ -339,6 +351,7 @@ export default function App() {
 
   // Mensajes sin leer en Chats de WhatsApp (numero de los anuncios).
   const [chatsNoLeidos, setChatsNoLeidos] = useState(0);
+  const [autorizacionesPendientes, setAutorizacionesPendientes] = useState(0);
 
   // Listas detras de cada contador, para la vista previa de las fichas de
   // pendientes en la pantalla de inicio.
@@ -405,6 +418,34 @@ export default function App() {
         cargarNotasAntiguasCount();
       }
       cargarLlamadasPendientesHoyCount();
+    }
+  }, [usuario]);
+
+  // Quien aprueba: cuantas autorizaciones estan esperando (cada 20 s y al volver a la pestaña).
+  useEffect(() => {
+    if (!usuario || !puedeVer('autorizaciones', usuario)) return;
+    const revisar = () => {
+      if (document.hidden) return;
+      listarAutorizacionesPendientes()
+        .then((l) => setAutorizacionesPendientes(l.length))
+        .catch(() => {});
+    };
+    revisar();
+    const t = window.setInterval(revisar, 20_000);
+    document.addEventListener('visibilitychange', revisar);
+    return () => {
+      window.clearInterval(t);
+      document.removeEventListener('visibilitychange', revisar);
+    };
+  }, [usuario]);
+
+  // El aviso push de una autorizacion abre la app con ?pantalla=autorizaciones.
+  useEffect(() => {
+    if (!usuario) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('pantalla') === 'autorizaciones' && puedeVer('autorizaciones', usuario)) {
+      setPantallaActiva('autorizaciones');
+      window.history.replaceState(null, '', window.location.pathname);
     }
   }, [usuario]);
 
@@ -820,6 +861,7 @@ export default function App() {
       return renderSubmenu('Finanzas', [
         { pantalla: 'corte', icono: 'calculadora', titulo: 'Corte de caja', descripcion: 'Cierre diario de efectivo y banco', clase: 'boton-flotante-corte' },
         { pantalla: 'gastos', icono: 'cartera', titulo: 'Gastos', descripcion: 'Registrar y ver gastos operativos', clase: 'boton-flotante-gastos' },
+        { pantalla: 'mantenimientoAutomoviles', icono: 'herramientas', titulo: 'Mantenimiento de vehículos', descripcion: 'Servicios, kilometraje y próximos cambios', clase: 'boton-flotante-gastos' },
         { pantalla: 'depositos', icono: 'banco', titulo: 'Depósitos a banco', descripcion: 'Traspasar efectivo a banco', clase: 'boton-flotante-gastos' },
         { pantalla: 'dashboard', icono: 'finanzas', titulo: 'Estadísticas', descripcion: 'Ventas, utilidad y mas vendidos', clase: 'boton-flotante-dashboard' },
         { pantalla: 'analiticaVentas', icono: 'objetivo', titulo: 'Analítica de ventas', descripcion: 'Clientes que dejaron de comprar o compran menos', clase: 'boton-flotante-dashboard' },
@@ -915,6 +957,9 @@ export default function App() {
         />
       );
     }
+    if (pantallaActiva === 'mantenimientoAutomoviles') {
+      return <AdminMantenimientoAutomoviles onCerrar={() => abrirPantalla('finanzasMenu')} />;
+    }
     if (pantallaActiva === 'categoriasGasto') {
       return <AdminCategoriasGasto onCerrar={() => abrirPantalla('configuracionMenu')} />;
     }
@@ -1008,6 +1053,9 @@ export default function App() {
           prospectoInicialId={prospectoAbrirId}
         />
       );
+    }
+    if (pantallaActiva === 'autorizaciones') {
+      return <AdminAutorizaciones onCerrar={volverAlInicio} onCambio={setAutorizacionesPendientes} />;
     }
     if (pantallaActiva === 'pendientes') {
       return <AdminPendientes onCerrar={() => abrirPantalla(regresoPendientes)} />;
@@ -1133,7 +1181,8 @@ export default function App() {
             descripcion: o.descripcion,
             color: o.color,
             onAbrir: () => abrirPantalla(o.pantalla),
-            contador: o.pantalla === 'chats' ? chatsNoLeidos : undefined,
+            contador:
+              o.pantalla === 'chats' ? chatsNoLeidos : o.pantalla === 'autorizaciones' ? autorizacionesPendientes || undefined : undefined,
           };
           // Pendientes va justo despues de Clientes (ya no vive en Cobranza).
           if (o.pantalla !== 'clientes' || !puedeVer('pendientes', usuario)) return [acceso];
@@ -1177,6 +1226,7 @@ export default function App() {
 
   return (
     <div className="app-shell">
+      <EsperaAutorizacion />
       {/* Solo visible en pantallas anchas (laptop/desktop, ver index.css) --
           en celular la navegacion sigue siendo el menu ☰ de siempre. */}
       <aside className="sidebar-desktop">
@@ -1191,6 +1241,7 @@ export default function App() {
               <span className="sidebar-desktop-icono" style={{ background: o.color }}><Icono nombre={o.icono} size={16} /></span>
               <span>{o.titulo}</span>
               {o.pantalla === 'chats' && chatsNoLeidos > 0 && <span className="chats-no-leidos" style={{ marginLeft: 'auto' }}>{chatsNoLeidos}</span>}
+              {o.pantalla === 'autorizaciones' && autorizacionesPendientes > 0 && <span className="chats-no-leidos" style={{ marginLeft: 'auto' }}>{autorizacionesPendientes}</span>}
             </div>
           ))}
         </nav>
@@ -1357,6 +1408,7 @@ export default function App() {
                   <div className="t-tenue-12">{o.descripcion}</div>
                 </div>
                 {o.pantalla === 'chats' && chatsNoLeidos > 0 && <span className="chats-no-leidos">{chatsNoLeidos}</span>}
+                {o.pantalla === 'autorizaciones' && autorizacionesPendientes > 0 && <span className="chats-no-leidos">{autorizacionesPendientes}</span>}
               </div>
             ))}
 

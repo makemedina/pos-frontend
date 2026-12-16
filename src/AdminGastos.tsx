@@ -1,4 +1,5 @@
 import { coincideBusqueda, normalizarTexto } from './busqueda';
+import { esErrorDeAutorizacion } from './autorizacion';
 import { Icono, type NombreIcono } from './iconos';
 import { useEffect, useRef, useState } from 'react';
 import { formatoMoneda, formatoFecha, formatoFechaHora } from './formato';
@@ -17,6 +18,7 @@ import {
   type CategoriaGasto,
   type GastoHistorial,
   fetchServidor,
+  cancelarGasto,
 } from './api';
 import { exportarAExcel, numeroSemana } from './exportarExcel';
 import { DEPARTAMENTOS, ESTILO_DEPARTAMENTO } from './categoriasGasto';
@@ -122,9 +124,6 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
   const [cargandoHistorial, setCargandoHistorial] = useState(true);
 
   const [confirmandoId, setConfirmandoId] = useState<string | null>(null);
-  const [necesitaAutorizacion, setNecesitaAutorizacion] = useState(false);
-  const [autorizadoPorTelefono, setAutorizadoPorTelefono] = useState('');
-  const [autorizadoPin, setAutorizadoPin] = useState('');
   const [cancelando, setCancelando] = useState(false);
 
   // Edicion de un gasto ya registrado (solo administrador).
@@ -272,35 +271,17 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
   async function confirmarCancelacion(gastoId: string) {
     setCancelando(true);
     try {
-      const res = await fetchServidor(`${API_URL}/gastos/${gastoId}/cancelar`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...headerAuth() },
-        body: JSON.stringify(
-          necesitaAutorizacion ? { telefono: autorizadoPorTelefono, pin: autorizadoPin } : {}
-        ),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        if (data.code === 'REQUIERE_AUTORIZACION') {
-          setNecesitaAutorizacion(true);
-          setMensaje(data.error || 'Se necesita el teléfono y PIN de un administrador para cancelarlo.');
-        } else {
-          setMensaje(data.error || 'No se pudo cancelar el gasto.');
-        }
-        return;
-      }
+      const data = await cancelarGasto(gastoId);
       setMensaje(`Gasto cancelado.${avisoCortesRecalculados([data.corteRecalculado])}`);
       setConfirmandoId(null);
-      setNecesitaAutorizacion(false);
-      setAutorizadoPorTelefono('');
-      setAutorizadoPin('');
       cargarHistorial();
     } catch (err: any) {
-      setMensaje(err.error || 'No se pudo cancelar el gasto.');
+      setMensaje(esErrorDeAutorizacion(err) ? err.message : err.error || 'No se pudo cancelar el gasto.');
     } finally {
       setCancelando(false);
     }
   }
+
 
   function iniciarEdicion(gasto: Gasto) {
     setEditandoId(gasto.id);
@@ -1169,26 +1150,11 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
                       <p className="texto-alerta fw-600">
                         ¿Seguro que quieres cancelar este gasto? No se puede deshacer.
                       </p>
-                      {necesitaAutorizacion && (
-                        <>
-                          <input
-                            placeholder="Teléfono del administrador"
-                            value={autorizadoPorTelefono}
-                            onChange={(e) => setAutorizadoPorTelefono(e.target.value)}
-                          />
-                          <input
-                            placeholder="PIN"
-                            type="password"
-                            value={autorizadoPin}
-                            onChange={(e) => setAutorizadoPin(e.target.value)}
-                          />
-                        </>
-                      )}
                       <div className="fila-gap-8-mt-8">
                         <button onClick={() => confirmarCancelacion(gasto.id)} disabled={cancelando} className="flex-1">
                           {cancelando ? 'Cancelando...' : 'Sí, cancelar'}
                         </button>
-                        <button onClick={() => { setConfirmandoId(null); setNecesitaAutorizacion(false); }} className="flex-1">
+                        <button onClick={() => setConfirmandoId(null)} className="flex-1">
                           No, regresar
                         </button>
                       </div>

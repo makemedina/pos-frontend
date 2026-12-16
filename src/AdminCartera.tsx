@@ -383,7 +383,7 @@ export function AdminCartera({ onCerrar, vencida = false }: Props) {
 
   async function confirmarCancelarGrupo(grupoKey: string) {
     if (!clienteElegido) return;
-    await cancelarGrupo.confirmar((autorizacion) => cancelarGrupoPago(grupoKey, autorizacion), {
+    await cancelarGrupo.confirmar(() => cancelarGrupoPago(grupoKey), {
       mensajeOk: 'Pago cancelado. Las notas que cubría vuelven a quedar con saldo pendiente.',
       despues: async () => setGruposPago(await obtenerPagosDeCliente(clienteElegido.id)),
     });
@@ -507,7 +507,7 @@ export function AdminCartera({ onCerrar, vencida = false }: Props) {
 
   async function confirmarCancelarPago(pagoId: string) {
     if (!notaElegida || !clienteElegido) return;
-    await cancelarUnPago.confirmar((autorizacion) => cancelarPagoVenta(notaElegida.id, pagoId, autorizacion), {
+    await cancelarUnPago.confirmar(() => cancelarPagoVenta(notaElegida.id, pagoId), {
       mensajeOk: 'Pago cancelado.',
       despues: async () => {
         const [notaData, pagosData] = await Promise.all([

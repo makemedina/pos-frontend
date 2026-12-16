@@ -1,4 +1,5 @@
 import { Icono } from './iconos';
+import { esErrorDeAutorizacion } from './autorizacion';
 import { useEffect, useState } from 'react';
 import { formatoMoneda, formatoFecha, formatoFechaHora } from './formato';
 import {
@@ -39,9 +40,6 @@ export function CompraDetalleModal({ compraId, onCerrar, onCancelada }: Props) {
   const [imagenBlob, setImagenBlob] = useState<Blob | null>(null);
   const [pdfBlob, setPdfBlob] = useState<Blob | null>(null);
   const [confirmandoCancelacion, setConfirmandoCancelacion] = useState(false);
-  const [necesitaAutorizacion, setNecesitaAutorizacion] = useState(false);
-  const [autorizadoPorTelefono, setAutorizadoPorTelefono] = useState('');
-  const [autorizadoPin, setAutorizadoPin] = useState('');
   const [cancelando, setCancelando] = useState(false);
   const [corrigiendo, setCorrigiendo] = useState(false);
   const [facturaAbierta, setFacturaAbierta] = useState<string | null>(null);
@@ -52,9 +50,6 @@ export function CompraDetalleModal({ compraId, onCerrar, onCancelada }: Props) {
   // de transferencia), aunque la factura ya no sea de hoy.
   const [pagos, setPagos] = useState<PagoCompraHistorial[]>([]);
   const [confirmandoCancelarPagoId, setConfirmandoCancelarPagoId] = useState<string | null>(null);
-  const [necesitaAutorizacionPago, setNecesitaAutorizacionPago] = useState(false);
-  const [autorizadoPorTelefonoPago, setAutorizadoPorTelefonoPago] = useState('');
-  const [autorizadoPinPago, setAutorizadoPinPago] = useState('');
   const [cancelandoPago, setCancelandoPago] = useState(false);
 
   // Corregir un renglon (producto o costo por kg) sin cancelar la compra.
@@ -73,26 +68,14 @@ export function CompraDetalleModal({ compraId, onCerrar, onCancelada }: Props) {
 
   function pedirCancelarPago(pagoId: string) {
     setConfirmandoCancelarPagoId(pagoId);
-    setNecesitaAutorizacionPago(false);
-    setAutorizadoPorTelefonoPago('');
-    setAutorizadoPinPago('');
   }
 
   async function confirmarCancelarPago(pagoId: string) {
     setCancelandoPago(true);
     try {
-      await cancelarPagoCompra(
-        compraId,
-        pagoId,
-        necesitaAutorizacionPago
-          ? { telefono: autorizadoPorTelefonoPago, pin: autorizadoPinPago }
-          : undefined
-      );
+      await cancelarPagoCompra(compraId, pagoId);
       setMensaje('Pago cancelado.');
       setConfirmandoCancelarPagoId(null);
-      setNecesitaAutorizacionPago(false);
-      setAutorizadoPorTelefonoPago('');
-      setAutorizadoPinPago('');
       const [compraActualizada, pagosData] = await Promise.all([
         obtenerDetalleCompra(compraId),
         obtenerPagosDeCompra(compraId),
@@ -101,9 +84,8 @@ export function CompraDetalleModal({ compraId, onCerrar, onCancelada }: Props) {
       setPagos(pagosData);
       onCancelada?.();
     } catch (err: any) {
-      if (err.code === 'REQUIERE_AUTORIZACION') {
-        setNecesitaAutorizacionPago(true);
-        setMensaje(err.message || 'Se necesita el teléfono y PIN de un administrador para cancelarlo.');
+      if (esErrorDeAutorizacion(err)) {
+        setMensaje(err.message);
       } else if (err.code === 'PAGO_YA_CANCELADO') {
         setMensaje('Este pago ya estaba cancelado.');
         setConfirmandoCancelarPagoId(null);
@@ -203,10 +185,9 @@ export function CompraDetalleModal({ compraId, onCerrar, onCancelada }: Props) {
 
   async function guardarCorreccion(
     loteId: string,
-    cambios: { varianteId?: string; costoUnitario?: number },
-    autorizacion: { telefono: string; pin: string }
+    cambios: { varianteId?: string; costoUnitario?: number }
   ) {
-    const r = await corregirRenglonCompra(compraId, loteId, cambios, autorizacion);
+    const r = await corregirRenglonCompra(compraId, loteId, cambios);
     setLoteACorregir(null);
     setEligiendoRenglon(false);
     const partes = ['Corrección guardada.'];
@@ -222,20 +203,15 @@ export function CompraDetalleModal({ compraId, onCerrar, onCancelada }: Props) {
   async function confirmarCancelacion() {
     setCancelando(true);
     try {
-      await cancelarCompra(
-        compraId,
-        necesitaAutorizacion ? { telefono: autorizadoPorTelefono, pin: autorizadoPin } : undefined
-      );
+      await cancelarCompra(compraId);
       setMensaje('Compra cancelada. El inventario de esa mercancía se puso en cero.');
       setConfirmandoCancelacion(false);
-      setNecesitaAutorizacion(false);
       onCancelada?.();
       const actualizada = await obtenerDetalleCompra(compraId);
       setCompra(actualizada);
     } catch (err: any) {
-      if (err.code === 'REQUIERE_AUTORIZACION') {
-        setNecesitaAutorizacion(true);
-        setMensaje(err.message || 'Se necesita el teléfono y PIN de un administrador para cancelarlo.');
+      if (esErrorDeAutorizacion(err)) {
+        setMensaje(err.message);
       } else {
         setMensaje(err.error || 'No se pudo cancelar la compra.');
       }
@@ -334,21 +310,6 @@ export function CompraDetalleModal({ compraId, onCerrar, onCancelada }: Props) {
                             <p className="texto-alerta fw-600">
                               ¿Seguro que quieres cancelar este pago? No se puede deshacer.
                             </p>
-                            {necesitaAutorizacionPago && (
-                              <>
-                                <input
-                                  placeholder="Teléfono del administrador"
-                                  value={autorizadoPorTelefonoPago}
-                                  onChange={(e) => setAutorizadoPorTelefonoPago(e.target.value)}
-                                />
-                                <input
-                                  placeholder="PIN"
-                                  type="password"
-                                  value={autorizadoPinPago}
-                                  onChange={(e) => setAutorizadoPinPago(e.target.value)}
-                                />
-                              </>
-                            )}
                             <div className="fila-gap-8-mt-8">
                               <button onClick={() => confirmarCancelarPago(p.id)} disabled={cancelandoPago} className="flex-1">
                                 {cancelandoPago ? 'Cancelando...' : 'Sí, cancelar'}
@@ -456,7 +417,7 @@ export function CompraDetalleModal({ compraId, onCerrar, onCancelada }: Props) {
                   cantidadVendida={it.cantidadVendidaOAjustada}
                   renglonesVenta={it.renglonesVenta}
                   compra={{ total: compra.total, saldoPendiente: compra.saldoPendiente }}
-                  onGuardar={(cambios, aut) => guardarCorreccion(loteACorregir, cambios, aut)}
+                  onGuardar={(cambios) => guardarCorreccion(loteACorregir, cambios)}
                   onCancelar={() => setLoteACorregir(null)}
                 />
               );
@@ -479,31 +440,13 @@ export function CompraDetalleModal({ compraId, onCerrar, onCancelada }: Props) {
                   mercancía se ha vendido todavía. Esta acción no se puede deshacer.
                 </p>
 
-                {necesitaAutorizacion && (
-                  <>
-                    <input
-                      placeholder="Teléfono del administrador"
-                      value={autorizadoPorTelefono}
-                      onChange={(e) => setAutorizadoPorTelefono(e.target.value)}
-                    />
-                    <input
-                      placeholder="PIN"
-                      type="password"
-                      value={autorizadoPin}
-                      onChange={(e) => setAutorizadoPin(e.target.value)}
-                    />
-                  </>
-                )}
 
                 <div className="fila-gap-8-mt-8">
                   <button onClick={confirmarCancelacion} disabled={cancelando} className="flex-1">
                     {cancelando ? 'Cancelando...' : 'Sí, cancelar compra'}
                   </button>
                   <button
-                    onClick={() => {
-                      setConfirmandoCancelacion(false);
-                      setNecesitaAutorizacion(false);
-                    }}
+                    onClick={() => setConfirmandoCancelacion(false)}
                     className="flex-1"
                   >
                     No, regresar

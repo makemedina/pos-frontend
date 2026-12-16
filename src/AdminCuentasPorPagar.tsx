@@ -340,7 +340,7 @@ export function AdminCuentasPorPagar({ onCerrar }: Props) {
 
   async function confirmarCancelarGrupo(grupoKey: string) {
     if (!proveedorElegido) return;
-    await cancelarGrupo.confirmar((autorizacion) => cancelarGrupoPagoCompra(grupoKey, autorizacion), {
+    await cancelarGrupo.confirmar(() => cancelarGrupoPagoCompra(grupoKey), {
       mensajeOk: 'Pago cancelado. Las facturas que cubría vuelven a quedar con saldo pendiente.',
       codigosConMensajePropio: CODIGOS_CON_MENSAJE_PROPIO,
       despues: async () => {
@@ -440,7 +440,7 @@ export function AdminCuentasPorPagar({ onCerrar }: Props) {
 
   async function confirmarCancelarPago(pagoId: string) {
     if (!facturaElegida) return;
-    await cancelarUnPago.confirmar((autorizacion) => cancelarPagoCompra(facturaElegida.id, pagoId, autorizacion), {
+    await cancelarUnPago.confirmar(() => cancelarPagoCompra(facturaElegida.id, pagoId), {
       mensajeOk: 'Pago cancelado.',
       codigosConMensajePropio: CODIGOS_CON_MENSAJE_PROPIO,
       despues: async () => {
