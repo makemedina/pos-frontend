@@ -6,7 +6,7 @@ vi.mock('./api', () => ({ registrarVentaConAutorizacion: vi.fn(), confirmarCotiz
 vi.mock('./offline', () => ({ encolarVenta: vi.fn(), descontarStockLocal: vi.fn() }));
 
 import { AutorizacionCanceladaError } from './autorizacion';
-import { cobrarVenta, productoSinStockSuficiente, renglonRequiereAutorizacion, type DatosCobro } from './cobrarVenta';
+import { cobrarVenta, faltaFotoTransferencia, productoSinStockSuficiente, renglonRequiereAutorizacion, type DatosCobro } from './cobrarVenta';
 import type { ItemCarrito } from './Carrito';
 
 const arrachera: ItemCarrito = { varianteId: 'v1', producto: 'Arrachera', marca: 'MR', cantidad: 2, precioUnitario: 300, costoLote: 200 };
@@ -101,6 +101,20 @@ describe('cobrarVenta', () => {
     const conFoto = { ...datos, pagos: [{ monto: 650, metodoPago: 'transferencia' }], fotoComprobante: {} as File };
     const r = await cobrarVenta({ carrito: [arrachera], datos: conFoto, cotizacionId: null, catalogo }, dep);
     expect(r).toMatchObject({ tipo: 'vendida', avisoFoto: expect.stringMatching(/No se pudo subir la foto/) });
+  });
+});
+
+describe('faltaFotoTransferencia', () => {
+  const foto = {} as File;
+  it('con transferencia y sin foto, en linea: falta', () => {
+    expect(faltaFotoTransferencia({ montoTransferencia: 300, foto: null, enLinea: true })).toBe(true);
+  });
+  it('con foto o sin transferencia: no falta', () => {
+    expect(faltaFotoTransferencia({ montoTransferencia: 300, foto, enLinea: true })).toBe(false);
+    expect(faltaFotoTransferencia({ montoTransferencia: 0, foto: null, enLinea: true })).toBe(false);
+  });
+  it('sin internet: no bloquea aunque no haya foto', () => {
+    expect(faltaFotoTransferencia({ montoTransferencia: 300, foto: undefined, enLinea: false })).toBe(false);
   });
 });
 

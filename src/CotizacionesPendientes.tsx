@@ -6,10 +6,13 @@ import {
   obtenerCotizacionesPendientes,
   obtenerCotizacion,
   confirmarCotizacion,
+  subirComprobanteTransferenciaVenta,
   cancelarCotizacion,
   type CotizacionResumen,
   type CotizacionDetalle,
 } from './api';
+import { CampoFoto } from './CampoFoto';
+import { faltaFotoTransferencia } from './cobrarVenta';
 import type { DatosRecibo } from './construirRecibo';
 
 interface Props {
@@ -35,6 +38,7 @@ export function CotizacionesPendientes({ vendedorNombre, onCerrar, onCambio, onV
   const [confirmando, setConfirmando] = useState(false);
   const [confirmandoCancelar, setConfirmandoCancelar] = useState(false);
   const [errorMontos, setErrorMontos] = useState<string | null>(null);
+  const [fotoComprobante, setFotoComprobante] = useState<File | null>(null);
 
   useEffect(() => {
     cargar();
@@ -58,6 +62,7 @@ export function CotizacionesPendientes({ vendedorNombre, onCerrar, onCambio, onV
     setEsCredito(false);
     setConfirmandoCancelar(false);
     setErrorMontos(null);
+    setFotoComprobante(null);
     try {
       const d = await obtenerCotizacion(id);
       setDetalle(d);
@@ -107,6 +112,11 @@ export function CotizacionesPendientes({ vendedorNombre, onCerrar, onCambio, onV
       return;
     }
 
+    if (faltaFotoTransferencia({ montoTransferencia, foto: fotoComprobante, enLinea: navigator.onLine })) {
+      setErrorMontos('Agrega la foto de la transferencia.');
+      return;
+    }
+
     const pagos: { monto: number; metodoPago: string }[] = [];
     if (montoEfectivo > 0) pagos.push({ monto: montoEfectivo, metodoPago: 'efectivo' });
     if (montoTransferencia > 0) pagos.push({ monto: montoTransferencia, metodoPago: 'transferencia' });
@@ -119,6 +129,15 @@ export function CotizacionesPendientes({ vendedorNombre, onCerrar, onCambio, onV
         pagos,
         motivoAutorizacion: motivoAutorizacion.trim() || undefined,
       });
+      // La foto se sube ya con la venta guardada: si falla, la venta no se pierde.
+      let avisoFoto = '';
+      if (fotoComprobante && montoTransferencia > 0) {
+        try {
+          await subirComprobanteTransferenciaVenta(resultado.venta.id, fotoComprobante);
+        } catch {
+          avisoFoto = 'La venta se guardó, pero no se pudo subir la foto de la transferencia. Agrégala desde Cartera.';
+        }
+      }
       onVentaConfirmada({
         folio: resultado.venta.folio,
         fecha: formatoFechaHora(new Date(resultado.venta.fecha ?? Date.now())),
@@ -137,6 +156,7 @@ export function CotizacionesPendientes({ vendedorNombre, onCerrar, onCambio, onV
         saldoTotalCliente: resultado.saldoTotalCliente !== undefined ? Number(resultado.saldoTotalCliente) : undefined,
       });
       setDetalle(null);
+      if (avisoFoto) setMensaje(avisoFoto);
       cargar();
       onCambio();
     } catch (err: any) {
@@ -272,6 +292,17 @@ export function CotizacionesPendientes({ vendedorNombre, onCerrar, onCambio, onV
                   />
                 </div>
               </label>
+              {montoTransferencia > 0 && (
+                <CampoFoto
+                  id="foto-comprobante-cotizacion"
+                  etiqueta="Foto de la transferencia (obligatoria)"
+                  archivo={fotoComprobante}
+                  onCambio={(f) => {
+                    setFotoComprobante(f);
+                    setErrorMontos(null);
+                  }}
+                />
+              )}
 
               <div className="bloque-credito">
                 <div className="fila-switch">

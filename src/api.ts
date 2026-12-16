@@ -744,6 +744,8 @@ export interface MovimientoCliente {
   fecha: string;
   monto: number;
   cancelado?: boolean;
+  metodoPago?: string;
+  tieneFoto?: boolean;
 }
 
 export async function obtenerMovimientosDeCliente(
@@ -1549,6 +1551,7 @@ export interface PagoDetalleCorte {
   metodoPago: string;
   fecha: string;
   registradoPor: string;
+  tieneFoto?: boolean;
 }
 
 export interface PagoProveedorDetalleCorte {
@@ -1571,6 +1574,7 @@ export interface GastoDetalleCorte {
   metodoPago: string;
   fecha: string;
   registradoPor: string;
+  tieneFoto?: boolean;
 }
 
 export interface DepositoDetalleCorte {
@@ -1593,6 +1597,8 @@ export interface VentaDetalleCorte {
   montoEfectivo: number;
   montoTransferencia: number;
   fecha: string;
+  kilos?: number;
+  pagosTransferencia?: { id: string; monto: number; tieneFoto: boolean }[];
 }
 
 export interface CompraDetalleCorte {
@@ -1679,6 +1685,7 @@ export interface ResumenCorteDia {
     total: number;
     cobrado: number;
     cantidad: number;
+    kilosTotal?: number;
     subtotalesPorMetodo: SubtotalesPorMetodo;
     detalle: VentaDetalleCorte[];
   };
@@ -2636,6 +2643,15 @@ export async function registrarPagoVenta(
 export async function obtenerComprobanteFotoPago(pagoId: string): Promise<Blob> {
   const res = await fetch(`${API_URL}/ventas/pagos/${pagoId}/comprobante`, { headers: headerAuth() });
   if (!res.ok) throw new Error('No se pudo cargar la foto del comprobante.');
+  return res.blob();
+}
+
+export async function obtenerComprobanteFotoGasto(gastoId: string): Promise<Blob> {
+  const res = await fetch(`${API_URL}/gastos/${gastoId}/comprobante`, { headers: headerAuth() });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw errorDelServidor(res.status, data, 'No se pudo cargar la foto del comprobante.');
+  }
   return res.blob();
 }
 

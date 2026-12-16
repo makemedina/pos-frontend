@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { formatoMoneda, formatoFecha, formatoFechaHora, etiquetaMetodoPago } from './formato';
-import { obtenerComprobanteFotoDeposito, type ResumenCorteDia } from './api';
+import { obtenerComprobanteFotoDeposito, obtenerComprobanteFotoPago, type ResumenCorteDia, type GastoDetalleCorte } from './api';
+import { GastoDetalleModal } from './GastoDetalleModal';
+import { ModalFotoComprobante, useVerFotoComprobante } from './pagosCompartidos';
 import { VentaDetalleModal } from './VentaDetalleModal';
 import { CompraDetalleModal } from './CompraDetalleModal';
 
@@ -152,6 +154,9 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
   // pertenece), se abre su detalle completo -- mismos modales que ya se
   // usan en el resto de la app.
   const [ventaAbierta, setVentaAbierta] = useState<string | null>(null);
+  const [gastoAbierto, setGastoAbierto] = useState<GastoDetalleCorte | null>(null);
+  const [mensajeFoto, setMensajeFoto] = useState<string | null>(null);
+  const fotoTransferencia = useVerFotoComprobante(obtenerComprobanteFotoPago, setMensajeFoto);
   const [compraAbierta, setCompraAbierta] = useState<string | null>(null);
   const [comprobanteDepositoAbierto, setComprobanteDepositoAbierto] = useState<string | null>(null);
   const [cargandoComprobanteDeposito, setCargandoComprobanteDeposito] = useState(false);
@@ -318,6 +323,7 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
             <div>Efectivo: {formatoMoneda(resumen.ventas.subtotalesPorMetodo.efectivo)}</div>
             <div>Transferencia: {formatoMoneda(resumen.ventas.subtotalesPorMetodo.transferencia)}</div>
             <div>Crédito ({tituloPeriodo('sin abono hoy', 'sin abono en el período')}): {formatoMoneda(resumen.ventas.subtotalesPorMetodo.credito)}</div>
+            <div>Kilos vendidos: {(resumen.ventas.kilosTotal ?? 0).toLocaleString('es-MX', { maximumFractionDigits: 3 })} kg</div>
           </div>
           <button type="button" className="boton-secundario" onClick={() => toggleDetalle('ventas')} style={{ width: 'auto', justifySelf: 'start' }}>
             {detalleAbierto.ventas ? 'Ocultar detalle' : `Ver detalle (${resumen.ventas.detalle.length})`}
@@ -340,7 +346,7 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
                     style={{ fontSize: 13, borderBottom: '1px solid var(--ios-separator)', paddingBottom: 4, cursor: 'pointer' }}
                   >
                     <div className="fila-entre">
-                      <span>#{v.folio} · {v.vendedor} · {v.metodoPago ?? 'crédito'}</span>
+                      <span>#{v.folio}{(v.kilos ?? 0) > 0 && ` · ${(v.kilos ?? 0).toLocaleString('es-MX', { maximumFractionDigits: 3 })} kg`} · {v.vendedor} · {v.metodoPago ?? 'crédito'}</span>
                       <span>
                         {formatoMoneda(v.total)}{' '}
                         <small style={{ color: v.estadoPago === 'pagada' ? 'var(--exito)' : 'var(--peligro)' }}>
@@ -351,6 +357,29 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
                     {pagoMixto && (
                       <div className="t-tenue-12">
                         Efectivo: {formatoMoneda(v.montoEfectivo)} · Transferencia: {formatoMoneda(v.montoTransferencia)}
+                      </div>
+                    )}
+                    {(v.pagosTransferencia ?? []).length > 0 && (
+                      <div data-html2canvas-ignore="true" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
+                        {(v.pagosTransferencia ?? []).map((pt, i, arr) =>
+                          pt.tieneFoto ? (
+                            <button
+                              key={pt.id}
+                              type="button"
+                              className="boton-secundario"
+                              style={{ width: 'auto', padding: '2px 8px', fontSize: 12 }}
+                              disabled={fotoTransferencia.cargando}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                fotoTransferencia.ver(pt.id);
+                              }}
+                            >
+                              {arr.length > 1 ? `Ver transferencia ${i + 1}` : 'Ver transferencia'}
+                            </button>
+                          ) : (
+                            <small key={pt.id} style={{ color: 'var(--peligro)' }}>Sin foto</small>
+                          )
+                        )}
                       </div>
                     )}
                   </div>
@@ -399,6 +428,27 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
                           <small className="t-tenue">
                             {formatoFilaFecha(p.fecha)} · registró: {p.registradoPor}
                           </small>
+                          {p.metodoPago === 'transferencia' && (
+                            <span data-html2canvas-ignore="true">
+                              <br />
+                              {p.tieneFoto === true ? (
+                                <button
+                                  type="button"
+                                  className="boton-secundario"
+                                  style={{ width: 'auto', padding: '2px 8px', fontSize: 12 }}
+                                  disabled={fotoTransferencia.cargando}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    fotoTransferencia.ver(p.id);
+                                  }}
+                                >
+                                  Ver transferencia
+                                </button>
+                              ) : (
+                                <small style={{ color: 'var(--peligro)' }}>Sin foto</small>
+                              )}
+                            </span>
+                          )}
                         </span>
                         <strong>{formatoMoneda(p.monto)}</strong>
                       </div>
@@ -467,10 +517,11 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
           </button>
           {detalleAbierto.gastos &&
             resumen.gastos.detalle.map((g) => (
-              <div key={g.id} style={{ fontSize: 13, borderBottom: '1px solid var(--ios-separator)', paddingBottom: 4 }}>
+              <div key={g.id} onClick={() => setGastoAbierto(g)} style={{ fontSize: 13, borderBottom: '1px solid var(--ios-separator)', paddingBottom: 4, cursor: 'pointer' }}>
                 <div className="fila-entre">
                   <span>
                     {g.concepto}
+                    {g.tieneFoto === true && <small data-html2canvas-ignore="true" className="t-tenue"> 📎 foto</small>}
                     <br />
                     <small className="t-tenue">
                       {g.categoria}{g.proveedor ? ` · ${g.proveedor}` : ''} · {g.metodoPago}
@@ -755,6 +806,23 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
 
       {ventaAbierta && (
         <VentaDetalleModal ventaId={ventaAbierta} onCerrar={() => setVentaAbierta(null)} />
+      )}
+
+      {gastoAbierto && <GastoDetalleModal gasto={gastoAbierto} onCerrar={() => setGastoAbierto(null)} />}
+
+      {fotoTransferencia.foto && (
+        <div data-html2canvas-ignore="true">
+          <ModalFotoComprobante foto={fotoTransferencia.foto} titulo="Comprobante de la transferencia" onCerrar={fotoTransferencia.cerrar} />
+        </div>
+      )}
+
+      {mensajeFoto && (
+        <div className="modal-fondo" data-html2canvas-ignore="true" onClick={() => setMensajeFoto(null)}>
+          <div className="modal-contenido" onClick={(e) => e.stopPropagation()}>
+            <p>{mensajeFoto}</p>
+            <button type="button" onClick={() => setMensajeFoto(null)}>Entendido</button>
+          </div>
+        </div>
       )}
 
       {compraAbierta && (

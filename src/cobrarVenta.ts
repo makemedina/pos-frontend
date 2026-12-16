@@ -60,6 +60,22 @@ export function productoSinStockSuficiente(carrito: ItemCarrito[], catalogo: Var
   return null;
 }
 
+/**
+ * Regla del dueño: un pago por transferencia lleva foto. Sin internet no se
+ * puede guardar la foto, asi que ahi no se bloquea (se agrega despues en Cartera).
+ */
+export function faltaFotoTransferencia({
+  montoTransferencia,
+  foto,
+  enLinea,
+}: {
+  montoTransferencia: number;
+  foto: File | null | undefined;
+  enLinea: boolean;
+}): boolean {
+  return montoTransferencia > 0 && !foto && enLinea;
+}
+
 /** El servidor no contesto (sin internet): el error no trae status ni code. */
 export function esFalloDeRed(err: any) {
   return !err?.status && !err?.code;

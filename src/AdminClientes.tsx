@@ -11,6 +11,7 @@ import {
   eliminarCliente,
   obtenerVentasDeCliente,
   obtenerMovimientosDeCliente,
+  obtenerComprobanteFotoPago,
   actualizarDiasLlamadaCliente,
   obtenerBitacoraCliente,
   agregarNotaBitacora,
@@ -23,6 +24,7 @@ import {
   TIPOS_CLIENTE,
 } from './api';
 import { VentaDetalleModal } from './VentaDetalleModal';
+import { ModalFotoComprobante, useVerFotoComprobante } from './pagosCompartidos';
 import { exportarAExcel } from './exportarExcel';
 import { obtenerClientesCache } from './offline';
 
@@ -153,6 +155,7 @@ export function AdminClientes({ onCerrar, onVerPendientes, esAdmin, usuarioId }:
   const [clientes, setClientes] = useState<ClienteConSaldo[]>([]);
   const [cargandoLista, setCargandoLista] = useState(true);
   const [mensaje, setMensaje] = useState<string | null>(null);
+  const fotoComprobante = useVerFotoComprobante(obtenerComprobanteFotoPago, setMensaje);
   const [mostrarAlta, setMostrarAlta] = useState(false);
   const [mostrarImportar, setMostrarImportar] = useState(false);
   const [textoImportar, setTextoImportar] = useState('');
@@ -938,6 +941,18 @@ export function AdminClientes({ onCerrar, onVerPendientes, esAdmin, usuarioId }:
                         {m.cancelado && <span style={{ color: 'var(--peligro)', fontWeight: 600 }}> (cancelado)</span>}
                         <br />
                         <small className="t-tenue">{formatoFechaHora(new Date(m.fecha))}</small>
+                        {m.tipo === 'abono' && m.metodoPago === 'transferencia' && (
+                          <>
+                            <small className="t-tenue"> · transferencia </small>
+                            {m.tieneFoto ? (
+                              <button type="button" className="boton-secundario" style={{ width: 'auto', padding: '2px 8px', fontSize: 12 }} disabled={fotoComprobante.cargando} onClick={() => fotoComprobante.ver(m.id)}>
+                                Ver foto
+                              </button>
+                            ) : (
+                              <small style={{ color: 'var(--peligro)' }}>Sin foto</small>
+                            )}
+                          </>
+                        )}
                       </span>
                       <strong style={{ color: m.tipo === 'venta' ? 'var(--peligro)' : 'var(--exito)', textDecoration: m.cancelado ? 'line-through' : 'none' }}>
                         {m.tipo === 'venta' ? '+' : '-'}{formatoMoneda(m.monto)}
@@ -950,6 +965,10 @@ export function AdminClientes({ onCerrar, onVerPendientes, esAdmin, usuarioId }:
           </>
         )}
       </div>
+
+      {fotoComprobante.foto && (
+        <ModalFotoComprobante foto={fotoComprobante.foto} titulo="Comprobante de la transferencia" onCerrar={fotoComprobante.cerrar} />
+      )}
 
       {notaAbierta && (
         <VentaDetalleModal

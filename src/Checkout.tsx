@@ -4,7 +4,7 @@ import { formatoMoneda } from './formato';
 import { obtenerSaldoAFavor, type Cliente } from './api';
 import type { ItemCarrito } from './Carrito';
 import { CampoFoto } from './CampoFoto';
-import { renglonRequiereAutorizacion } from './cobrarVenta';
+import { faltaFotoTransferencia, renglonRequiereAutorizacion } from './cobrarVenta';
 
 interface Props {
   items: ItemCarrito[];
@@ -20,7 +20,7 @@ interface Props {
     cargoDomicilio: number;
     // Obligatorio si algun precio queda bajo costo: va en la solicitud de autorizacion.
     motivoAutorizacion?: string;
-    // Foto opcional del comprobante si se cobro algo por transferencia.
+    // Foto del comprobante: obligatoria si se cobro algo por transferencia (salvo sin internet).
     fotoComprobante?: File;
   }) => void;
   // true mientras la venta se esta mandando al servidor -- deshabilita el
@@ -139,6 +139,11 @@ export function Checkout({
     }
     if (requiereAutorizacion && !motivoAutorizacion.trim()) {
       setErrorAutorizacion('Escribe el motivo: se le manda al administrador junto con la solicitud.');
+      return;
+    }
+
+    if (faltaFotoTransferencia({ montoTransferencia, foto: fotoComprobante, enLinea: navigator.onLine })) {
+      setErrorMontos('Agrega la foto de la transferencia.');
       return;
     }
 
@@ -261,9 +266,12 @@ export function Checkout({
         {montoTransferencia > 0 && (
           <CampoFoto
             id="foto-comprobante-venta"
-            etiqueta="Foto de la transferencia (opcional, también se puede agregar después desde Cartera)"
+            etiqueta="Foto de la transferencia (obligatoria)"
             archivo={fotoComprobante}
-            onCambio={setFotoComprobante}
+            onCambio={(f) => {
+              setFotoComprobante(f);
+              setErrorMontos(null);
+            }}
           />
         )}
 
