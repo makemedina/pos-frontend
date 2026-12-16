@@ -1980,3 +1980,9 @@ button.dash-detalle-fila:hover { background: var(--ios-secondary-system-backgrou
 .menu-movil-panel::-webkit-scrollbar { width: 6px; }
 .menu-movil-panel::-webkit-scrollbar-track { background: transparent; }
 .menu-movil-panel::-webkit-scrollbar-thumb { background: var(--ios-secondary-label, #999); border-radius: 3px; }
+
+/* Contador de billetes y monedas (corte de caja) */
+.contador-rejilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.4rem 0.75rem; }
+.contador-renglon { display: grid; grid-template-columns: 3.2rem 1fr 5rem; align-items: center; gap: 0.4rem; }
+.contador-renglon input { padding: 0.35rem 0.5rem; min-width: 0; }
+.contador-renglon .t-tenue-12 { text-align: right; }

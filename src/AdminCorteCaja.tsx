@@ -13,6 +13,7 @@ import {
   MENSAJE_IMAGEN_COPIADA,
 } from './reciboExport';
 import { ReporteCorte, calcularEfectivoEsperado } from './ReporteCorte';
+import { ContadorEfectivo } from './ContadorBilletes';
 
 interface Props {
   // Solo el administrador ve y captura bancos; el vendedor solo efectivo.
@@ -36,6 +37,10 @@ export function AdminCorteCaja({ esAdmin, onCerrar, onVerHistorial }: Props) {
   const [cuadraEdit, setCuadraEdit] = useState(false);
   const [observacionEdit, setObservacionEdit] = useState('');
   const [guardandoEdit, setGuardandoEdit] = useState(false);
+  // Contador de billetes y monedas: solo ayuda a sumar, no se guarda.
+  const [contadorAbierto, setContadorAbierto] = useState(false);
+  const [contadorEditAbierto, setContadorEditAbierto] = useState(false);
+  const [contadorKey, setContadorKey] = useState(0);
   const [usarFechaPersonalizada, setUsarFechaPersonalizada] = useState(false);
   const [fechaPersonalizada, setFechaPersonalizada] = useState(() => {
     const ayer = new Date();
@@ -88,6 +93,7 @@ export function AdminCorteCaja({ esAdmin, onCerrar, onVerHistorial }: Props) {
       );
       setMensaje(esAdmin && saldoBancoContado.trim() !== '' ? 'Corte de caja guardado' : 'Corte de caja guardado. El saldo en banco queda pendiente para el administrador.');
       setEfectivoContado('');
+      setContadorKey((k) => k + 1);
       setSaldoBancoContado('');
       setObservacion('');
       setEfectivoCuadra(false);
@@ -300,6 +306,12 @@ export function AdminCorteCaja({ esAdmin, onCerrar, onVerHistorial }: Props) {
                             Efectivo que debe haber: <strong>{formatoMoneda(esperadoParaEditar)}</strong>
                           </span>
                           <input value={efectivoEdit} onChange={(e) => setEfectivoEdit(e.target.value)} type="number" step="0.01" placeholder="Efectivo contado" required />
+                          <button type="button" className="boton-secundario" onClick={() => setContadorEditAbierto((a) => !a)}>
+                            {contadorEditAbierto ? 'Ocultar contador' : 'Contar billetes y monedas'}
+                          </button>
+                          <div style={{ display: contadorEditAbierto ? undefined : 'none' }}>
+                            <ContadorEfectivo onTotal={(t) => setEfectivoEdit(t ? String(t) : '')} />
+                          </div>
                           {efectivoEdit !== '' && Math.abs(diferenciaEdit) >= 0.01 && (
                             <span className="texto-alerta" style={{ fontSize: 13 }}>
                               {diferenciaEdit < 0 ? `Faltan ${formatoMoneda(-diferenciaEdit)}` : `Sobran ${formatoMoneda(diferenciaEdit)}`}
@@ -381,6 +393,12 @@ export function AdminCorteCaja({ esAdmin, onCerrar, onVerHistorial }: Props) {
                   </p>
                 )}
                 <input value={efectivoContado} onChange={(e) => setEfectivoContado(e.target.value)} type="number" step="0.01" placeholder="Efectivo contado" required />
+                <button type="button" className="boton-secundario" onClick={() => setContadorAbierto((a) => !a)}>
+                  {contadorAbierto ? 'Ocultar contador' : 'Contar billetes y monedas'}
+                </button>
+                <div style={{ display: contadorAbierto ? undefined : 'none' }}>
+                  <ContadorEfectivo key={contadorKey} onTotal={(t) => setEfectivoContado(t ? String(t) : '')} />
+                </div>
                 {resumen && efectivoContado !== '' && Math.abs(Number(efectivoContado) - resumen.saldoEfectivoSistema) >= 0.01 && (
                   <span className="texto-alerta" style={{ fontSize: 13 }}>
                     {Number(efectivoContado) < resumen.saldoEfectivoSistema
