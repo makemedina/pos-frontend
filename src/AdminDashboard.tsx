@@ -1,6 +1,6 @@
 import { Icono } from './iconos';
 import { useEffect, useMemo, useState } from 'react';
-import { formatoMoneda, formatoKg, formatoFecha, etiquetaMetodoPago } from './formato';
+import { formatoMoneda, formatoKg, formatoFecha, etiquetaMetodoPago, redondearKg } from './formato';
 import { headerAuth, API_URL, obtenerPendientesDeHoy, actualizarPendiente, type Pendiente, ORIGENES_CLIENTE, obtenerHistorialVentas, type VentaHistorial, type FiltrosHistorial, fetchServidor } from './api';
 import { VentaDetalleModal } from './VentaDetalleModal';
 import { exportarVariasHojas } from './exportarExcel';
@@ -431,7 +431,7 @@ export function AdminDashboard({ esAdmin, onCerrar }: Props) {
                 Facturación: data.totalVentas,
                 Ventas: data.ventasCantidad,
                 'Ticket medio': data.ticketMedio,
-                'Kg vendidos': data.kgVendidos,
+                'Kg vendidos': redondearKg(data.kgVendidos),
                 'Ganancia de lo vendido': data.utilidadBruta,
                 'Utilidad cobrada': data.utilidadCobrada,
                 'Total cobrado': data.totalCobrado,

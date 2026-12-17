@@ -1,7 +1,7 @@
 import { coincideBusqueda } from './busqueda';
 import { Icono } from './iconos';
 import { useEffect, useState } from 'react';
-import { formatoMoneda, formatoKg, formatoFecha, formatoFechaHora } from './formato';
+import { formatoMoneda, formatoKg, formatoFecha, formatoFechaHora, redondearKg } from './formato';
 import {
   obtenerMovimientosInventario,
   buscarProductos,
@@ -129,7 +129,7 @@ export function AdminMovimientosInventario({ onCerrar }: Props) {
           Tipo: ETIQUETAS_TIPO[m.tipo].texto,
           Producto: m.producto,
           Marca: m.marca,
-          'Cantidad (kg)': m.cantidad,
+          'Cantidad (kg)': redondearKg(m.cantidad),
           Valor: m.valor,
           Referencia: m.referencia,
         })),

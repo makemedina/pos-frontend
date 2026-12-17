@@ -1,7 +1,7 @@
 import { Icono } from './iconos';
 import { AutorizacionCanceladaError } from './autorizacion';
 import { useEffect, useState } from 'react';
-import { formatoMoneda, etiquetaMetodoPago, formatoFechaHora } from './formato';
+import { formatoMoneda, etiquetaMetodoPago, formatoFechaHora, formatoKg } from './formato';
 import { obtenerDetalleVenta, cancelarVenta, obtenerUtilidadVenta, corregirRenglonVenta, type VentaDetalle, type UtilidadVenta } from './api';
 import { CorregirRenglon, ListaCorrecciones } from './CorregirRenglon';
 import { ReciboModal } from './ReciboModal';
@@ -144,7 +144,7 @@ export function VentaDetalleModal({ ventaId, esAdmin, onCerrar, onCancelada }: P
                   {utilidad.items.map((it, idx) => (
                     <div key={idx} className="linea-resumen">
                       <span>
-                        {it.producto} {it.marca} · {it.cantidad} kg
+                        {it.producto} {it.marca} · {formatoKg(it.cantidad)} kg
                         <br />
                         <small className="t-tenue">
                           Costo {formatoMoneda(it.costoUnitario)} · Precio {formatoMoneda(it.precioUnitario)}
@@ -190,7 +190,7 @@ export function VentaDetalleModal({ ventaId, esAdmin, onCerrar, onCancelada }: P
               {venta.items.map((it, idx) => (
                 <div key={idx} className="linea-resumen">
                   <span>
-                    {it.producto} {it.marca} · {it.cantidad} kg × {formatoMoneda(it.precioUnitario)}/kg
+                    {it.producto} {it.marca} · {formatoKg(it.cantidad)} kg × {formatoMoneda(it.precioUnitario)}/kg
                   </span>
                   <span>{formatoMoneda(it.subtotal)}</span>
                 </div>
@@ -247,7 +247,7 @@ export function VentaDetalleModal({ ventaId, esAdmin, onCerrar, onCancelada }: P
                     onClick={() => setItemACorregir(it.id!)}
                     style={{ width: '100%', marginTop: 8, justifyContent: 'flex-start', textAlign: 'left' }}
                   >
-                    {it.producto} {it.marca} · {it.cantidad} kg × {formatoMoneda(it.precioUnitario)}/kg
+                    {it.producto} {it.marca} · {formatoKg(it.cantidad)} kg × {formatoMoneda(it.precioUnitario)}/kg
                   </button>
                 ))}
                 <button onClick={() => setEligiendoRenglon(false)} style={{ width: '100%', marginTop: 8 }}>

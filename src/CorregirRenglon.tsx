@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AutorizacionCanceladaError } from './autorizacion';
-import { formatoMoneda, formatoFechaHora } from './formato';
+import { formatoMoneda, formatoFechaHora, formatoKg, redondearKg } from './formato';
 import { obtenerCatalogo, type VarianteCatalogo, type Correccion } from './api';
 
 /**
@@ -50,7 +50,7 @@ export function CorregirRenglon({ modo, renglon, cantidadVendida = 0, renglonesV
   const cambiaCosto =
     modo === 'compra' && costo !== '' && Number.isFinite(costoNum) && Math.abs(costoNum - (renglon.costoUnitario ?? 0)) >= 0.005;
   const elegida = catalogo?.find((v) => v.id === varianteId);
-  const sinStock = modo === 'venta' && cambiaProducto && !!elegida && elegida.stockDisponible + 0.0005 < renglon.cantidad;
+  const sinStock = modo === 'venta' && cambiaProducto && !!elegida && redondearKg(elegida.stockDisponible) < redondearKg(renglon.cantidad);
 
   // Como queda la compra con el nuevo costo (misma cuenta que el backend).
   const efectoCosto = useMemo(() => {
@@ -86,7 +86,7 @@ export function CorregirRenglon({ modo, renglon, cantidadVendida = 0, renglonesV
   return (
     <div className="bloque-autorizacion mt-8">
       <p className="fw-600" style={{ margin: 0 }}>
-        Corregir {renglon.producto} {renglon.marca} · {renglon.cantidad} kg
+        Corregir {renglon.producto} {renglon.marca} · {formatoKg(renglon.cantidad)} kg
       </p>
 
       <label className="t-tenue-13" style={{ display: 'block', marginTop: 10 }}>
@@ -108,7 +108,7 @@ export function CorregirRenglon({ modo, renglon, cantidadVendida = 0, renglonesV
         {catalogo?.map((v) => (
           <option key={v.id} value={v.id}>
             {v.producto} {v.marca}
-            {v.id === renglon.varianteId ? ' (actual)' : modo === 'venta' ? ` · hay ${v.stockDisponible} kg` : ''}
+            {v.id === renglon.varianteId ? ' (actual)' : modo === 'venta' ? ` · hay ${formatoKg(v.stockDisponible)} kg` : ''}
           </option>
         ))}
       </select>
@@ -124,20 +124,20 @@ export function CorregirRenglon({ modo, renglon, cantidadVendida = 0, renglonesV
 
       {sinStock && elegida && (
         <p className="texto-alerta t-tenue-13" style={{ marginTop: 8 }}>
-          Solo hay {elegida.stockDisponible} kg de {elegida.producto} {elegida.marca}; se necesitan {renglon.cantidad} kg.
+          Solo hay {formatoKg(elegida.stockDisponible)} kg de {elegida.producto} {elegida.marca}; se necesitan {formatoKg(renglon.cantidad)} kg.
         </p>
       )}
 
       {modo === 'venta' && cambiaProducto && !sinStock && elegida && (
         <p className="t-tenue-13" style={{ marginTop: 8 }}>
-          Se regresan {renglon.cantidad} kg a {renglon.producto} {renglon.marca} y se descuentan de {elegida.producto}{' '}
+          Se regresan {formatoKg(renglon.cantidad)} kg a {renglon.producto} {renglon.marca} y se descuentan de {elegida.producto}{' '}
           {elegida.marca}. El precio, el total y los pagos de la nota no cambian.
         </p>
       )}
 
       {modo === 'compra' && cantidadVendida > 0.0005 && (cambiaProducto || cambiaCosto) && (
         <p className="texto-alerta t-tenue-13" style={{ marginTop: 8 }}>
-          De este renglón ya salieron {Math.round(cantidadVendida * 1000) / 1000} kg
+          De este renglón ya salieron {formatoKg(cantidadVendida)} kg
           {renglonesVenta > 0 ? ` en ${renglonesVenta} renglón(es) de venta` : ''}. Esas ventas también quedan
           {cambiaProducto ? ' con el producto correcto' : ''}
           {cambiaProducto && cambiaCosto ? ' y' : ''}
@@ -185,7 +185,7 @@ export function ListaCorrecciones({ correcciones }: { correcciones?: Correccion[
       {correcciones.map((c, i) => (
         <div key={i} className="t-tenue-13" style={{ borderBottom: '1px solid var(--ios-separator)', padding: '6px 0' }}>
           {formatoFechaHora(new Date(c.fecha))}
-          {c.cantidad !== null ? ` · ${c.cantidad} kg` : ''}
+          {c.cantidad !== null ? ` · ${formatoKg(c.cantidad)} kg` : ''}
           {c.productoAntes && c.productoDespues ? ` · ${c.productoAntes} → ${c.productoDespues}` : ''}
           {c.costoAntes !== null && c.costoDespues !== null
             ? ` · costo ${formatoMoneda(c.costoAntes)} → ${formatoMoneda(c.costoDespues)}`

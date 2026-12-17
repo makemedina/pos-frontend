@@ -1,5 +1,5 @@
 import type { Configuracion } from './api';
-import { formatoMoneda, etiquetaMetodoPago } from './formato';
+import { formatoMoneda, etiquetaMetodoPago, formatoKg } from './formato';
 import type { DatosRecibo } from './construirRecibo';
 
 interface Props {
@@ -63,7 +63,7 @@ export function ReciboVenta({ config, datos, elementId }: Props) {
         <div key={idx} style={{ marginBottom: 6 }}>
           <div>{it.producto} {it.marca}</div>
           <div className="fila-entre">
-            <span>{it.cantidad}kg x {formatoMoneda(it.precioUnitario)}</span>
+            <span>{formatoKg(it.cantidad)}kg x {formatoMoneda(it.precioUnitario)}</span>
             <span>{formatoMoneda((it.cantidad * it.precioUnitario))}</span>
           </div>
         </div>

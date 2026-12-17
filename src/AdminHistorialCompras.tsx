@@ -1,7 +1,7 @@
 import { coincideBusqueda } from './busqueda';
 import { Icono } from './iconos';
 import { useEffect, useMemo, useState } from 'react';
-import { formatoMoneda, formatoFecha, formatoFechaHora, etiquetaMetodoPago } from './formato';
+import { formatoMoneda, formatoFecha, formatoFechaHora, etiquetaMetodoPago, formatoKg, redondearKg } from './formato';
 import {
   obtenerHistorialCompras,
   buscarProveedores,
@@ -155,7 +155,7 @@ export function AdminHistorialCompras({ onCerrar, proveedor }: Props) {
           Factura: c.numeroFactura || '',
           Producto: it.producto,
           Marca: it.marca,
-          'Cantidad (kg)': it.cantidad,
+          'Cantidad (kg)': redondearKg(it.cantidad),
           Costo: it.costoUnitario,
           Subtotal: it.cantidad * it.costoUnitario,
           'Total de la compra': c.total,
@@ -332,7 +332,7 @@ export function AdminHistorialCompras({ onCerrar, proveedor }: Props) {
                     </div>
                     {proveedor && c.items.length > 0 && (
                       <div style={{ fontSize: 12, color: 'var(--texto-fuerte)' }}>
-                        {c.items.map((it) => `${it.producto} ${it.cantidad} kg`).join(' · ')}
+                        {c.items.map((it) => `${it.producto} ${formatoKg(it.cantidad)} kg`).join(' · ')}
                       </div>
                     )}
                     <div className="t-tenue-12">

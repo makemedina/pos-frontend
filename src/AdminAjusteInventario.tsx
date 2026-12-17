@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { formatoMoneda, formatoFecha } from './formato';
+import { formatoMoneda, formatoFecha, formatoKg, redondearKg } from './formato';
 import {
   buscarVariantes,
   obtenerLotesDeVariante,
@@ -52,11 +52,11 @@ export function AdminAjusteInventario({ onCerrar, varianteInicial }: Props) {
   }, []);
 
   const esSalida = tipo === 'merma' || tipo === 'correccion_negativa';
-  const excedeDisponible = !!loteElegido && esSalida && cantidad > loteElegido.cantidadDisponible;
+  const excedeDisponible = !!loteElegido && esSalida && redondearKg(cantidad) > redondearKg(loteElegido.cantidadDisponible);
 
   const impactoEstimado =
     loteElegido && cantidad > 0
-      ? (tipo === 'correccion_positiva' ? 1 : -1) * cantidad * loteElegido.costoUnitario
+      ? (tipo === 'correccion_positiva' ? 1 : -1) * redondearKg(cantidad) * loteElegido.costoUnitario
       : 0;
 
   async function buscar(valor: string) {
@@ -90,7 +90,7 @@ export function AdminAjusteInventario({ onCerrar, varianteInicial }: Props) {
       return;
     }
     if (excedeDisponible) {
-      setError(`No puedes dar de baja mas de lo disponible (${loteElegido.cantidadDisponible} kg).`);
+      setError(`No puedes dar de baja mas de lo disponible (${formatoKg(loteElegido.cantidadDisponible)} kg).`);
       return;
     }
 
@@ -99,7 +99,7 @@ export function AdminAjusteInventario({ onCerrar, varianteInicial }: Props) {
       await registrarAjusteInventario({
         loteId: loteElegido.id,
         tipo,
-        cantidad,
+        cantidad: redondearKg(cantidad),
         motivo: motivo.trim(),
       });
       setMensaje('Ajuste registrado correctamente.');
@@ -179,7 +179,7 @@ export function AdminAjusteInventario({ onCerrar, varianteInicial }: Props) {
                   <div>
                     <p className="item-nombre">{formatoFecha(new Date(l.fechaIngreso))}</p>
                     <p className="item-detalle">
-                      Costo {formatoMoneda(l.costoUnitario)}/kg · Disponible {l.cantidadDisponible} kg de {l.cantidadInicial} kg
+                      Costo {formatoMoneda(l.costoUnitario)}/kg · Disponible {formatoKg(l.cantidadDisponible)} kg de {formatoKg(l.cantidadInicial)} kg
                     </p>
                   </div>
                   {loteElegido?.id === l.id && <span>✓</span>}
@@ -201,13 +201,13 @@ export function AdminAjusteInventario({ onCerrar, varianteInicial }: Props) {
             <label className="etiqueta">Cantidad (kg)</label>
             <input
               type="number"
-              step="0.1"
+              step="0.01"
               value={cantidad || ''}
               onChange={(e) => setCantidad(Number(e.target.value))}
             />
             {excedeDisponible && (
               <div className="aviso-alerta">
-                Ese lote solo tiene {loteElegido.cantidadDisponible} kg disponibles.
+                Ese lote solo tiene {formatoKg(loteElegido.cantidadDisponible)} kg disponibles.
               </div>
             )}
 

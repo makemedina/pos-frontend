@@ -1,7 +1,7 @@
 import { Icono } from './iconos';
 import { esErrorDeAutorizacion } from './autorizacion';
 import { useEffect, useState } from 'react';
-import { formatoMoneda, formatoFecha, formatoFechaHora } from './formato';
+import { formatoMoneda, formatoFecha, formatoFechaHora, formatoKg } from './formato';
 import {
   obtenerDetalleCompra,
   cancelarCompra,
@@ -252,7 +252,7 @@ export function CompraDetalleModal({ compraId, onCerrar, onCancelada }: Props) {
               {compra.items.map((it, idx) => (
                 <div key={idx} className="linea-resumen">
                   <span>
-                    {it.producto} {it.marca} · {it.cantidad} kg × {formatoMoneda(it.costoUnitario)}/kg
+                    {it.producto} {it.marca} · {formatoKg(it.cantidad)} kg × {formatoMoneda(it.costoUnitario)}/kg
                   </span>
                   <span>{formatoMoneda(it.subtotal)}</span>
                 </div>
@@ -391,7 +391,7 @@ export function CompraDetalleModal({ compraId, onCerrar, onCancelada }: Props) {
                     onClick={() => setLoteACorregir(it.loteId!)}
                     style={{ width: '100%', marginTop: 8, justifyContent: 'flex-start', textAlign: 'left' }}
                   >
-                    {it.producto} {it.marca} · {it.cantidad} kg × {formatoMoneda(it.costoUnitario)}/kg
+                    {it.producto} {it.marca} · {formatoKg(it.cantidad)} kg × {formatoMoneda(it.costoUnitario)}/kg
                   </button>
                 ))}
                 <button onClick={() => setEligiendoRenglon(false)} style={{ width: '100%', marginTop: 8 }}>

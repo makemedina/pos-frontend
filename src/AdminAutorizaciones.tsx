@@ -9,7 +9,7 @@ import {
   rechazarAutorizacion,
   type AutorizacionPendiente,
 } from './api';
-import { formatoMoneda } from './formato';
+import { formatoMoneda, formatoKg } from './formato';
 
 interface Props {
   onCerrar: () => void;
@@ -119,7 +119,7 @@ export function AdminAutorizaciones({ onCerrar, onCambio }: Props) {
                       {renglones.map((r, i) => (
                         <tr key={i}>
                           <td>{r.producto}</td>
-                          <td>{r.cantidad} kg</td>
+                          <td>{formatoKg(r.cantidad)} kg</td>
                           <td>a {formatoMoneda(r.precioUnitario)}</td>
                           {r.costoLote != null && <td className="texto-alerta">costo {formatoMoneda(r.costoLote)}</td>}
                         </tr>

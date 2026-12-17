@@ -1,7 +1,7 @@
 import { coincideBusqueda } from './busqueda';
 import { Icono } from './iconos';
 import { useEffect, useState } from 'react';
-import { formatoMoneda, etiquetaMetodoPago, formatoFecha, formatoFechaHora } from './formato';
+import { formatoMoneda, etiquetaMetodoPago, formatoFecha, formatoFechaHora, formatoKg, redondearKg } from './formato';
 import { exportarAExcel, numeroSemana } from './exportarExcel';
 import { VentaDetalleModal } from './VentaDetalleModal';
 import {
@@ -204,7 +204,7 @@ export function AdminHistorialVentas({
           Vendedor: v.vendedor.nombre,
           Producto: it.producto,
           Marca: it.marca,
-          'Cantidad (kg)': it.cantidad,
+          'Cantidad (kg)': redondearKg(it.cantidad),
           'Precio unitario': it.precioUnitario,
           // Solo aparecen si el backend las mando (usuario con permiso de ver utilidad).
           ...(it.costoUnitario !== undefined ? { Costo: it.costoUnitario } : {}),
@@ -452,7 +452,7 @@ export function AdminHistorialVentas({
             </div>
             {productoElegido && (
               <div style={{ border: 'none', boxShadow: 'var(--sombra-tarjeta)', padding: '0.75rem', borderRadius: 14, flex: 1 }}>
-                {productoElegido.nombre}: <strong>{kgProducto.toLocaleString('es-MX', { maximumFractionDigits: 3 })} kg</strong> · {formatoMoneda(importeProducto)}
+                {productoElegido.nombre}: <strong>{formatoKg(kgProducto)} kg</strong> · {formatoMoneda(importeProducto)}
               </div>
             )}
           </div>
@@ -498,7 +498,7 @@ export function AdminHistorialVentas({
                 <div style={{ marginTop: 8, fontSize: 13, color: 'var(--texto-fuerte)' }}>
                   {v.items.map((it, idx) => (
                     <div key={idx} className="fila-entre">
-                      <span>{it.producto} {it.marca} · {it.cantidad} kg</span>
+                      <span>{it.producto} {it.marca} · {formatoKg(it.cantidad)} kg</span>
                       <span>{formatoMoneda((it.cantidad * it.precioUnitario))}</span>
                     </div>
                   ))}

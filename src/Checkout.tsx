@@ -1,6 +1,6 @@
 import { Icono } from './iconos';
 import { useEffect, useState } from 'react';
-import { formatoMoneda } from './formato';
+import { formatoMoneda, formatoKg } from './formato';
 import { obtenerSaldoAFavor, type Cliente } from './api';
 import type { ItemCarrito } from './Carrito';
 import { CampoFoto } from './CampoFoto';
@@ -175,7 +175,7 @@ export function Checkout({
         <div className="resumen-nota">
           {items.map((i, idx) => (
             <div key={idx} className="linea-resumen">
-              <span>{i.producto} {i.marca} · {i.cantidad} kg</span>
+              <span>{i.producto} {i.marca} · {formatoKg(i.cantidad)} kg</span>
               <span>{formatoMoneda((i.cantidad * i.precioUnitario))}</span>
             </div>
           ))}

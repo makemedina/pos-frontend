@@ -1,7 +1,7 @@
 import { Icono } from './iconos';
 import { esErrorDeAutorizacion } from './autorizacion';
 import { useEffect, useState } from 'react';
-import { formatoMoneda, formatoFechaHora } from './formato';
+import { formatoMoneda, formatoFechaHora, formatoKg } from './formato';
 import {
   obtenerCotizacionesPendientes,
   obtenerCotizacion,
@@ -249,7 +249,7 @@ export function CotizacionesPendientes({ vendedorNombre, onCerrar, onCambio, onV
               <hr style={{ margin: '8px 0', border: 'none', borderTop: '1px solid var(--ios-separator)' }} />
               {detalle.items.map((i) => (
                 <div key={i.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, marginBottom: 4 }}>
-                  <span>{i.producto} {i.marca} · {i.cantidad} kg</span>
+                  <span>{i.producto} {i.marca} · {formatoKg(i.cantidad)} kg</span>
                   <span>{formatoMoneda(i.cantidad * i.precioUnitario)}</span>
                 </div>
               ))}

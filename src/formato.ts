@@ -56,14 +56,24 @@ export function formatoMoneda(valor: number | null | undefined): string {
   return `${signo}$${Math.abs(numero).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-// Formatea una cantidad en kg respetando hasta 3 decimales (la precision
-// real que se guarda en la base de datos), sin ceros de mas al final
-// (3 -> "3", 3.5 -> "3.5", 3.456 -> "3.456"). Antes varias pantallas
-// usaban .toFixed(1) para mostrar el peso, lo que hacia parecer que el
-// sistema redondeaba lo capturado aunque el dato guardado fuera exacto.
+// Redondea una cantidad de kg a 2 decimales (Math.round(n*100)/100).
+// Se usa al capturar (botones +/-, lo que se manda al servidor) para no
+// acumular basura de punto flotante (0.1 + 0.2 = 0.30000000000000004).
+export function redondearKg(n: number): number {
+  const numero = Number.isFinite(n) ? n : 0;
+  const r = Math.round(numero * 100) / 100;
+  return r === 0 ? 0 : r; // evita -0
+}
+
+// Formatea una cantidad en kg con maximo 2 decimales, sin ceros de mas al
+// final (3 -> "3", 3.5 -> "3.5", 3.456 -> "3.46"). Los kilos se trabajan a
+// 2 decimales por decision del dueno (2026-12-17). Antes eran 3 decimales y
+// el backend suma lotes con numeros de punto flotante, por lo que salian
+// cosas como 106.44999999999999 kg; al redondear a 2 decimales eso se ve
+// como 106.45. Si el resultado es 0 devuelve "0" (nunca "-0").
 export function formatoKg(cantidad: number | null | undefined): string {
   const numero = typeof cantidad === 'number' && Number.isFinite(cantidad) ? cantidad : 0;
-  return (Math.round(numero * 1000) / 1000).toString();
+  return redondearKg(numero).toString();
 }
 
 // El backend guarda "saldo_favor" tal cual (es el valor que espera la

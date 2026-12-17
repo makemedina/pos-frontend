@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { formatoMoneda, formatoFecha, formatoFechaHora, etiquetaMetodoPago } from './formato';
+import { formatoMoneda, formatoFecha, formatoFechaHora, etiquetaMetodoPago, formatoKg } from './formato';
 import { obtenerComprobanteFotoDeposito, obtenerComprobanteFotoPago, type ResumenCorteDia, type GastoDetalleCorte } from './api';
 import { GastoDetalleModal } from './GastoDetalleModal';
 import { ModalFotoComprobante, useVerFotoComprobante } from './pagosCompartidos';
@@ -326,11 +326,11 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
             <div>Efectivo: {formatoMoneda(resumen.ventas.subtotalesPorMetodo.efectivo)}</div>
             <div>Transferencia: {formatoMoneda(resumen.ventas.subtotalesPorMetodo.transferencia)}</div>
             <div>Crédito ({tituloPeriodo('sin abono hoy', 'sin abono en el período')}): {formatoMoneda(resumen.ventas.subtotalesPorMetodo.credito)}</div>
-            <div>Kilos vendidos: {(resumen.ventas.kilosTotal ?? 0).toLocaleString('es-MX', { maximumFractionDigits: 3 })} kg</div>
+            <div>Kilos vendidos: {formatoKg(resumen.ventas.kilosTotal)} kg</div>
             {(resumen.ventas.kilosPorProducto ?? []).map((k) => (
               <div key={k.productoId} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, paddingLeft: 10 }}>
                 <span>{k.nombre}</span>
-                <span>{k.kilos.toLocaleString('es-MX', { maximumFractionDigits: 3 })} kg</span>
+                <span>{formatoKg(k.kilos)} kg</span>
               </div>
             ))}
           </div>
@@ -355,7 +355,7 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
                     style={{ fontSize: 13, borderBottom: '1px solid var(--ios-separator)', paddingBottom: 4, cursor: 'pointer' }}
                   >
                     <div className="fila-entre">
-                      <span>#{v.folio}{(v.kilos ?? 0) > 0 && ` · ${(v.kilos ?? 0).toLocaleString('es-MX', { maximumFractionDigits: 3 })} kg`} · {v.vendedor} · {v.metodoPago ?? 'crédito'}</span>
+                      <span>#{v.folio}{(v.kilos ?? 0) > 0 && ` · ${formatoKg(v.kilos)} kg`} · {v.vendedor} · {v.metodoPago ?? 'crédito'}</span>
                       <span>
                         {formatoMoneda(v.total)}{' '}
                         <small style={{ color: v.estadoPago === 'pagada' ? 'var(--exito)' : 'var(--peligro)' }}>

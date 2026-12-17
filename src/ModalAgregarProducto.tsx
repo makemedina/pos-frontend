@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { formatoMoneda, formatoKg, formatoFecha } from './formato';
+import { formatoMoneda, formatoKg, formatoFecha, redondearKg } from './formato';
 import { revisarPrecioBajoCosto, type VarianteCatalogo } from './api';
 import type { ItemCarrito } from './Carrito';
 
@@ -12,7 +12,7 @@ interface Props {
 }
 
 export function ModalAgregarProducto({ variante, cantidadYaEnCarrito, ultimoPrecio, onAgregar, onCerrar }: Props) {
-  const disponibleReal = Math.max(0, variante.stockDisponible - cantidadYaEnCarrito);
+  const disponibleReal = Math.max(0, redondearKg(redondearKg(variante.stockDisponible) - redondearKg(cantidadYaEnCarrito)));
   const [cantidad, setCantidad] = useState(Math.min(1, disponibleReal || 1));
   const [precio, setPrecio] = useState(ultimoPrecio?.precioUnitario ?? variante.precioVenta);
 
@@ -40,28 +40,27 @@ export function ModalAgregarProducto({ variante, cantidadYaEnCarrito, ultimoPrec
   const bajoCosto = costoVisible
     ? variante.costoLoteMasViejo != null && precio < variante.costoLoteMasViejo
     : !!bajoCostoServidor;
-  const excedeStock = cantidad > disponibleReal;
-  const subtotal = cantidad * precio;
+  const excedeStock = redondearKg(cantidad) > disponibleReal;
+  const subtotal = redondearKg(cantidad) * precio;
 
   function ajustarCantidad(nueva: number) {
-    // Redondea a 3 decimales (la precision real que se guarda) solo para
+    // Redondea a 2 decimales (los kilos se trabajan a 2 decimales) para
     // limpiar el ruido de punto flotante de sumar/restar 0.1 repetidas
-    // veces (ej. 0.1+0.1+0.1 = 0.30000000000000004) -- NO a 1 decimal,
-    // que borraria un valor capturado a mano con mas precision.
-    setCantidad(Math.max(0.001, Math.round(nueva * 1000) / 1000));
+    // veces (ej. 0.1+0.1+0.1 = 0.30000000000000004).
+    setCantidad(Math.max(0.01, redondearKg(nueva)));
   }
 
   async function agregar() {
-    if (cantidad <= 0 || excedeStock || disponibleReal <= 0) return;
+    if (redondearKg(cantidad) <= 0 || excedeStock || disponibleReal <= 0) return;
     let bajoCostoRenglon = bajoCostoServidor;
     if (!costoVisible && bajoCostoRenglon === undefined) {
-      bajoCostoRenglon = await revisarPrecioBajoCosto(variante.id, cantidad, precio).catch(() => undefined);
+      bajoCostoRenglon = await revisarPrecioBajoCosto(variante.id, redondearKg(cantidad), precio).catch(() => undefined);
     }
     onAgregar({
       varianteId: variante.id,
       producto: variante.producto,
       marca: variante.marca,
-      cantidad,
+      cantidad: redondearKg(cantidad),
       precioUnitario: precio,
       costoLote: variante.costoLoteMasViejo ?? null,
       ...(costoVisible ? {} : { bajoCosto: bajoCostoRenglon }),
@@ -94,7 +93,7 @@ export function ModalAgregarProducto({ variante, cantidadYaEnCarrito, ultimoPrec
               <button onClick={() => ajustarCantidad(cantidad - 0.1)}>−</button>
               <input
                 type="number"
-                step="0.001"
+                step="0.01"
                 value={cantidad}
                 onChange={(e) => setCantidad(Number(e.target.value))}
               />

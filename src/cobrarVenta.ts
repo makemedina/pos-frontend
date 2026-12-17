@@ -10,6 +10,7 @@ import {
 import type { ItemCarrito } from './Carrito';
 import { descontarStockLocal, encolarVenta } from './offline';
 import { AutorizacionCanceladaError } from './autorizacion';
+import { redondearKg } from './formato';
 
 export interface DatosCobro {
   clienteId: string;
@@ -55,7 +56,7 @@ export function productoSinStockSuficiente(carrito: ItemCarrito[], catalogo: Var
   }
   for (const [varianteId, cantidadPedida] of pedidoPorVariante) {
     const variante = catalogo.find((v) => v.id === varianteId);
-    if (!variante || cantidadPedida > variante.stockDisponible) return variante?.producto ?? 'este producto';
+    if (!variante || redondearKg(cantidadPedida) > redondearKg(variante.stockDisponible)) return variante?.producto ?? 'este producto';
   }
   return null;
 }

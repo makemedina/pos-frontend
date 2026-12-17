@@ -1,5 +1,6 @@
 import { anchoCaracteres, lineaDosColumnas, lineaSeparadora, type LineaRecibo } from './impresionBluetooth';
 import type { Configuracion } from './api';
+import { formatoKg } from './formato';
 
 export interface ItemCotizacionDatos {
   producto: string;
@@ -62,7 +63,7 @@ export function construirLineasCotizacion(config: Configuracion, datos: DatosCot
     lineas.push({ texto: `${item.producto} ${item.marca}` });
     const subtotal = item.cantidad * item.precioUnitario;
     lineas.push({
-      texto: lineaDosColumnas(`${item.cantidad}kg x $${item.precioUnitario.toFixed(2)}`, `$${subtotal.toFixed(2)}`, ancho),
+      texto: lineaDosColumnas(`${formatoKg(item.cantidad)}kg x $${item.precioUnitario.toFixed(2)}`, `$${subtotal.toFixed(2)}`, ancho),
     });
   }
   lineas.push({ texto: lineaSeparadora(ancho) });

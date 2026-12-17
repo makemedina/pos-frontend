@@ -1,6 +1,6 @@
 import { anchoCaracteres, lineaDosColumnas, lineaSeparadora, type LineaRecibo } from './impresionBluetooth';
 import type { Configuracion } from './api';
-import { etiquetaMetodoPago } from './formato';
+import { etiquetaMetodoPago, formatoKg } from './formato';
 
 export interface ItemReciboDatos {
   producto: string;
@@ -67,7 +67,7 @@ export function construirLineasRecibo(config: Configuracion, datos: DatosRecibo)
     lineas.push({ texto: `${item.producto} ${item.marca}` });
     const subtotal = item.cantidad * item.precioUnitario;
     lineas.push({
-      texto: lineaDosColumnas(`${item.cantidad}kg x $${item.precioUnitario.toFixed(2)}`, `$${subtotal.toFixed(2)}`, ancho),
+      texto: lineaDosColumnas(`${formatoKg(item.cantidad)}kg x $${item.precioUnitario.toFixed(2)}`, `$${subtotal.toFixed(2)}`, ancho),
     });
   }
   if (datos.cargoDomicilio && datos.cargoDomicilio > 0) {

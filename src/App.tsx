@@ -75,7 +75,7 @@ import { ConfiguracionRecibo } from './ConfiguracionRecibo';
 import { ConfiguracionImpresora } from './ConfiguracionImpresora';
 import { ReciboModal } from './ReciboModal';
 import type { DatosRecibo } from './construirRecibo';
-import { formatoMoneda, formatoFechaHora } from './formato';
+import { formatoMoneda, formatoFechaHora, formatoKg } from './formato';
 import {
   guardarCatalogoCache,
   obtenerCatalogoCache,
@@ -1158,7 +1158,7 @@ export default function App() {
                   </div>
                   <div className="fila-precio">
                     <span>{formatoMoneda(v.precioVenta)}/kg</span>
-                    <span className="stock">{v.stockDisponible} kg</span>
+                    <span className="stock">{formatoKg(v.stockDisponible)} kg</span>
                   </div>
                 </div>
               ))}

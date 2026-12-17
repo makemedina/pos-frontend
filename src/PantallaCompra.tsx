@@ -1,6 +1,6 @@
 import { Icono } from './iconos';
 import { useEffect, useState } from 'react';
-import { formatoMoneda } from './formato';
+import { formatoMoneda, formatoKg, redondearKg } from './formato';
 import {
   buscarProveedores,
   crearProveedorRapido,
@@ -212,7 +212,7 @@ export function PantallaCompra({ onCompletada, onCerrar }: Props) {
               <div>
                 <p className="item-nombre">{item.nombreMostrar}</p>
                 <p className="item-detalle">
-                  {item.cantidad} kg x ${item.costoUnitario}/kg
+                  {formatoKg(item.cantidad)} kg x ${item.costoUnitario}/kg
                 </p>
               </div>
               <div className="item-derecha">
@@ -401,8 +401,8 @@ function BuscadorProductoCompra({
   }
 
   function confirmar() {
-    if (!varianteId || cantidad <= 0 || costo <= 0) return;
-    onAgregar({ varianteId, nombreMostrar, cantidad, costoUnitario: costo });
+    if (!varianteId || redondearKg(cantidad) <= 0 || costo <= 0) return;
+    onAgregar({ varianteId, nombreMostrar, cantidad: redondearKg(cantidad), costoUnitario: costo });
   }
 
   return (
@@ -500,7 +500,7 @@ function BuscadorProductoCompra({
                 <label className="etiqueta">Cantidad (kg)</label>
                 <input
                   type="number"
-                  step="0.1"
+                  step="0.01"
                   value={cantidad}
                   onChange={(e) => setCantidad(Number(e.target.value))}
                 />
