@@ -12,6 +12,7 @@ import {
   copiarImagen,
   MENSAJE_IMAGEN_COPIADA,
 } from './reciboExport';
+import { debeCompletarCorteDeAyer } from './corteAyer';
 import { ReporteCorte, calcularEfectivoEsperado } from './ReporteCorte';
 import { ContadorEfectivo } from './ContadorBilletes';
 
@@ -50,6 +51,10 @@ export function AdminCorteCaja({ esAdmin, onCerrar, onVerHistorial }: Props) {
     const dia = String(ayer.getDate()).padStart(2, '0');
     return `${ayer.getFullYear()}-${mes}-${dia}`;
   });
+  // Corte de ayer con banco pendiente (solo admin): se ofrece completarlo primero.
+  const [corteAyerPendiente, setCorteAyerPendiente] = useState<{ id: string; etiqueta: string } | null>(null);
+  const [bancoAyer, setBancoAyer] = useState('');
+  const [guardandoBancoAyer, setGuardandoBancoAyer] = useState(false);
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [resumen, setResumen] = useState<ResumenCorteDia | null>(null);
   const [cargando, setCargando] = useState(true);
@@ -58,10 +63,45 @@ export function AdminCorteCaja({ esAdmin, onCerrar, onVerHistorial }: Props) {
   const [pdfBlob, setPdfBlob] = useState<Blob | null>(null);
 
   useEffect(() => {
-    cargarResumen();
+    cargarResumen(true);
   }, []);
 
-  async function cargarResumen() {
+  async function revisarCorteDeAyer(hoy: ResumenCorteDia) {
+    try {
+      const ayer = new Date();
+      ayer.setDate(ayer.getDate() - 1);
+      // fecha local, igual que fechaPersonalizada
+      const fechaAyer = `${ayer.getFullYear()}-${String(ayer.getMonth() + 1).padStart(2, '0')}-${String(ayer.getDate()).padStart(2, '0')}`;
+      const resAyer = await obtenerCorteDelDia(fechaAyer);
+      const corteAyer = resAyer.corteExistente;
+      if (debeCompletarCorteDeAyer({ corteAyer, corteHoy: hoy.corteExistente })) {
+        const dia = ayer.toLocaleDateString('es-MX', { weekday: 'long' });
+        const dd = String(ayer.getDate()).padStart(2, '0');
+        const mm = String(ayer.getMonth() + 1).padStart(2, '0');
+        setCorteAyerPendiente({ id: corteAyer!.id, etiqueta: `${dia} ${dd}/${mm}` });
+      }
+    } catch {
+      // si no se puede revisar, la pantalla funciona como siempre
+    }
+  }
+
+  async function completarCorteDeAyer(e: React.FormEvent) {
+    e.preventDefault();
+    if (!corteAyerPendiente || bancoAyer.trim() === '') return;
+    setGuardandoBancoAyer(true);
+    try {
+      await completarCorte(corteAyerPendiente.id, Number(bancoAyer));
+      setMensaje('Corte de ayer completado.');
+      setCorteAyerPendiente(null);
+      setBancoAyer('');
+    } catch (err: any) {
+      setMensaje(err?.error || err?.message || 'No se pudo completar el corte de ayer.');
+    } finally {
+      setGuardandoBancoAyer(false);
+    }
+  }
+
+  async function cargarResumen(revisarAyer = false) {
     setCargando(true);
     // el resumen cambio: la imagen y el PDF generados ya quedaron viejos
     setImagenBlob(null);
@@ -69,6 +109,7 @@ export function AdminCorteCaja({ esAdmin, onCerrar, onVerHistorial }: Props) {
     try {
       const data = await obtenerCorteDelDia();
       setResumen(data);
+      if (revisarAyer && esAdmin) await revisarCorteDeAyer(data);
     } catch {
       setMensaje('No se pudo cargar el resumen del día');
     } finally {
@@ -384,6 +425,26 @@ export function AdminCorteCaja({ esAdmin, onCerrar, onVerHistorial }: Props) {
                   </div>
                 );
               })()
+            ) : corteAyerPendiente ? (
+              <div data-html2canvas-ignore="true" className="aviso-alerta grid-gap-05">
+                <form onSubmit={completarCorteDeAyer} className="grid-gap-05">
+                  <span>
+                    El corte de ayer ({corteAyerPendiente.etiqueta}) quedó con el banco pendiente. Captura el saldo del banco para completarlo antes de hacer el corte de hoy.
+                  </span>
+                  <input
+                    value={bancoAyer}
+                    onChange={(e) => setBancoAyer(e.target.value)}
+                    type="number"
+                    step="0.01"
+                    placeholder="Saldo en banco"
+                    required
+                  />
+                  <button type="submit" disabled={guardandoBancoAyer}>{guardandoBancoAyer ? 'Guardando...' : 'Completar corte de ayer'}</button>
+                </form>
+                <button type="button" className="boton-secundario" onClick={() => setCorteAyerPendiente(null)}>
+                  Hacer el corte de hoy de todos modos
+                </button>
+              </div>
             ) : (
               <form onSubmit={handleSubmit} data-html2canvas-ignore="true" className="tarjeta-grid-075">
                 <h3>Paso 1 · Efectivo</h3>
