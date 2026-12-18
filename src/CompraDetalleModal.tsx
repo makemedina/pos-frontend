@@ -1,7 +1,7 @@
 import { Icono } from './iconos';
 import { esErrorDeAutorizacion } from './autorizacion';
 import { useEffect, useState } from 'react';
-import { formatoMoneda, formatoFecha, formatoFechaHora, formatoKg } from './formato';
+import { formatoMoneda, formatoFecha, formatoFechaHora, formatoKg, formatoHora } from './formato';
 import {
   obtenerDetalleCompra,
   cancelarCompra,
@@ -17,6 +17,7 @@ import {
 } from './api';
 import { CorregirRenglon, ListaCorrecciones } from './CorregirRenglon';
 import { generarImagenRecibo, generarPdfRecibo, compartirArchivo, CompartirCanceladoError } from './reciboExport';
+import { diaISO, hoyISO } from './zonaHoraria';
 
 interface Props {
   compraId: string;
@@ -27,9 +28,7 @@ interface Props {
 const ELEMENT_ID = 'compra-recibo-render';
 
 function esHoy(fechaIso: string) {
-  const f = new Date(fechaIso);
-  const hoy = new Date();
-  return f.getFullYear() === hoy.getFullYear() && f.getMonth() === hoy.getMonth() && f.getDate() === hoy.getDate();
+  return diaISO(fechaIso) === hoyISO();
 }
 
 export function CompraDetalleModal({ compraId, onCerrar, onCancelada }: Props) {
@@ -289,7 +288,7 @@ export function CompraDetalleModal({ compraId, onCerrar, onCancelada }: Props) {
                     <div key={p.id} style={{ fontSize: 14, borderBottom: '1px solid var(--ios-separator)', paddingBottom: 6 }}>
                       <div className="fila-entre">
                         <span>
-                          {formatoFecha(new Date(p.fecha))} · {new Date(p.fecha).toLocaleTimeString()} · {p.metodoPago}
+                          {formatoFecha(new Date(p.fecha))} · {formatoHora(p.fecha)} · {p.metodoPago}
                           <br />
                           <small className="t-tenue">Registró: {p.registradoPor.nombre}</small>
                         </span>

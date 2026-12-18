@@ -2,7 +2,7 @@ import { coincideBusqueda, normalizarTexto } from './busqueda';
 import { esErrorDeAutorizacion } from './autorizacion';
 import { Icono, type NombreIcono } from './iconos';
 import { useEffect, useRef, useState } from 'react';
-import { formatoMoneda, formatoFecha, formatoFechaHora, etiquetaMetodoPago } from './formato';
+import { formatoMoneda, formatoFecha, formatoFechaHora, etiquetaMetodoPago, formatoHora } from './formato';
 import {
   headerAuth,
   API_URL,
@@ -23,6 +23,7 @@ import {
 import { exportarAExcel, numeroSemana } from './exportarExcel';
 import { CampoFoto } from './CampoFoto';
 import { DEPARTAMENTOS, ESTILO_DEPARTAMENTO } from './categoriasGasto';
+import { diaISO, hoyISO, inicioDeMesISO } from './zonaHoraria';
 
 type Gasto = GastoHistorial;
 
@@ -62,13 +63,6 @@ type Periodo =
   | 'rango'
   | 'todos';
 
-function formatDateInput(date: Date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
 const CARD = { border: 'none', boxShadow: 'var(--sombra-tarjeta)', padding: '0.75rem', borderRadius: 14 };
 
 export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
@@ -80,7 +74,7 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
   const [categoriaId, setCategoriaId] = useState('');
   // Solo el administrador puede elegir un dia distinto de hoy para el
   // gasto -- a cualquier otro usuario el backend le ignora este campo.
-  const [fecha, setFecha] = useState(() => formatDateInput(new Date()));
+  const [fecha, setFecha] = useState(() => hoyISO());
   const [fotoComprobante, setFotoComprobante] = useState<File | null>(null);
   // Gasolina (subcategoria con exigeKilometraje): odometro y foto del odometro.
   const [kilometrajeInput, setKilometrajeInput] = useState('');
@@ -119,8 +113,8 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
   // Reporte de gastos (pestaña Histórico): mismo patrón de filtros que
   // Historial de compras/ventas.
   const [periodo, setPeriodo] = useState<Periodo>('mes');
-  const [desde, setDesde] = useState(() => formatDateInput(new Date(new Date().getFullYear(), new Date().getMonth(), 1)));
-  const [hasta, setHasta] = useState(() => formatDateInput(new Date()));
+  const [desde, setDesde] = useState(() => inicioDeMesISO(hoyISO()));
+  const [hasta, setHasta] = useState(() => hoyISO());
   const [categoriaFiltro, setCategoriaFiltro] = useState('');
   const [metodoPagoFiltro, setMetodoPagoFiltro] = useState('');
   const [busquedaProveedorFiltro, setBusquedaProveedorFiltro] = useState('');
@@ -271,7 +265,7 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
   function avisoCortesRecalculados(fechas: (string | null | undefined)[]) {
     const validas = fechas.filter((f): f is string => !!f);
     if (validas.length === 0) return '';
-    const listado = validas.map((f) => formatoFecha(new Date(f))).join(', ');
+    const listado = validas.map((f) => formatoFecha(f)).join(', ');
     return ` ⚠️ El corte de caja del ${listado} ya estaba guardado y se recalculó con este cambio.`;
   }
 
@@ -298,7 +292,7 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
     setEditCategoriaId(gasto.categoria.id);
     setEditAutomovilId(gasto.automovil?.id ?? '');
     setEditKilometraje(gasto.kilometraje != null ? String(gasto.kilometraje) : '');
-    setEditFecha(formatDateInput(new Date(gasto.fecha)));
+    setEditFecha(diaISO(gasto.fecha));
   }
 
   function cancelarEdicion() {
@@ -401,7 +395,7 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
       setMensaje(`Gasto registrado.${avisoCortesRecalculados([data.corteRecalculado])}`);
       reiniciarRegistro();
       setPestana(origenRegistro);
-      setFecha(formatDateInput(new Date()));
+      setFecha(hoyISO());
       setProveedorElegido(null);
       if (previaFoto) URL.revokeObjectURL(previaFoto);
       setFotoComprobante(null);
@@ -427,7 +421,7 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
     setConcepto('');
     setMonto('');
     setMetodoPago('efectivo');
-    setFecha(formatDateInput(new Date()));
+    setFecha(hoyISO());
     setProveedorElegido(null);
     setBusquedaProveedor('');
     setResultadosProveedor([]);
@@ -489,7 +483,7 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
       await exportarAExcel(
         gastosFiltrados.map((g) => ({
           Fecha: formatoFecha(new Date(g.fecha)),
-          Hora: new Date(g.fecha).toLocaleTimeString(),
+          Hora: formatoHora(g.fecha),
           Semana: numeroSemana(new Date(g.fecha)),
           Concepto: g.concepto,
           Categoria: g.categoria.nombre,

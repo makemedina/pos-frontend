@@ -1,5 +1,5 @@
 import { Icono, type NombreIcono } from './iconos';
-import { formatoMoneda, formatoKg } from './formato';
+import { formatoMoneda, formatoKg, formatearDia } from './formato';
 import type {
   ResumenChat,
   CotizacionResumen,
@@ -11,6 +11,7 @@ import type {
   Pendiente,
 } from './api';
 import type { VentaPendiente } from './offline';
+import { hoyISO, partesEnZona } from './zonaHoraria';
 
 // Listas completas de cada pendiente, para la vista previa de cada ficha.
 // App.tsx ya las descarga para contarlas; aqui solo se muestran las primeras.
@@ -109,12 +110,12 @@ function plural(n: number, singular: string, pluralTexto = `${singular}s`) {
 
 export function Inicio(props: Props) {
   const ahora = new Date();
-  const fechaTexto = ahora.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
+  const fechaTexto = formatearDia(ahora, { weekday: 'long', day: 'numeric', month: 'long' });
   const fecha = fechaTexto.charAt(0).toUpperCase() + fechaTexto.slice(1);
   const primerNombre = props.nombreUsuario.trim().split(/\s+/)[0] || props.nombreUsuario;
 
   const p = props.previas;
-  const hoyISO = `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, '0')}-${String(ahora.getDate()).padStart(2, '0')}`;
+  const hoy = hoyISO();
   const fichas: FichaPendiente[] = [];
   if (props.chatsNoLeidos > 0)
     fichas.push({
@@ -143,13 +144,13 @@ export function Inicio(props: Props) {
       clave: 'pendientes', icono: 'tarea', titulo: 'Pendientes', total: p.pendientes.length, color: '#5b6b9a',
       onAbrir: props.onVerPendientes,
       filas: [...p.pendientes].sort((a, b) => a.fecha.localeCompare(b.fecha)).map((t) => {
-        const fechaTarea = new Date(t.fecha.slice(0, 10) + 'T12:00:00');
-        const vencido = t.fecha.slice(0, 10) < hoyISO;
+        const diaTarea = t.fecha.slice(0, 10);
+        const vencido = diaTarea < hoy;
         return {
           clave: t.id,
           principal: t.concepto,
           secundario: [t.cliente?.nombre, t.notas].filter(Boolean).join(' · ') || undefined,
-          derecha: vencido ? `Vencido ${fechaTarea.toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })}` : 'Hoy',
+          derecha: vencido ? `Vencido ${formatearDia(diaTarea, { day: 'numeric', month: 'short' })}` : 'Hoy',
         };
       }),
     });
@@ -218,7 +219,7 @@ export function Inicio(props: Props) {
           <button className="boton-hamburguesa" onClick={props.onAbrirMenu} style={{ width: 'auto', padding: '0 14px' }} aria-label="Menú">☰</button>
           <div>
             <p className="inicio-fecha">{fecha}</p>
-            <h2 className="m-0">{saludo(ahora.getHours())}, {primerNombre}</h2>
+            <h2 className="m-0">{saludo(partesEnZona(ahora).hora)}, {primerNombre}</h2>
           </div>
         </div>
 

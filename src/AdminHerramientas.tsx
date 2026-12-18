@@ -1,6 +1,7 @@
 import { Icono } from './iconos';
 import { useState } from 'react';
 import { API_URL, headerAuth, cargarSaldosIniciales, importarProveedores, cargarFacturasIniciales, migrarSaldoInicialANotas, fetchServidor } from './api';
+import { hoyISO, sumarDiasISO } from './zonaHoraria';
 
 interface Props {
   onCerrar: () => void;
@@ -116,11 +117,7 @@ export function AdminHerramientas({ onCerrar }: Props) {
   // Fecha compartida por las 3 herramientas de carga inicial (clientes,
   // proveedores/facturas, inventario) -- por default, ayer. Asi ninguna
   // de estas cargas se ve como "de hoy" en el primer corte de caja.
-  const [fechaCarga, setFechaCarga] = useState(() => {
-    const ayer = new Date();
-    ayer.setDate(ayer.getDate() - 1);
-    return ayer.toISOString().slice(0, 10);
-  });
+  const [fechaCarga, setFechaCarga] = useState(() => sumarDiasISO(hoyISO(), -1));
 
   // ---------- Reset / borrado de datos ----------
   // pasos: 'inicial' (boton rojo) -> 'elegir' (Todo todo vs Selectivo) ->

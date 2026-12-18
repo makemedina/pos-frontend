@@ -15,6 +15,8 @@ import {
 } from './api';
 import { AdministrarPlantillas, MandarPlantilla, NuevoChat } from './WhatsappContactos';
 import PillGlide from './PillGlide';
+import { diaISO, hoyISO, sumarDiasISO, zonaHoraria } from './zonaHoraria';
+import { formatearDia } from './formato';
 
 // Chats del numero de WhatsApp de los anuncios. Ese numero esta dado de
 // alta en la API de Meta, asi que no funciona en la app del celular: los
@@ -36,31 +38,30 @@ function telefonoLegible(waId: string): string {
   return diez.length === 10 ? `${diez.slice(0, 3)} ${diez.slice(3, 6)} ${diez.slice(6)}` : waId;
 }
 
+// Los dias se comparan en la zona horaria de la sucursal, no en la del dispositivo.
 function mismoDia(a: Date, b: Date) {
-  return a.toDateString() === b.toDateString();
+  return diaISO(a) === diaISO(b);
 }
 
 function etiquetaDia(fecha: Date): string {
-  const hoy = new Date();
-  const ayer = new Date();
-  ayer.setDate(hoy.getDate() - 1);
-  if (mismoDia(fecha, hoy)) return 'Hoy';
-  if (mismoDia(fecha, ayer)) return 'Ayer';
-  return fecha.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
+  const hoy = hoyISO();
+  const dia = diaISO(fecha);
+  if (dia === hoy) return 'Hoy';
+  if (dia === sumarDiasISO(hoy, -1)) return 'Ayer';
+  return formatearDia(fecha, { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
 function hora(fecha: string | Date): string {
-  return new Date(fecha).toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' });
+  return new Date(fecha).toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit', timeZone: zonaHoraria() });
 }
 
 function horaLista(fecha: string): string {
   const f = new Date(fecha);
-  const hoy = new Date();
-  if (mismoDia(f, hoy)) return hora(f);
-  const ayer = new Date();
-  ayer.setDate(hoy.getDate() - 1);
-  if (mismoDia(f, ayer)) return 'Ayer';
-  return f.toLocaleDateString('es-MX', { day: 'numeric', month: 'numeric', year: '2-digit' });
+  const hoy = hoyISO();
+  const dia = diaISO(f);
+  if (dia === hoy) return hora(f);
+  if (dia === sumarDiasISO(hoy, -1)) return 'Ayer';
+  return formatearDia(f, { day: 'numeric', month: 'numeric', year: '2-digit' });
 }
 
 function nombreChat(c: { nombre: string | null; telefono: string; cliente: { nombre: string } | null }): string {
@@ -1095,7 +1096,7 @@ export function ChatsWhatsapp({ onCerrar }: Props) {
                 <dt>{infoMensaje.entrante ? 'Lo mandó' : 'Lo mandó (del equipo)'}</dt>
                 <dd>{infoMensaje.entrante ? nombreCliente : infoMensaje.usuarioNombre ?? '—'}</dd>
                 <dt>Fecha y hora</dt>
-                <dd>{new Date(infoMensaje.enviadoEn).toLocaleString('es-MX', { dateStyle: 'full', timeStyle: 'short' })}</dd>
+                <dd>{new Date(infoMensaje.enviadoEn).toLocaleString('es-MX', { dateStyle: 'full', timeStyle: 'short', timeZone: zonaHoraria() })}</dd>
                 {!infoMensaje.entrante && (
                   <>
                     <dt>Estado</dt>
@@ -1120,7 +1121,7 @@ export function ChatsWhatsapp({ onCerrar }: Props) {
                 {infoMensaje.fijadoEn && (
                   <>
                     <dt>Fijado</dt>
-                    <dd>{new Date(infoMensaje.fijadoEn).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })}</dd>
+                    <dd>{new Date(infoMensaje.fijadoEn).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short', timeZone: zonaHoraria() })}</dd>
                   </>
                 )}
               </dl>

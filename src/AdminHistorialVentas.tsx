@@ -1,7 +1,7 @@
 import { coincideBusqueda } from './busqueda';
 import { Icono } from './iconos';
 import { useEffect, useState } from 'react';
-import { formatoMoneda, etiquetaMetodoPago, formatoFecha, formatoFechaHora, formatoKg, redondearKg } from './formato';
+import { formatoMoneda, etiquetaMetodoPago, formatoFecha, formatoFechaHora, formatoKg, redondearKg, formatoHora } from './formato';
 import { exportarAExcel, numeroSemana } from './exportarExcel';
 import { VentaDetalleModal } from './VentaDetalleModal';
 import {
@@ -12,6 +12,7 @@ import {
   type Cliente,
   type Producto,
 } from './api';
+import { hoyISO, inicioDeMesISO } from './zonaHoraria';
 
 interface Props {
   onCerrar?: () => void;
@@ -49,13 +50,6 @@ type Periodo =
   | 'anio'
   | 'rango';
 
-function formatDateInput(date: Date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
 export function AdminHistorialVentas({
   onCerrar,
   esAdmin,
@@ -80,8 +74,8 @@ export function AdminHistorialVentas({
   onCerrarMensajeGlobal,
 }: Props) {
   const [periodo, setPeriodo] = useState<Periodo>('mes');
-  const [desde, setDesde] = useState(() => formatDateInput(new Date(new Date().getFullYear(), new Date().getMonth(), 1)));
-  const [hasta, setHasta] = useState(() => formatDateInput(new Date()));
+  const [desde, setDesde] = useState(() => inicioDeMesISO(hoyISO()));
+  const [hasta, setHasta] = useState(() => hoyISO());
   const [metodoPago, setMetodoPago] = useState<string>('');
   const [verCanceladas, setVerCanceladas] = useState(false);
 
@@ -198,7 +192,7 @@ export function AdminHistorialVentas({
         v.items.map((it) => ({
           Folio: v.folio,
           Fecha: formatoFecha(new Date(v.fecha)),
-          Hora: new Date(v.fecha).toLocaleTimeString(),
+          Hora: formatoHora(v.fecha),
           Semana: numeroSemana(new Date(v.fecha)),
           Cliente: v.cliente.nombre,
           Vendedor: v.vendedor.nombre,

@@ -89,6 +89,7 @@ import {
 import { VentasOffline } from './VentasOffline';
 import { AdminAutorizaciones } from './AdminAutorizaciones';
 import { EsperaAutorizacion } from './EsperaAutorizacion';
+import { hoyISO } from './zonaHoraria';
 
 type Pantalla =
   | 'inicio'
@@ -594,8 +595,7 @@ export default function App() {
   // Recordatorios/tareas (Pendientes) que ya tocan: de hoy o vencidos.
   async function cargarPendientesHoy() {
     try {
-      const ahora = new Date();
-      const hoy = `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, '0')}-${String(ahora.getDate()).padStart(2, '0')}`;
+      const hoy = hoyISO();
       const todos = await obtenerPendientes(false);
       guardarPrevia('pendientes', todos.filter((p) => !p.hecho && p.fecha.slice(0, 10) <= hoy));
     } catch {

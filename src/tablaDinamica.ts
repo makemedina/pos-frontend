@@ -2,6 +2,7 @@
 // renglones de venta por las dimensiones elegidas y calcula la medida.
 import type { RenglonTablaDinamica } from './api';
 import { numeroSemana } from './exportarExcel';
+import { diaSemanaDeISO, sumarDiasISO } from './zonaHoraria';
 import { formatoMoneda, formatoKg } from './formato';
 
 export type Dimension =
@@ -107,16 +108,15 @@ const dos = (n: number) => String(n).padStart(2, '0');
 export function claveDimension(r: RenglonTablaDinamica, dim: Dimension): Columna {
   if (esDimensionDeTiempo(dim)) {
     const [a, m, d] = r.fecha.slice(0, 10).split('-').map(Number);
-    const fecha = new Date(a, m - 1, d);
-    const dow = fecha.getDay(); // 0 = domingo
+    const diaTexto = `${a}-${dos(m)}-${dos(d)}`;
+    const dow = diaSemanaDeISO(diaTexto); // 0 = domingo
     switch (dim) {
       case 'dia':
         return { clave: `${a}-${dos(m)}-${dos(d)}`, etiqueta: `${DIAS_CORTOS[dow]} ${d} ${MESES_CORTOS[m - 1]} ${a}` };
       case 'semana': {
         // El año de la semana ISO es el del jueves de esa semana.
-        const jueves = new Date(a, m - 1, d + 4 - (dow || 7));
-        const anioIso = jueves.getFullYear();
-        const sem = numeroSemana(fecha);
+        const anioIso = Number(sumarDiasISO(diaTexto, 4 - (dow || 7)).slice(0, 4));
+        const sem = numeroSemana(diaTexto);
         return { clave: `${anioIso}-S${dos(sem)}`, etiqueta: `Sem ${sem} · ${anioIso}` };
       }
       case 'mes':

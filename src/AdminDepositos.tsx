@@ -2,7 +2,7 @@ import { coincideBusqueda } from './busqueda';
 import { esErrorDeAutorizacion } from './autorizacion';
 import { Icono } from './iconos';
 import { useEffect, useState } from 'react';
-import { formatoMoneda, formatoFecha, formatoFechaHora } from './formato';
+import { formatoMoneda, formatoFecha, formatoFechaHora, formatoHora } from './formato';
 import { headerAuth, API_URL, fetchServidor, cancelarDeposito } from './api';
 import { exportarAExcel, numeroSemana } from './exportarExcel';
 import PillGlide from './PillGlide';
@@ -134,7 +134,7 @@ export function AdminDepositos({ onCerrar }: Props) {
       await exportarAExcel(
         depositosFiltrados.map((d) => ({
           Fecha: formatoFecha(new Date(d.fecha)),
-          Hora: new Date(d.fecha).toLocaleTimeString(),
+          Hora: formatoHora(d.fecha),
           Semana: numeroSemana(new Date(d.fecha)),
           Monto: Number(d.monto),
           Notas: d.notas || '',

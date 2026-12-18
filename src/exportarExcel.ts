@@ -3,11 +3,17 @@
 // una columna) en un archivo .xlsx y lo descarga directamente en el
 // navegador. Se usa igual en todas las pantallas de reportes.
 
+import { diaISO, hoyISO } from './zonaHoraria';
+
 export class SinDatosParaExportarError extends Error {}
 
-/** Numero de semana ISO 8601 (1-53), la misma convencion usada en los calendarios. */
-export function numeroSemana(fecha: Date): number {
-  const d = new Date(Date.UTC(fecha.getFullYear(), fecha.getMonth(), fecha.getDate()));
+/**
+ * Numero de semana ISO 8601 (1-53), la misma convencion usada en los calendarios.
+ * Usa el dia en la zona de la sucursal (o el 'YYYY-MM-DD' tal cual), nunca la del dispositivo.
+ */
+export function numeroSemana(fecha: Date | string): number {
+  const [anio, mes, dia] = diaISO(fecha).split('-').map(Number);
+  const d = new Date(Date.UTC(anio, mes - 1, dia));
   const diaSemana = d.getUTCDay() || 7;
   d.setUTCDate(d.getUTCDate() + 4 - diaSemana);
   const inicioAnio = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
@@ -28,7 +34,7 @@ export async function exportarAExcel(
   const libro = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(libro, hoja, nombreHoja);
 
-  const fecha = new Date().toISOString().slice(0, 10);
+  const fecha = hoyISO();
   XLSX.writeFile(libro, `${nombreArchivo}-${fecha}.xlsx`);
 }
 
@@ -48,6 +54,6 @@ export async function exportarVariasHojas(
     XLSX.utils.book_append_sheet(libro, XLSX.utils.json_to_sheet(h.filas), h.nombre.slice(0, 31));
   }
 
-  const fecha = new Date().toISOString().slice(0, 10);
+  const fecha = hoyISO();
   XLSX.writeFile(libro, `${nombreArchivo}-${fecha}.xlsx`);
 }

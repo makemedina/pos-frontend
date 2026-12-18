@@ -90,6 +90,7 @@ export async function fetchServidor(url: RequestInfo | URL, init?: RequestInit):
 
 const fetch = fetchServidor;
 import { conAutorizacion } from './autorizacion';
+import { establecerZonaHoraria, hoyISO } from './zonaHoraria';
 
 export type ErrorServidor = Error & { status: number; code?: string; error?: string; [extra: string]: unknown };
 
@@ -126,7 +127,7 @@ export interface UsuarioSesion {
   permisos: Permisos | null;
 }
 
-export async function login(telefono: string, pin: string): Promise<{ token: string; usuario: UsuarioSesion }> {
+export async function login(telefono: string, pin: string): Promise<{ token: string; usuario: UsuarioSesion; zonaHoraria?: string }> {
   const res = await fetch(`${API_URL}/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -134,6 +135,8 @@ export async function login(telefono: string, pin: string): Promise<{ token: str
   });
   const data = await manejarRespuesta(res);
   guardarToken(data.token);
+  // Zona horaria de la sucursal: toda la app muestra y calcula fechas con ella.
+  establecerZonaHoraria(data.zonaHoraria);
   return data;
 }
 
@@ -161,7 +164,8 @@ export async function obtenerSesionActual(): Promise<UsuarioSesion> {
     limpiarToken();
     throw new Error('Sesion invalida o expirada');
   }
-  const data = await res.json();
+  const data: { usuario: UsuarioSesion; zonaHoraria?: string } = await res.json();
+  establecerZonaHoraria(data.zonaHoraria);
   return data.usuario;
 }
 
@@ -540,8 +544,7 @@ export async function obtenerPendientes(incluirHechos = false): Promise<Pendient
 }
 
 export async function obtenerPendientesDeHoy(): Promise<Pendiente[]> {
-  const ahora = new Date();
-  const hoy = `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, '0')}-${String(ahora.getDate()).padStart(2, '0')}`;
+  const hoy = hoyISO();
   const res = await fetch(`${API_URL}/pendientes/hoy?fecha=${hoy}`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));

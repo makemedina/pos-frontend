@@ -18,8 +18,9 @@ import {
   type DatosProspectoForm,
   type EstadoProspecto,
 } from './api';
-import { formatoFecha, formatoFechaHora, haceDias, telefonoValido, MENSAJE_TELEFONO_INVALIDO } from './formato';
+import { formatoFecha, formatoFechaHora, haceDias, telefonoValido, MENSAJE_TELEFONO_INVALIDO, formatearDia } from './formato';
 import PillGlide from './PillGlide';
+import { diaISO, hoyISO, sumarDiasISO } from './zonaHoraria';
 
 interface Props {
   onCerrar: () => void;
@@ -49,26 +50,19 @@ const ATAJOS_FECHA = [
   { etiqueta: '1 mes', dias: 30 },
 ];
 
-function formatDateInput(date: Date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
 function enDias(dias: number) {
-  const d = new Date();
-  d.setDate(d.getDate() + dias);
-  return formatDateInput(d);
-}
-
-function inicioDia(f: Date) {
-  return new Date(f.getFullYear(), f.getMonth(), f.getDate()).getTime();
+  return sumarDiasISO(hoyISO(), dias);
 }
 
 // Dias de calendario de hoy a la fecha agendada (negativo = ya se paso).
+// La fecha agendada es medianoche de la sucursal; se compara por su dia en
+// la zona de la sucursal.
 function diasParaContacto(fecha: string) {
-  return Math.round((inicioDia(new Date(fecha)) - inicioDia(new Date())) / 86400000);
+  const aMs = (iso: string) => {
+    const [a, m, d] = iso.split('-').map(Number);
+    return Date.UTC(a, m - 1, d);
+  };
+  return Math.round((aMs(diaISO(fecha)) - aMs(hoyISO())) / 86400000);
 }
 
 function textoProximoContacto(fecha: string) {
@@ -76,7 +70,7 @@ function textoProximoContacto(fecha: string) {
   if (dias < 0) return `Vencido ${dias === -1 ? 'desde ayer' : `hace ${-dias} días`}`;
   if (dias === 0) return 'Hoy';
   if (dias === 1) return 'Mañana';
-  return new Date(fecha).toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'short' });
+  return formatearDia(fecha, { weekday: 'long', day: 'numeric', month: 'short' });
 }
 
 // Igual que en Llamadas de hoy: wa.me necesita la lada 52 delante del celular.
@@ -389,7 +383,7 @@ function FichaProspecto({ id, esAdmin, usuarioId, onVolver }: { id: string; esAd
 
   function aplicar(d: ProspectoDetalle) {
     setP(d);
-    setFechaAgenda(d.proximoContacto ? formatDateInput(new Date(d.proximoContacto)) : '');
+    setFechaAgenda(d.proximoContacto ? diaISO(d.proximoContacto) : '');
     setMotivoAgenda(d.motivoContacto ?? '');
     setTelefonoConvertir(d.telefono ?? '');
   }

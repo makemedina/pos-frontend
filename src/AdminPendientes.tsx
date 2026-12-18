@@ -10,6 +10,8 @@ import {
   type ClienteConSaldo,
 } from './api';
 import { notificacionesSoportadas, notificacionesActivadas, activarNotificaciones, desactivarNotificaciones } from './push';
+import { hoyISO } from './zonaHoraria';
+import { formatearDia } from './formato';
 
 interface Props {
   onCerrar: () => void;
@@ -17,22 +19,10 @@ interface Props {
 
 const CARD = { border: 'none', boxShadow: 'var(--sombra-tarjeta)', padding: '0.75rem', borderRadius: 14 };
 
-function formatDateInput(date: Date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
 // El backend guarda el dia del pendiente como medianoche UTC; se toma solo
-// la parte YYYY-MM-DD para no recorrerlo un dia por la zona horaria.
+// la parte YYYY-MM-DD (un dia de calendario, sin zona horaria).
 function diaDelPendiente(fecha: string) {
-  const [anio, mes, dia] = fecha.slice(0, 10).split('-').map(Number);
-  return new Date(anio, mes - 1, dia);
-}
-
-function esMismoDia(a: Date, b: Date) {
-  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  return fecha.slice(0, 10);
 }
 
 export function AdminPendientes({ onCerrar }: Props) {
@@ -46,7 +36,7 @@ export function AdminPendientes({ onCerrar }: Props) {
   // Si hay un id aqui, el formulario edita ese pendiente en vez de crear uno nuevo.
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [concepto, setConcepto] = useState('');
-  const [fecha, setFecha] = useState(() => formatDateInput(new Date()));
+  const [fecha, setFecha] = useState(() => hoyISO());
   const [notas, setNotas] = useState('');
   const [guardando, setGuardando] = useState(false);
 
@@ -115,7 +105,7 @@ export function AdminPendientes({ onCerrar }: Props) {
     setEditandoId(null);
     setConcepto('');
     setNotas('');
-    setFecha(formatDateInput(new Date()));
+    setFecha(hoyISO());
     setClienteElegido(null);
     setBusquedaCliente('');
     setFormAbierto(false);
@@ -124,7 +114,7 @@ export function AdminPendientes({ onCerrar }: Props) {
   function empezarEdicion(p: Pendiente) {
     setEditandoId(p.id);
     setConcepto(p.concepto);
-    setFecha(formatDateInput(diaDelPendiente(p.fecha)));
+    setFecha(diaDelPendiente(p.fecha));
     setNotas(p.notas ?? '');
     setClienteElegido(p.cliente ? { id: p.cliente.id, nombre: p.cliente.nombre } : null);
     setBusquedaCliente('');
@@ -188,14 +178,13 @@ export function AdminPendientes({ onCerrar }: Props) {
     }
   }
 
-  const hoy = new Date();
-  hoy.setHours(0, 0, 0, 0);
+  const hoy = hoyISO();
 
   const activos = pendientes.filter((p) => !p.hecho);
   const completados = pendientes.filter((p) => p.hecho);
   const vencidos = activos.filter((p) => diaDelPendiente(p.fecha) < hoy);
-  const deHoy = activos.filter((p) => esMismoDia(diaDelPendiente(p.fecha), hoy));
-  const proximos = activos.filter((p) => diaDelPendiente(p.fecha) > hoy && !esMismoDia(diaDelPendiente(p.fecha), hoy));
+  const deHoy = activos.filter((p) => diaDelPendiente(p.fecha) === hoy);
+  const proximos = activos.filter((p) => diaDelPendiente(p.fecha) > hoy);
 
   function tarjeta(p: Pendiente, vencido = false) {
     return (
@@ -212,7 +201,7 @@ export function AdminPendientes({ onCerrar }: Props) {
             <span>
               <strong style={{ textDecoration: p.hecho ? 'line-through' : 'none' }}>{p.concepto}</strong>
               <div style={{ fontSize: 12, color: vencido ? 'var(--peligro)' : 'var(--ios-secondary-label)', fontWeight: vencido ? 700 : 400 }}>
-                {diaDelPendiente(p.fecha).toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' })}
+                {formatearDia(diaDelPendiente(p.fecha), { weekday: 'long', day: 'numeric', month: 'long' })}
                 {vencido && ' · Vencido'}
               </div>
               {p.cliente && (

@@ -56,7 +56,16 @@
   const rec = id => crm[id] || {};
   const estado = id => rec(id).est || "Sin visitar";
   const visitado = id => estado(id) !== "Sin visitar";
-  const hoyISO = () => new Date().toISOString().slice(0,10);
+  // Hoy en la zona de la sucursal (guardada por el POS en localStorage
+  // "pos_zona_horaria"); si no hay o no es valida, la del dispositivo.
+  // "en-CA" da el formato YYYY-MM-DD. (No se usa toISOString: es UTC y en la
+  // tarde-noche ya marcaria el dia siguiente.)
+  const hoyISO = () => {
+    let zona;
+    try { zona = localStorage.getItem("pos_zona_horaria") || undefined; } catch (e) { zona = undefined; }
+    try { return new Intl.DateTimeFormat("en-CA", { timeZone: zona, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); }
+    catch (e) { return new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); }
+  };
 
   // toast(msg, {ok:true}) antepone una palomita que se "dibuja" (checkmark draw).
   function toast(msg, opc){

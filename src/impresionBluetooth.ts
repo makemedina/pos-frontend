@@ -1,3 +1,4 @@
+import { zonaHoraria } from './zonaHoraria';
 // Utilidades para imprimir el recibo en una impresora termica Bluetooth
 // usando el protocolo ESC/POS. Cada fabricante de impresora BLE economica
 // usa un servicio/caracteristica GATT distinto -- no hay un estandar unico.
@@ -233,7 +234,7 @@ export async function imprimirLineas(lineas: LineaRecibo[], veces = 1) {
 export async function imprimirPrueba(anchoPapelMm: number) {
   await imprimirLineas([
     { texto: 'PRUEBA DE IMPRESION', centrado: true, negrita: true },
-    { texto: new Date().toLocaleString(), centrado: true },
+    { texto: new Date().toLocaleString(undefined, { timeZone: zonaHoraria() }), centrado: true },
     { texto: lineaSeparadora(anchoPapelMm) },
     { texto: 'Si ves este texto completo,' },
     { texto: 'la impresora esta bien conectada.' },

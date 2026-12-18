@@ -22,6 +22,7 @@ import {
   type Filtro,
   type Medida,
 } from './tablaDinamica';
+import { hoyISO, sumarDiasISO, inicioDeMesISO, finDeMesISO } from './zonaHoraria';
 
 type Periodo = 'mes' | 'mesPasado' | 'ultimos30' | 'ultimos90' | 'anio' | 'personalizado';
 
@@ -36,26 +37,22 @@ const PERIODOS: { valor: Periodo; etiqueta: string }[] = [
 
 const CLAVE_CONFIG = 'pos_analisis_config';
 
-// Fecha local en YYYY-MM-DD (sin toISOString, que usa UTC y corre el día).
-function fechaInput(d: Date) {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
 function rangoDe(periodo: Periodo, desdeP: string, hastaP: string): { desde: string; hasta: string } {
-  const hoy = new Date();
-  const a = hoy.getFullYear();
-  const m = hoy.getMonth();
+  // Todo en dias de calendario de la zona de la sucursal.
+  const hoy = hoyISO();
   switch (periodo) {
     case 'mes':
-      return { desde: fechaInput(new Date(a, m, 1)), hasta: fechaInput(hoy) };
-    case 'mesPasado':
-      return { desde: fechaInput(new Date(a, m - 1, 1)), hasta: fechaInput(new Date(a, m, 0)) };
+      return { desde: inicioDeMesISO(hoy), hasta: hoy };
+    case 'mesPasado': {
+      const inicioMesPasado = inicioDeMesISO(sumarDiasISO(inicioDeMesISO(hoy), -1));
+      return { desde: inicioMesPasado, hasta: finDeMesISO(inicioMesPasado) };
+    }
     case 'ultimos30':
-      return { desde: fechaInput(new Date(a, m, hoy.getDate() - 29)), hasta: fechaInput(hoy) };
+      return { desde: sumarDiasISO(hoy, -29), hasta: hoy };
     case 'ultimos90':
-      return { desde: fechaInput(new Date(a, m, hoy.getDate() - 89)), hasta: fechaInput(hoy) };
+      return { desde: sumarDiasISO(hoy, -89), hasta: hoy };
     case 'anio':
-      return { desde: fechaInput(new Date(a, 0, 1)), hasta: fechaInput(hoy) };
+      return { desde: `${hoy.slice(0, 4)}-01-01`, hasta: hoy };
     default:
       return { desde: desdeP, hasta: hastaP };
   }

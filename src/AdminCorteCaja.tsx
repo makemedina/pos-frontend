@@ -1,7 +1,7 @@
 import { Icono } from './iconos';
 import { Palomita } from './Palomita';
 import { useEffect, useState } from 'react';
-import { formatoMoneda } from './formato';
+import { formatoMoneda, nombreDia } from './formato';
 import { obtenerCorteDelDia, guardarCorte, modificarConteoCorte, completarCorte, type ResumenCorteDia } from './api';
 import { formatoFechaHora } from './formato';
 import {
@@ -16,6 +16,7 @@ import {
 import { debeCompletarCorteDeAyer } from './corteAyer';
 import { ReporteCorte, calcularEfectivoEsperado } from './ReporteCorte';
 import { ContadorEfectivo } from './ContadorBilletes';
+import { hoyISO, sumarDiasISO } from './zonaHoraria';
 
 interface Props {
   // Solo el administrador ve y captura bancos; el vendedor solo efectivo.
@@ -44,14 +45,8 @@ export function AdminCorteCaja({ esAdmin, onCerrar, onVerHistorial }: Props) {
   const [contadorEditAbierto, setContadorEditAbierto] = useState(false);
   const [contadorKey, setContadorKey] = useState(0);
   const [usarFechaPersonalizada, setUsarFechaPersonalizada] = useState(false);
-  const [fechaPersonalizada, setFechaPersonalizada] = useState(() => {
-    const ayer = new Date();
-    ayer.setDate(ayer.getDate() - 1);
-    // fecha local (no UTC) para que en la tarde no salte al dia siguiente
-    const mes = String(ayer.getMonth() + 1).padStart(2, '0');
-    const dia = String(ayer.getDate()).padStart(2, '0');
-    return `${ayer.getFullYear()}-${mes}-${dia}`;
-  });
+  // Ayer en la zona de la sucursal (no UTC ni la del dispositivo).
+  const [fechaPersonalizada, setFechaPersonalizada] = useState(() => sumarDiasISO(hoyISO(), -1));
   // Corte de ayer con banco pendiente (solo admin): se ofrece completarlo primero.
   const [corteAyerPendiente, setCorteAyerPendiente] = useState<{ id: string; etiqueta: string } | null>(null);
   const [bancoAyer, setBancoAyer] = useState('');
@@ -69,16 +64,13 @@ export function AdminCorteCaja({ esAdmin, onCerrar, onVerHistorial }: Props) {
 
   async function revisarCorteDeAyer(hoy: ResumenCorteDia) {
     try {
-      const ayer = new Date();
-      ayer.setDate(ayer.getDate() - 1);
-      // fecha local, igual que fechaPersonalizada
-      const fechaAyer = `${ayer.getFullYear()}-${String(ayer.getMonth() + 1).padStart(2, '0')}-${String(ayer.getDate()).padStart(2, '0')}`;
+      // dia de ayer en la zona de la sucursal, igual que fechaPersonalizada
+      const fechaAyer = sumarDiasISO(hoyISO(), -1);
       const resAyer = await obtenerCorteDelDia(fechaAyer);
       const corteAyer = resAyer.corteExistente;
       if (debeCompletarCorteDeAyer({ corteAyer, corteHoy: hoy.corteExistente })) {
-        const dia = ayer.toLocaleDateString('es-MX', { weekday: 'long' });
-        const dd = String(ayer.getDate()).padStart(2, '0');
-        const mm = String(ayer.getMonth() + 1).padStart(2, '0');
+        const dia = nombreDia(fechaAyer);
+        const [, mm, dd] = fechaAyer.split('-');
         setCorteAyerPendiente({ id: corteAyer!.id, etiqueta: `${dia} ${dd}/${mm}` });
       }
     } catch {

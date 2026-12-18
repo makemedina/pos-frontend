@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { obtenerCorteDelDia, type ResumenCorteDia } from './api';
 import { generarImagenRecibo, generarPdfRecibo, compartirArchivo, CompartirCanceladoError } from './reciboExport';
 import { ReporteCorte } from './ReporteCorte';
+import { formatearDia } from './formato';
 
 interface Props {
   fecha: string; // yyyy-mm-dd
@@ -79,7 +80,7 @@ export function CorteHistoricoModal({ fecha, onCerrar, esAdmin = false }: Props)
     }
   }
 
-  const fechaLegible = new Date(`${fecha}T12:00:00`).toLocaleDateString('es-MX', {
+  const fechaLegible = formatearDia(fecha, {
     weekday: 'long',
     year: 'numeric',
     month: 'long',

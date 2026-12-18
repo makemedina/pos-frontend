@@ -1,7 +1,7 @@
 import { coincideBusqueda } from './busqueda';
 import { Icono } from './iconos';
 import { useEffect, useMemo, useState } from 'react';
-import { formatoMoneda, formatoFecha, formatoFechaHora, etiquetaMetodoPago, formatoKg, redondearKg } from './formato';
+import { formatoMoneda, formatoFecha, formatoFechaHora, etiquetaMetodoPago, formatoKg, redondearKg, formatoHora } from './formato';
 import {
   obtenerHistorialCompras,
   buscarProveedores,
@@ -12,6 +12,7 @@ import {
 } from './api';
 import { exportarAExcel, numeroSemana } from './exportarExcel';
 import { CompraDetalleModal } from './CompraDetalleModal';
+import { hoyISO, inicioDeMesISO } from './zonaHoraria';
 
 interface Props {
   onCerrar: () => void;
@@ -34,13 +35,6 @@ type Periodo =
   | 'anio'
   | 'rango';
 
-function formatDateInput(date: Date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
 type Orden = 'fecha_desc' | 'fecha_asc' | 'total_desc' | 'total_asc' | 'saldo_desc';
 
 const ORDENADORES: Record<Orden, (a: CompraHistorial, b: CompraHistorial) => number> = {
@@ -56,8 +50,8 @@ const CARD = { border: 'none', boxShadow: 'var(--sombra-tarjeta)', padding: '0.7
 export function AdminHistorialCompras({ onCerrar, proveedor }: Props) {
   const [periodo, setPeriodo] = useState<Periodo>(proveedor ? 'todos' : 'mes');
   const [orden, setOrden] = useState<Orden>('fecha_desc');
-  const [desde, setDesde] = useState(() => formatDateInput(new Date(new Date().getFullYear(), new Date().getMonth(), 1)));
-  const [hasta, setHasta] = useState(() => formatDateInput(new Date()));
+  const [desde, setDesde] = useState(() => inicioDeMesISO(hoyISO()));
+  const [hasta, setHasta] = useState(() => hoyISO());
   const [estadoPago, setEstadoPago] = useState('');
 
   const [busquedaProveedor, setBusquedaProveedor] = useState('');
@@ -149,7 +143,7 @@ export function AdminHistorialCompras({ onCerrar, proveedor }: Props) {
       const filas = compras.flatMap((c) =>
         c.items.map((it) => ({
           Fecha: formatoFecha(new Date(c.fecha)),
-          Hora: new Date(c.fecha).toLocaleTimeString(),
+          Hora: formatoHora(c.fecha),
           Semana: numeroSemana(new Date(c.fecha)),
           Proveedor: c.proveedor.nombre,
           Factura: c.numeroFactura || '',

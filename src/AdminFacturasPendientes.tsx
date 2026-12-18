@@ -1,7 +1,7 @@
 import { coincideBusqueda } from './busqueda';
 import { Icono } from './iconos';
 import { useEffect, useState } from 'react';
-import { formatoMoneda, formatoFecha } from './formato';
+import { formatoMoneda, formatoFecha, formatoDia } from './formato';
 import { obtenerFacturasPendientes, type FacturaPendiente } from './api';
 import { exportarAExcel } from './exportarExcel';
 
@@ -47,7 +47,7 @@ export function AdminFacturasPendientes({ onCerrar }: Props) {
           Telefono: f.proveedor.telefono || '',
           Factura: f.numeroFactura || '',
           'Fecha de compra': formatoFecha(new Date(f.fecha)),
-          Vencimiento: f.fechaVencimiento ? formatoFecha(new Date(f.fechaVencimiento)) : '',
+          Vencimiento: f.fechaVencimiento ? formatoDia(f.fechaVencimiento) : '',
           Total: f.total,
           'Saldo pendiente': f.saldoPendiente,
         })),
@@ -94,7 +94,7 @@ export function AdminFacturasPendientes({ onCerrar }: Props) {
                       <div className="fs-13">Factura: {f.numeroFactura || 'Sin factura'}</div>
                       <div className="fs-13">Compra: {formatoFecha(new Date(f.fecha))}</div>
                       <div className="fs-13">
-                        Vence: {f.fechaVencimiento ? formatoFecha(new Date(f.fechaVencimiento)) : 'Sin fecha'}
+                        Vence: {f.fechaVencimiento ? formatoDia(f.fechaVencimiento) : 'Sin fecha'}
                       </div>
                     </div>
                     <div className="t-der">

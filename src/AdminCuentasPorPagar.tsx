@@ -1,7 +1,7 @@
 import { coincideBusqueda } from './busqueda';
 import { Icono } from './iconos';
 import { useEffect, useMemo, useState } from 'react';
-import { formatoMoneda, formatoFecha, formatoFechaHora, etiquetaMetodoPago } from './formato';
+import { formatoMoneda, formatoFecha, formatoFechaHora, etiquetaMetodoPago, formatoHora, formatoDia } from './formato';
 import {
   obtenerFacturasPendientes,
   obtenerPagosDeCompra,
@@ -695,7 +695,7 @@ export function AdminCuentasPorPagar({ onCerrar }: Props) {
                       <strong>Factura: {f.numeroFactura || 'Sin factura'}</strong>
                       <div className="fs-13">Compra: {formatoFecha(new Date(f.fecha))}</div>
                       <div className="fs-13">
-                        Vence: {f.fechaVencimiento ? formatoFecha(new Date(f.fechaVencimiento)) : 'Sin fecha'}
+                        Vence: {f.fechaVencimiento ? formatoDia(f.fechaVencimiento) : 'Sin fecha'}
                       </div>
                     </div>
                     <div className="t-der">
@@ -734,7 +734,7 @@ export function AdminCuentasPorPagar({ onCerrar }: Props) {
                 <div key={p.id} style={{ fontSize: 14, borderBottom: '1px solid var(--ios-separator)', paddingBottom: 6 }}>
                   <div className="fila-entre">
                     <span>
-                      {formatoFecha(new Date(p.fecha))} · {new Date(p.fecha).toLocaleTimeString()} · {etiquetaMetodoPago(p.metodoPago)}
+                      {formatoFecha(new Date(p.fecha))} · {formatoHora(p.fecha)} · {etiquetaMetodoPago(p.metodoPago)}
                       {p.excedenteAFavor > 0 && <> · {formatoMoneda(p.excedenteAFavor)} quedaron a tu favor</>}
                       <br />
                       <small className="t-tenue">Registró: {p.registradoPor.nombre}</small>

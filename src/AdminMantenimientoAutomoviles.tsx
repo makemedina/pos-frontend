@@ -15,6 +15,7 @@ import {
   type TallerServicio,
   type TipoMantenimiento,
 } from './api';
+import { hoyISO } from './zonaHoraria';
 
 interface Props {
   onCerrar: () => void;
@@ -39,7 +40,7 @@ const ETIQUETA_TIPO: Record<TipoMantenimiento, string> = {
   correctivo: 'Correctivo (reparación)',
 };
 
-const hoyLocal = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD
+const hoyLocal = () => hoyISO(); // YYYY-MM-DD en la zona de la sucursal
 const fechaCorta = (iso: string | null) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '');
 const km = (n: number | null | undefined) => (n == null ? '—' : `${n.toLocaleString('es-MX')} km`);
 

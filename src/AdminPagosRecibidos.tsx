@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Icono } from './iconos';
-import { formatoMoneda, formatoFecha, etiquetaMetodoPago } from './formato';
+import { formatoMoneda, formatoFecha, etiquetaMetodoPago, formatoHora } from './formato';
 import { obtenerPagosRecibidos, buscarClientes, type PagoRecibido, type Cliente } from './api';
 import { exportarAExcel } from './exportarExcel';
 import { coincideBusqueda } from './busqueda';
 import { VentaDetalleModal } from './VentaDetalleModal';
+import { hoyISO, inicioDeMesISO } from './zonaHoraria';
 
 /**
  * Detalle de cobranza: cada pago de cliente recibido en el periodo, a que
@@ -29,16 +30,12 @@ type Periodo =
   | 'anio'
   | 'rango';
 
-function formatDateInput(date: Date) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-}
-
 const tarjeta = { border: 'none', boxShadow: 'var(--sombra-tarjeta)', padding: '0.75rem', borderRadius: 14, flex: 1 } as const;
 
 export function AdminPagosRecibidos({ onCerrar, esAdmin }: Props) {
   const [periodo, setPeriodo] = useState<Periodo>('mes');
-  const [desde, setDesde] = useState(() => formatDateInput(new Date(new Date().getFullYear(), new Date().getMonth(), 1)));
-  const [hasta, setHasta] = useState(() => formatDateInput(new Date()));
+  const [desde, setDesde] = useState(() => inicioDeMesISO(hoyISO()));
+  const [hasta, setHasta] = useState(() => hoyISO());
   const [metodoPago, setMetodoPago] = useState('');
   const [soloNotasAnteriores, setSoloNotasAnteriores] = useState(false);
   const [verCancelados, setVerCancelados] = useState(false);
@@ -109,7 +106,7 @@ export function AdminPagosRecibidos({ onCerrar, esAdmin }: Props) {
     try {
       const filas = pagos.map((p) => ({
         'Fecha del pago': formatoFecha(new Date(p.fecha)),
-        Hora: new Date(p.fecha).toLocaleTimeString(),
+        Hora: formatoHora(p.fecha),
         Cliente: p.cliente.nombre,
         Telefono: p.cliente.telefono,
         Folio: p.venta.folio,
@@ -274,7 +271,7 @@ export function AdminPagosRecibidos({ onCerrar, esAdmin }: Props) {
                   <div>
                     <strong>{p.cliente.nombre}</strong>
                     <div className="t-tenue-13">
-                      {formatoFecha(new Date(p.fecha))} · {new Date(p.fecha).toLocaleTimeString()} · {etiquetaMetodoPago(p.metodoPago)}
+                      {formatoFecha(new Date(p.fecha))} · {formatoHora(p.fecha)} · {etiquetaMetodoPago(p.metodoPago)}
                     </div>
                     <div className="t-tenue-13">
                       Nota #{p.venta.folio} del {formatoFecha(new Date(p.venta.fecha))}

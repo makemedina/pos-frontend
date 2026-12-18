@@ -1,7 +1,7 @@
 import { coincideBusqueda } from './busqueda';
 import { Icono } from './iconos';
 import { useEffect, useState } from 'react';
-import { formatoMoneda, formatoKg, formatoFecha, formatoFechaHora, redondearKg } from './formato';
+import { formatoMoneda, formatoKg, formatoFecha, formatoFechaHora, redondearKg, formatoHora } from './formato';
 import {
   obtenerMovimientosInventario,
   buscarProductos,
@@ -13,6 +13,7 @@ import { exportarAExcel, numeroSemana } from './exportarExcel';
 import { CompraDetalleModal } from './CompraDetalleModal';
 import { VentaDetalleModal } from './VentaDetalleModal';
 import { AjusteDetalleModal } from './AjusteDetalleModal';
+import { hoyISO, inicioDeMesISO } from './zonaHoraria';
 
 interface Props {
   onCerrar: () => void;
@@ -38,17 +39,10 @@ const ETIQUETAS_TIPO: Record<MovimientoInventario['tipo'], { texto: string; colo
   correccion_negativa: { texto: 'Corrección −', color: 'var(--peligro)' },
 };
 
-function formatDateInput(date: Date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
 export function AdminMovimientosInventario({ onCerrar }: Props) {
   const [periodo, setPeriodo] = useState<Periodo>('mes');
-  const [desde, setDesde] = useState(() => formatDateInput(new Date(new Date().getFullYear(), new Date().getMonth(), 1)));
-  const [hasta, setHasta] = useState(() => formatDateInput(new Date()));
+  const [desde, setDesde] = useState(() => inicioDeMesISO(hoyISO()));
+  const [hasta, setHasta] = useState(() => hoyISO());
 
   const [busquedaProducto, setBusquedaProducto] = useState('');
   const [resultadosProducto, setResultadosProducto] = useState<Producto[]>([]);
@@ -124,7 +118,7 @@ export function AdminMovimientosInventario({ onCerrar }: Props) {
       await exportarAExcel(
         movimientos.map((m) => ({
           Fecha: formatoFecha(new Date(m.fecha)),
-          Hora: new Date(m.fecha).toLocaleTimeString(),
+          Hora: formatoHora(m.fecha),
           Semana: numeroSemana(new Date(m.fecha)),
           Tipo: ETIQUETAS_TIPO[m.tipo].texto,
           Producto: m.producto,

@@ -1,6 +1,6 @@
 import { Icono } from './iconos';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { formatoMoneda, formatoFecha, haceDias } from './formato';
+import { formatoMoneda, formatoFecha, haceDias, formatearDia } from './formato';
 import {
   crearVarianteRapida,
   obtenerProductosGestion,
@@ -11,6 +11,7 @@ import {
   type PrecioProveedor,
 } from './api';
 import { exportarVariasHojas } from './exportarExcel';
+import { partesEnZona } from './zonaHoraria';
 
 interface Props {
   onCerrar: () => void;
@@ -26,9 +27,8 @@ const celdaEncabezado: CSSProperties = { ...celdaBase, borderTop: BORDE, backgro
 // Fecha corta para que quepa debajo del precio en la celda (ej. "8 oct"),
 // con el año solo cuando no es el actual.
 function fechaCorta(fecha: string): string {
-  const d = new Date(fecha);
-  const mismoAnio = d.getFullYear() === new Date().getFullYear();
-  return d.toLocaleDateString('es-MX', { day: 'numeric', month: 'short', ...(mismoAnio ? {} : { year: '2-digit' }) });
+  const mismoAnio = partesEnZona(fecha).anio === partesEnZona(new Date()).anio;
+  return formatearDia(fecha, { day: 'numeric', month: 'short', ...(mismoAnio ? {} : { year: '2-digit' }) });
 }
 
 const mismoTexto = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();

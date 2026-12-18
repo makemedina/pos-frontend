@@ -1,12 +1,13 @@
 import { Icono } from './iconos';
 import { useEffect, useMemo, useState } from 'react';
-import { formatoMoneda, formatoKg, formatoFecha, etiquetaMetodoPago, redondearKg } from './formato';
+import { formatoMoneda, formatoKg, formatoFecha, etiquetaMetodoPago, redondearKg, formatearDia } from './formato';
 import { headerAuth, API_URL, obtenerPendientesDeHoy, actualizarPendiente, type Pendiente, ORIGENES_CLIENTE, obtenerHistorialVentas, type VentaHistorial, type FiltrosHistorial, fetchServidor, type UtilidadCliente } from './api';
 import { FichaUtilidadPorCliente } from './FichaUtilidadPorCliente';
 import { VentaDetalleModal } from './VentaDetalleModal';
 import { exportarVariasHojas } from './exportarExcel';
 import { intentarActivarNotificacionesAutomatico } from './push';
 import PillGlide from './PillGlide';
+import { diaISO, hoyISO, inicioDeMesISO, zonaHoraria } from './zonaHoraria';
 
 interface DiaResumen {
   fecha: string;
@@ -136,19 +137,12 @@ const METRICAS_INFO: Record<MetricaClave, { titulo: string; obtenerValor: (d: Di
 };
 
 function formatearFechaDia(fecha: string) {
-  const texto = new Date(`${fecha}T00:00:00`).toLocaleDateString('es-MX', {
+  const texto = formatearDia(fecha, {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
   });
   return texto.charAt(0).toUpperCase() + texto.slice(1);
-}
-
-function formatDateInput(date: Date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
 }
 
 const ESPACIOS_POR_SECCION = 10;
@@ -186,11 +180,11 @@ function kgDeVenta(v: VentaHistorial) {
 }
 
 function claveDiaLocal(fecha: string) {
-  return formatDateInput(new Date(fecha));
+  return diaISO(fecha);
 }
 
 function horaDe(fecha: string) {
-  return new Date(fecha).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+  return new Date(fecha).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', timeZone: zonaHoraria() });
 }
 
 // Lo que aporta UNA venta a la tarjeta abierta (en $ o en kg).
@@ -276,8 +270,8 @@ export function AdminDashboard({ esAdmin, onCerrar }: Props) {
   const [data, setData] = useState<DashboardData | null>(null);
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [periodo, setPeriodo] = useState('dia');
-  const [desde, setDesde] = useState(() => formatDateInput(new Date(new Date().getFullYear(), new Date().getMonth(), 1)));
-  const [hasta, setHasta] = useState(() => formatDateInput(new Date()));
+  const [desde, setDesde] = useState(() => inicioDeMesISO(hoyISO()));
+  const [hasta, setHasta] = useState(() => hoyISO());
   const [metricaExpandida, setMetricaExpandida] = useState<MetricaClave | null>(null);
   // Las ventas del periodo, para el detallado de cada tarjeta: se piden
   // la primera vez que se abre una y se tiran cuando cambia el filtro.

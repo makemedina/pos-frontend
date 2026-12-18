@@ -1,12 +1,13 @@
 import { useState, type ReactNode } from 'react';
 import { Palomita } from './Palomita';
-import { formatoMoneda, formatoFecha, formatoFechaHora, etiquetaMetodoPago, formatoKg } from './formato';
+import { formatoMoneda, formatoFecha, formatoFechaHora, etiquetaMetodoPago, formatoKg, formatoHora, formatearDia } from './formato';
 import { obtenerComprobanteFotoDeposito, obtenerComprobanteFotoPago, obtenerComprobanteFotoPagoTarjeta, type ResumenCorteDia, type GastoDetalleCorte } from './api';
 import { GastoDetalleModal } from './GastoDetalleModal';
 import { ModalFotoComprobante, useVerFotoComprobante } from './pagosCompartidos';
 import { BotonCambiarFotoPago } from './BotonCambiarFotoPago';
 import { VentaDetalleModal } from './VentaDetalleModal';
 import { CompraDetalleModal } from './CompraDetalleModal';
+import { diaISO } from './zonaHoraria';
 
 interface Props {
   resumen: ResumenCorteDia;
@@ -84,7 +85,7 @@ function agruparPorDiaYNombre<T>(
   const porDia = new Map<string, { fecha: Date; items: T[] }>();
   for (const item of items) {
     const f = new Date(getFecha(item));
-    const clave = f.toDateString();
+    const clave = diaISO(f); // dia en la zona de la sucursal
     let dia = porDia.get(clave);
     if (!dia) {
       dia = { fecha: f, items: [] };
@@ -119,9 +120,9 @@ function agruparPorDiaYNombre<T>(
 // por nota/pago (renderItem), ya ordenada por forma de pago.
 function renderDetalleAgrupado<T>(grupos: GrupoDia<T>[], renderItem: (item: T) => React.ReactNode) {
   return grupos.map((dia) => (
-    <div key={dia.fecha.toDateString()} style={{ display: 'grid', gap: 6 }}>
+    <div key={diaISO(dia.fecha)} style={{ display: 'grid', gap: 6 }}>
       <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--texto-fuerte)', textTransform: 'capitalize' }}>
-        {dia.fecha.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' })}
+        {formatearDia(dia.fecha, { weekday: 'long', day: 'numeric', month: 'long' })}
       </div>
       {dia.grupos.map((g) => (
         <div key={g.clave} style={{ display: 'grid', gap: 4, paddingLeft: 8 }}>
@@ -192,7 +193,7 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
   const abarcaVariosDias = resumen.abarcaVariosDias;
   const tituloPeriodo = (singular: string, plural: string) => (abarcaVariosDias ? plural : singular);
   const formatoFilaFecha = (fecha: string | Date) =>
-    abarcaVariosDias ? formatoFechaHora(new Date(fecha)) : new Date(fecha).toLocaleTimeString();
+    abarcaVariosDias ? formatoFechaHora(new Date(fecha)) : formatoHora(fecha);
 
   // Si ya existe un corte guardado para esta fecha (hoy o un dia pasado),
   // se muestran EXACTAMENTE los montos con los que se guardo ese dia --

@@ -10,6 +10,7 @@ import {
   type Pendiente,
   type ProspectoResumen,
 } from './api';
+import { diaISO, hoyISO, diaSemanaDeISO } from './zonaHoraria';
 
 interface Props {
   onCerrar: () => void;
@@ -89,7 +90,7 @@ export function AdminLlamadasHoy({ onCerrar, onAbrirProspecto }: Props) {
 
   const pendientes = llamadas.filter((l) => !l.hecha);
   const hechas = llamadas.filter((l) => l.hecha);
-  const hoyNombre = DIAS_NOMBRE[new Date().getDay()];
+  const hoyNombre = DIAS_NOMBRE[diaSemanaDeISO(hoyISO())];
 
   function tarjeta(c: LlamadaHoy) {
     return (
@@ -213,7 +214,7 @@ export function AdminLlamadasHoy({ onCerrar, onAbrirProspecto }: Props) {
           <div className="grid-gap-05">
             <strong className="t-tenue-13">Prospectos por contactar ({prospectosHoy.length})</strong>
             {prospectosHoy.map((p) => {
-              const vencido = p.proximoContacto && new Date(p.proximoContacto).getTime() < new Date(new Date().toDateString()).getTime();
+              const vencido = p.proximoContacto && diaISO(p.proximoContacto) < hoyISO();
               return (
                 <div
                   key={p.id}

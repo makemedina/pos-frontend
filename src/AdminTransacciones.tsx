@@ -2,6 +2,7 @@ import { coincideBusqueda } from './busqueda';
 import { useEffect, useMemo, useState } from 'react';
 import { API_URL, headerAuth, fetchServidor } from './api';
 import PillGlide from './PillGlide';
+import { zonaHoraria } from './zonaHoraria';
 
 interface VentaResumen {
   id: string;
@@ -39,7 +40,7 @@ function formatearFecha(fecha?: string) {
   if (!fecha) return 'Sin fecha';
   const date = new Date(fecha);
   if (Number.isNaN(date.getTime())) return fecha;
-  return date.toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' });
+  return date.toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short', timeZone: zonaHoraria() });
 }
 
 export function AdminTransacciones({ onCerrar }: Props) {

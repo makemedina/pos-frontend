@@ -1,35 +1,62 @@
+import { diaISO, diaSemanaDeISO, partesEnZona, zonaHoraria } from './zonaHoraria';
+
 const DIAS_SEMANA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 
+// Un texto 'YYYY-MM-DD' es un dia de calendario (no un instante): se muestra
+// como ese mismo dia sin convertirlo de zona.
+const SOLO_DIA = /^\d{4}-\d{2}-\d{2}$/;
+const esSoloDia = (f: unknown): f is string => typeof f === 'string' && SOLO_DIA.test(f);
+
 // Nombre del dia de la semana en español (ej. "domingo"), para mostrar
-// junto a cualquier fecha en toda la app.
+// junto a cualquier fecha en toda la app. Se calcula en la zona horaria de
+// la sucursal, no en la del dispositivo.
 export function nombreDia(fecha: string | Date): string {
-  return DIAS_SEMANA[new Date(fecha).getDay()];
+  if (esSoloDia(fecha)) return DIAS_SEMANA[diaSemanaDeISO(fecha)];
+  return DIAS_SEMANA[partesEnZona(fecha).diaSemana];
+}
+
+// Fecha como la muestra es-MX ("6/9/2026"), en la zona de la sucursal.
+function fechaCorta(fecha: string | Date): string {
+  const [anio, mes, dia] = diaISO(fecha).split('-').map(Number);
+  return `${dia}/${mes}/${anio}`;
 }
 
 // Igual que `new Date(fecha).toLocaleDateString()`, pero le antepone el
 // nombre del dia de la semana (ej. "domingo, 6/9/2026") -- se usa en vez
 // de llamar toLocaleDateString() directamente en cualquier pantalla que
 // muestre una fecha, para que siempre se vea a que dia corresponde.
+// Usa la zona de la sucursal; un texto 'YYYY-MM-DD' se muestra como ese dia.
 export function formatoFecha(fecha: string | Date): string {
-  const d = new Date(fecha);
-  return `${nombreDia(d)}, ${d.toLocaleDateString()}`;
+  return `${nombreDia(fecha)}, ${fechaCorta(fecha)}`;
 }
 
 // Para fechas que representan un DIA (como el dia de un corte), no un
-// momento: el servidor las guarda como medianoche de su zona horaria, y
-// convertirlas a la zona del dispositivo puede recorrerlas un dia atras
-// (ej. una Mac en hora del Pacifico ve "13/12 11:00 p.m." para el corte
-// del 14/12). Se toma solo el YYYY-MM-DD y se arma ese dia en hora local.
+// momento: toma el YYYY-MM-DD del ISO UTC y muestra ese dia tal cual, sin
+// convertirlo a ninguna zona.
 export function formatoDia(fecha: string | Date): string {
   const iso = typeof fecha === 'string' ? fecha : fecha.toISOString();
-  const [anio, mes, dia] = iso.slice(0, 10).split('-').map(Number);
-  return formatoFecha(new Date(anio, mes - 1, dia));
+  return formatoFecha(iso.slice(0, 10));
 }
 
-// Igual que formatoFecha, pero con hora (equivalente a .toLocaleString()).
+// Igual que formatoFecha, pero con hora (equivalente a .toLocaleString()),
+// en la zona de la sucursal.
 export function formatoFechaHora(fecha: string | Date): string {
   const d = new Date(fecha);
-  return `${nombreDia(d)}, ${d.toLocaleString()}`;
+  return `${nombreDia(d)}, ${d.toLocaleString('es-MX', { timeZone: zonaHoraria() })}`;
+}
+
+// Muestra un dia con el formato de Intl que se pida (ej. { weekday: 'long',
+// day: 'numeric', month: 'long' } -> "viernes, 18 de diciembre"). Un instante
+// se pasa primero al dia que es en la zona de la sucursal; un texto
+// 'YYYY-MM-DD' se muestra como ese dia. Reemplaza a toLocaleDateString.
+export function formatearDia(fecha: string | Date | number, opciones: Intl.DateTimeFormatOptions): string {
+  const [anio, mes, dia] = diaISO(fecha).split('-').map(Number);
+  return new Date(Date.UTC(anio, mes - 1, dia, 12)).toLocaleDateString('es-MX', { ...opciones, timeZone: 'UTC' });
+}
+
+// Solo la hora (ej. "1:36:03 p.m."), en la zona de la sucursal.
+export function formatoHora(fecha: string | Date | number): string {
+  return new Date(fecha).toLocaleTimeString('es-MX', { timeZone: zonaHoraria() });
 }
 
 // "hace X días" en base a la diferencia de dias de calendario contra hoy
@@ -37,9 +64,11 @@ export function formatoFechaHora(fecha: string | Date): string {
 // "hace 1 día" aunque hayan pasado pocas horas. "hoy" / "ayer" para los
 // casos mas comunes, y "hace X días" en general.
 export function haceDias(fecha: string | Date): string {
-  const d = new Date(fecha);
-  const inicioDia = (f: Date) => new Date(f.getFullYear(), f.getMonth(), f.getDate()).getTime();
-  const dias = Math.round((inicioDia(new Date()) - inicioDia(d)) / 86400000);
+  const aMs = (iso: string) => {
+    const [a, m, d] = iso.split('-').map(Number);
+    return Date.UTC(a, m - 1, d);
+  };
+  const dias = Math.round((aMs(diaISO(new Date())) - aMs(diaISO(fecha))) / 86400000);
   if (dias <= 0) return 'hoy';
   if (dias === 1) return 'hace 1 día';
   return `hace ${dias} días`;
