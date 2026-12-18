@@ -2458,6 +2458,42 @@ export async function obtenerHistorialVentas(filtros: FiltrosHistorial): Promise
   return res.json();
 }
 
+// ---------- ANALISIS DE VENTAS (tabla dinamica) ----------
+// El servidor quita `costo` y `utilidad` a quien no puede verlos: son opcionales.
+
+export interface RenglonTablaDinamica {
+  fecha: string; // 'YYYY-MM-DD' local
+  folio: number;
+  cliente: string;
+  ciudad: string;
+  tipoCliente: string;
+  vendedor: string;
+  producto: string;
+  categoria: string;
+  marca: string;
+  formaPago: string;
+  kilos: number;
+  venta: number;
+  costo?: number;
+  utilidad?: number;
+}
+
+export interface RespuestaTablaDinamica {
+  desde: string;
+  hasta: string;
+  renglones: RenglonTablaDinamica[];
+}
+
+export async function obtenerTablaDinamica(desde: string, hasta: string): Promise<RespuestaTablaDinamica> {
+  const params = new URLSearchParams({ desde, hasta });
+  const res = await fetch(`${API_URL}/reportes/tabla-dinamica?${params.toString()}`, { headers: headerAuth() });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw errorDelServidor(res.status, data, 'No se pudo cargar el análisis de ventas');
+  }
+  return res.json();
+}
+
 // ---------- UTILIDAD POR CLIENTE (dashboard) ----------
 // El servidor quita `costo*` a quien no puede ver costos y `utilidad*` a quien
 // no puede ver utilidad: por eso son opcionales.

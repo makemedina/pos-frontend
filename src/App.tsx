@@ -66,6 +66,7 @@ import { AdminNotasAntiguas } from './AdminNotasAntiguas';
 import { AdminPagosRecibidos } from './AdminPagosRecibidos';
 import { AdminAnaliticaVentas } from './AdminAnaliticaVentas';
 import { AdminHistorialVentas } from './AdminHistorialVentas';
+import { AdminAnalisis } from './AdminAnalisis';
 import { Inicio, PREVIAS_VACIAS, type PreviasInicio } from './Inicio';
 import { AdminHistorialCortes } from './AdminHistorialCortes';
 import { AdminConfiguracion } from './AdminConfiguracion';
@@ -116,6 +117,7 @@ type Pantalla =
   | 'productos'
   | 'antiguedadStock'
   | 'analiticaVentas'
+  | 'analisis'
   | 'historialCortes'
   | 'facturasPendientes'
   | 'historialCompras'
@@ -193,6 +195,7 @@ const SECCION_DE_PANTALLA: Partial<Record<Pantalla, Pantalla>> = {
   depositos: 'finanzasMenu',
   dashboard: 'finanzasMenu',
   analiticaVentas: 'finanzasMenu',
+  analisis: 'finanzasMenu',
   configuracion: 'configuracionMenu',
   configuracionRecibo: 'configuracionMenu',
   configuracionImpresora: 'configuracionMenu',
@@ -259,6 +262,8 @@ function puedeVer(pantalla: Pantalla, usuario: UsuarioSesion): boolean {
       return !!usuario.permisos?.puedeVerCostos;
     case 'analiticaVentas':
       return !!usuario.permisos?.puedeVerCarteraGeneral;
+    case 'analisis':
+      return !!(usuario.permisos?.puedeVerUtilidad || usuario.permisos?.puedeVerCostos || usuario.permisos?.puedeVerCarteraGeneral);
     case 'historialCortes':
       return false; // solo administrador puede editar cortes pasados
     case 'prospeccion':
@@ -289,7 +294,8 @@ function puedeVer(pantalla: Pantalla, usuario: UsuarioSesion): boolean {
         puedeVer('depositos', usuario) ||
         puedeVer('corte', usuario) ||
         puedeVer('dashboard', usuario) ||
-        puedeVer('analiticaVentas', usuario)
+        puedeVer('analiticaVentas', usuario) ||
+        puedeVer('analisis', usuario)
       );
     case 'configuracionMenu':
       return puedeVer('configuracion', usuario) || puedeVer('usuarios', usuario) || puedeVer('configuracionRecibo', usuario);
@@ -865,6 +871,7 @@ export default function App() {
         { pantalla: 'depositos', icono: 'banco', titulo: 'Depósitos a banco', descripcion: 'Traspasar efectivo a banco', clase: 'boton-flotante-gastos' },
         { pantalla: 'dashboard', icono: 'finanzas', titulo: 'Estadísticas', descripcion: 'Ventas, utilidad y mas vendidos', clase: 'boton-flotante-dashboard' },
         { pantalla: 'analiticaVentas', icono: 'objetivo', titulo: 'Analítica de ventas', descripcion: 'Clientes que dejaron de comprar o compran menos', clase: 'boton-flotante-dashboard' },
+        { pantalla: 'analisis', icono: 'tabla', titulo: 'Análisis de ventas', descripcion: 'Tabla dinámica de ventas, utilidad y kilos', clase: 'boton-flotante-dashboard' },
       ]);
     }
     if (pantallaActiva === 'configuracionMenu') {
@@ -1073,6 +1080,9 @@ export default function App() {
     }
     if (pantallaActiva === 'analiticaVentas') {
       return <AdminAnaliticaVentas onCerrar={() => abrirPantalla('finanzasMenu')} />;
+    }
+    if (pantallaActiva === 'analisis') {
+      return <AdminAnalisis onCerrar={() => abrirPantalla('finanzasMenu')} />;
     }
     if (pantallaActiva === 'ventasOffline') {
       return (
