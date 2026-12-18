@@ -1586,6 +1586,15 @@ export interface DepositoDetalleCorte {
   registradoPor: string;
 }
 
+export interface PagoTarjetaDetalleCorte {
+  id: string;
+  fecha: string;
+  monto: number;
+  notas: string | null;
+  tieneFoto: boolean;
+  registradoPor: string;
+}
+
 export interface VentaDetalleCorte {
   id: string;
   folio: number;
@@ -1617,6 +1626,9 @@ export interface SubtotalesPorMetodo {
   efectivo: number;
   transferencia: number;
   credito: number;
+  // Gastos pagados con tarjeta de credito (no salen de caja ni banco; se
+  // pagan despues). Solo lo manda el servidor al administrador.
+  tarjetaCredito?: number;
 }
 
 export interface VentaCanceladaCorte {
@@ -1721,6 +1733,14 @@ export interface ResumenCorteDia {
     total: number;
     cantidad: number;
     detalle: DepositoDetalleCorte[];
+  };
+  // Solo administrador: lo que se debe a la tarjeta de credito y los pagos
+  // que se le hicieron en el periodo (salen del banco).
+  deudaTarjetaCredito?: number;
+  pagosTarjetaCredito?: {
+    total: number;
+    cantidad: number;
+    detalle: PagoTarjetaDetalleCorte[];
   };
   cartera: number;
   // Parte de cartera que ya es vencida (sigue sumando en la balanza).
@@ -3460,6 +3480,64 @@ async function postCancelar(url: string) {
 export const cancelarGasto = (gastoId: string): Promise<{ corteRecalculado?: string | null }> =>
   postCancelar(`${API_URL}/gastos/${gastoId}/cancelar`);
 export const cancelarDeposito = (depositoId: string) => postCancelar(`${API_URL}/depositos/${depositoId}/cancelar`);
+
+// ---------- TARJETA DE CREDITO (solo administrador) ----------
+
+export interface CargoTarjetaCredito {
+  id: string;
+  fecha: string;
+  concepto: string;
+  monto: number;
+  categoria: string;
+  tieneFoto: boolean;
+  registradoPor: string;
+}
+
+export interface PagoTarjetaCredito {
+  id: string;
+  fecha: string;
+  monto: number;
+  notas: string | null;
+  tieneFoto: boolean;
+  registradoPor: string;
+  cancelado: boolean;
+  canceladoEn: string | null;
+}
+
+export interface ResumenTarjetaCredito {
+  // Puede ser negativo (saldo a favor en la tarjeta).
+  deuda: number;
+  cargos: CargoTarjetaCredito[];
+  pagos: PagoTarjetaCredito[];
+}
+
+export async function obtenerTarjetaCredito(): Promise<ResumenTarjetaCredito> {
+  const res = await fetchServidor(`${API_URL}/tarjeta-credito`, { headers: headerAuth() });
+  return manejarRespuesta(res);
+}
+
+// El servidor responde 400 con `error` (mensaje listo para mostrar) y `code`
+// (FOTO_REQUERIDA, MONTO_INVALIDO, PAGO_MAYOR_QUE_DEUDA, SALDO_BANCO_INSUFICIENTE).
+export async function registrarPagoTarjeta(monto: string, notas: string, foto: File): Promise<PagoTarjetaCredito> {
+  const cuerpo = new FormData();
+  cuerpo.append('monto', monto);
+  if (notas.trim()) cuerpo.append('notas', notas.trim());
+  cuerpo.append('foto', foto);
+  const res = await fetchServidor(`${API_URL}/tarjeta-credito/pagos`, {
+    method: 'POST',
+    headers: headerAuth(),
+    body: cuerpo,
+  });
+  return manejarRespuesta(res);
+}
+
+export async function obtenerComprobanteFotoPagoTarjeta(pagoId: string): Promise<Blob> {
+  const res = await fetchServidor(`${API_URL}/tarjeta-credito/pagos/${pagoId}/comprobante`, { headers: headerAuth() });
+  if (!res.ok) throw new Error('No se pudo cargar la foto del comprobante.');
+  return res.blob();
+}
+
+export const cancelarPagoTarjeta = (pagoId: string) => postCancelar(`${API_URL}/tarjeta-credito/pagos/${pagoId}/cancelar`);
 
 // ---------- AUTORIZACIONES ----------
 

@@ -2,7 +2,7 @@ import { coincideBusqueda, normalizarTexto } from './busqueda';
 import { esErrorDeAutorizacion } from './autorizacion';
 import { Icono, type NombreIcono } from './iconos';
 import { useEffect, useRef, useState } from 'react';
-import { formatoMoneda, formatoFecha, formatoFechaHora } from './formato';
+import { formatoMoneda, formatoFecha, formatoFechaHora, etiquetaMetodoPago } from './formato';
 import {
   headerAuth,
   API_URL,
@@ -35,7 +35,8 @@ interface Props {
 const METODOS_PAGO: { valor: string; titulo: string; descripcion: string; icono: NombreIcono; color: string }[] = [
   { valor: 'efectivo', titulo: 'Efectivo', descripcion: 'Sale de la caja', icono: 'cartera', color: '#4f7a5f' },
   { valor: 'transferencia', titulo: 'Transferencia', descripcion: 'Sale del banco', icono: 'banco', color: '#3f6b73' },
-  { valor: 'tarjeta', titulo: 'Tarjeta', descripcion: 'Sale del banco', icono: 'tarjeta', color: '#5b6b9a' },
+  { valor: 'tarjeta', titulo: 'Tarjeta de débito', descripcion: 'Sale del banco', icono: 'tarjeta', color: '#5b6b9a' },
+  { valor: 'tarjeta_credito', titulo: 'Tarjeta de crédito', descripcion: 'Se paga después', icono: 'tarjeta', color: '#8a5a7a' },
   { valor: 'cheque', titulo: 'Cheque', descripcion: 'Sale del banco', icono: 'documento', color: '#7a6a4f' },
 ];
 
@@ -496,7 +497,7 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
           Proveedor: g.proveedor?.nombre || '',
           Automovil: g.automovil ? nombreAutomovil(g.automovil) : '',
           Monto: Number(g.monto),
-          'Metodo de pago': g.metodoPago,
+          'Metodo de pago': etiquetaMetodoPago(g.metodoPago),
           'Registrado por': g.registradoPor.nombre,
           Cancelado: g.cancelado ? 'Sí' : 'No',
           'Cancelado el': g.canceladoEn ? formatoFechaHora(new Date(g.canceladoEn)) : '',
@@ -1054,10 +1055,9 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
                   <span>Método de pago</span>
                   <select value={metodoPagoFiltro} onChange={(e) => setMetodoPagoFiltro(e.target.value)}>
                     <option value="">Todos</option>
-                    <option value="efectivo">Efectivo</option>
-                    <option value="transferencia">Transferencia</option>
-                    <option value="tarjeta">Tarjeta</option>
-                    <option value="cheque">Cheque</option>
+                    {METODOS_PAGO.map((m) => (
+                      <option key={m.valor} value={m.valor}>{m.titulo}</option>
+                    ))}
                   </select>
                 </label>
 
@@ -1145,10 +1145,9 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
                       <input type="number" step="0.01" value={editMonto} onChange={(e) => setEditMonto(e.target.value)} />
                       <label className="etiqueta">Método de pago</label>
                       <select value={editMetodoPago} onChange={(e) => setEditMetodoPago(e.target.value)}>
-                        <option value="efectivo">Efectivo</option>
-                        <option value="transferencia">Transferencia</option>
-                        <option value="tarjeta">Tarjeta</option>
-                        <option value="cheque">Cheque</option>
+                        {METODOS_PAGO.map((m) => (
+                          <option key={m.valor} value={m.valor}>{m.titulo}</option>
+                        ))}
                       </select>
                       <label className="etiqueta">Categoría</label>
                       <select value={editCategoriaId} onChange={(e) => setEditCategoriaId(e.target.value)}>

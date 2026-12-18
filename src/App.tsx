@@ -51,6 +51,7 @@ import { ChatsWhatsapp } from './ChatsWhatsapp';
 import { AdminGastos } from './AdminGastos';
 import { AdminMantenimientoAutomoviles } from './AdminMantenimientoAutomoviles';
 import { AdminDepositos } from './AdminDepositos';
+import { AdminTarjetaCredito } from './AdminTarjetaCredito';
 import { AdminCorteCaja } from './AdminCorteCaja';
 import { AdminDashboard } from './AdminDashboard';
 import { AdminAjusteInventario } from './AdminAjusteInventario';
@@ -107,6 +108,7 @@ type Pantalla =
   | 'categoriasGasto'
   | 'mantenimientoAutomoviles'
   | 'depositos'
+  | 'tarjetaCredito'
   | 'corte'
   | 'dashboard'
   | 'ajuste'
@@ -193,6 +195,7 @@ const SECCION_DE_PANTALLA: Partial<Record<Pantalla, Pantalla>> = {
   gastos: 'finanzasMenu',
   mantenimientoAutomoviles: 'finanzasMenu',
   depositos: 'finanzasMenu',
+  tarjetaCredito: 'finanzasMenu',
   dashboard: 'finanzasMenu',
   analiticaVentas: 'finanzasMenu',
   analisis: 'finanzasMenu',
@@ -230,6 +233,7 @@ function puedeVer(pantalla: Pantalla, usuario: UsuarioSesion): boolean {
     case 'configuracion':
     case 'herramientas':
     case 'categoriasGasto':
+    case 'tarjetaCredito':
       return false; // solo administrador
     case 'configuracionRecibo':
     case 'configuracionImpresora':
@@ -869,6 +873,7 @@ export default function App() {
         { pantalla: 'gastos', icono: 'cartera', titulo: 'Gastos', descripcion: 'Registrar y ver gastos operativos', clase: 'boton-flotante-gastos' },
         { pantalla: 'mantenimientoAutomoviles', icono: 'herramientas', titulo: 'Mantenimiento de vehículos', descripcion: 'Servicios, kilometraje y próximos cambios', clase: 'boton-flotante-gastos' },
         { pantalla: 'depositos', icono: 'banco', titulo: 'Depósitos a banco', descripcion: 'Traspasar efectivo a banco', clase: 'boton-flotante-gastos' },
+        { pantalla: 'tarjetaCredito', icono: 'tarjeta', titulo: 'Tarjeta de crédito', descripcion: 'Lo que se debe y pagos a la tarjeta', clase: 'boton-flotante-gastos' },
         { pantalla: 'dashboard', icono: 'finanzas', titulo: 'Estadísticas', descripcion: 'Ventas, utilidad y mas vendidos', clase: 'boton-flotante-dashboard' },
         { pantalla: 'analiticaVentas', icono: 'objetivo', titulo: 'Analítica de ventas', descripcion: 'Clientes que dejaron de comprar o compran menos', clase: 'boton-flotante-dashboard' },
         { pantalla: 'analisis', icono: 'tabla', titulo: 'Análisis de ventas', descripcion: 'Tabla dinámica de ventas, utilidad y kilos', clase: 'boton-flotante-dashboard' },
@@ -977,6 +982,9 @@ export default function App() {
     }
     if (pantallaActiva === 'depositos') {
       return <AdminDepositos onCerrar={() => abrirPantalla('finanzasMenu')} />;
+    }
+    if (pantallaActiva === 'tarjetaCredito') {
+      return <AdminTarjetaCredito onCerrar={() => abrirPantalla('finanzasMenu')} />;
     }
     if (pantallaActiva === 'corte') {
       return (

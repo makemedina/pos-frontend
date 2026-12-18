@@ -81,6 +81,7 @@ export function formatoKg(cantidad: number | null | undefined): string {
 // que se muestre un metodo de pago en pantalla o en un recibo.
 const ETIQUETAS_METODO_PAGO: Record<string, string> = {
   saldo_favor: 'saldo a favor',
+  tarjeta_credito: 'tarjeta de crédito',
 };
 
 export function etiquetaMetodoPago(metodoPago: string): string {

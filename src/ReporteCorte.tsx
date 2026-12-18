@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Palomita } from './Palomita';
 import { formatoMoneda, formatoFecha, formatoFechaHora, etiquetaMetodoPago, formatoKg } from './formato';
-import { obtenerComprobanteFotoDeposito, obtenerComprobanteFotoPago, type ResumenCorteDia, type GastoDetalleCorte } from './api';
+import { obtenerComprobanteFotoDeposito, obtenerComprobanteFotoPago, obtenerComprobanteFotoPagoTarjeta, type ResumenCorteDia, type GastoDetalleCorte } from './api';
 import { GastoDetalleModal } from './GastoDetalleModal';
 import { ModalFotoComprobante, useVerFotoComprobante } from './pagosCompartidos';
 import { BotonCambiarFotoPago } from './BotonCambiarFotoPago';
@@ -165,6 +165,7 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
   const [comprobanteDepositoAbierto, setComprobanteDepositoAbierto] = useState<string | null>(null);
   const [cargandoComprobanteDeposito, setCargandoComprobanteDeposito] = useState(false);
   const [mensajeDeposito, setMensajeDeposito] = useState<string | null>(null);
+  const fotoPagoTarjeta = useVerFotoComprobante(obtenerComprobanteFotoPagoTarjeta, setMensajeFoto);
 
   async function verComprobanteDeposito(depositoId: string) {
     setCargandoComprobanteDeposito(true);
@@ -245,6 +246,7 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
   // Balanza (todo el negocio: efectivo + banco + cartera + inventario −
   // cuentas por pagar) -- se calcula aqui arriba (en vez de solo hasta
   // abajo) para poder mostrarla tambien en el veredicto inicial.
+  const deudaTarjeta = resumen.deudaTarjetaCredito ?? 0;
   const muestraBalanza = tieneUtilidad && !ocultarBanco;
   const balanzaMostrada = muestraBalanza
     ? yaGuardado
@@ -529,6 +531,9 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
           <div className="fs-13">
             <div>Efectivo: {formatoMoneda(resumen.gastos.subtotalesPorMetodo.efectivo)}</div>
             <div>Transferencia: {formatoMoneda(resumen.gastos.subtotalesPorMetodo.transferencia)}</div>
+            {(resumen.gastos.subtotalesPorMetodo.tarjetaCredito ?? 0) > 0 && (
+              <div>Tarjeta de crédito (se paga después): {formatoMoneda(resumen.gastos.subtotalesPorMetodo.tarjetaCredito!)}</div>
+            )}
           </div>
           <button type="button" className="boton-secundario" onClick={() => toggleDetalle('gastos')} style={{ width: 'auto', justifySelf: 'start' }}>
             {detalleAbierto.gastos ? 'Ocultar detalle' : `Ver detalle (${resumen.gastos.detalle.length})`}
@@ -542,7 +547,7 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
                     {g.tieneFoto === true && <small data-html2canvas-ignore="true" className="t-tenue"> 📎 foto</small>}
                     <br />
                     <small className="t-tenue">
-                      {g.categoria}{g.proveedor ? ` · ${g.proveedor}` : ''} · {g.metodoPago}
+                      {g.categoria}{g.proveedor ? ` · ${g.proveedor}` : ''} · {etiquetaMetodoPago(g.metodoPago)}
                     </small>
                   </span>
                   <strong>{formatoMoneda(g.monto)}</strong>
@@ -646,6 +651,40 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
           )}
           {resumen.depositosBanco.detalle.length === 0 && (
             <p className="t-tenue-13">Sin depósitos a banco {tituloPeriodo('hoy', 'en el período')}.</p>
+          )}
+        </div>
+      )}
+
+      {resumen?.pagosTarjetaCredito && resumen.pagosTarjetaCredito.cantidad > 0 && (
+        <div className="tarjeta-grid-05" data-html2canvas-ignore="true">
+          <h3>{tituloPeriodo('Pagos a tarjeta de crédito hoy', 'Pagos a tarjeta de crédito en el período')}</h3>
+          <p style={{ fontSize: 12, color: 'var(--ios-secondary-label)', margin: 0 }}>
+            Salen del banco y bajan lo que se debe a la tarjeta. No son un gasto nuevo: la compra ya se contó como gasto cuando se registró.
+          </p>
+          <div>Total: <strong>{formatoMoneda(Number(resumen.pagosTarjetaCredito.total ?? 0))}</strong></div>
+          <button type="button" className="boton-secundario" onClick={() => toggleDetalle('pagosTarjeta')} style={{ width: 'auto', justifySelf: 'start' }}>
+            {detalleAbierto.pagosTarjeta ? 'Ocultar detalle' : `Ver detalle (${resumen.pagosTarjetaCredito.detalle.length})`}
+          </button>
+          {detalleAbierto.pagosTarjeta && (
+            <div style={{ display: 'grid', gap: 4, marginTop: 8 }}>
+              {resumen.pagosTarjetaCredito.detalle.map((p) => (
+                <div
+                  key={p.id}
+                  onClick={() => p.tieneFoto && fotoPagoTarjeta.ver(p.id)}
+                  style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, borderBottom: '1px solid var(--ios-separator)', paddingBottom: 4, cursor: p.tieneFoto ? (fotoPagoTarjeta.cargando ? 'wait' : 'pointer') : 'default' }}
+                >
+                  <span>
+                    {p.notas || 'Pago de tarjeta de crédito'}
+                    {p.tieneFoto && <small className="t-tenue"> 📎 foto</small>}
+                    <br />
+                    <small className="t-tenue">
+                      {formatoFilaFecha(p.fecha)} · registró: {p.registradoPor}
+                    </small>
+                  </span>
+                  <strong>{formatoMoneda(p.monto)}</strong>
+                </div>
+              ))}
+            </div>
           )}
         </div>
       )}
@@ -774,7 +813,7 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
           {muestraBalanza && (<>
           <div className="t-tenue-13">
             Balanza (todo lo que vale el negocio) = efectivo + banco + lo que te deben (cartera) + valor de
-            inventario − lo que debes a proveedores
+            inventario − lo que debes a proveedores − lo que se debe a la tarjeta de crédito
           </div>
           <div>Efectivo{!yaGuardado && ' (lo que vas escribiendo)'}: {formatoMoneda(efectivoUsado)}</div>
           <div>
@@ -790,6 +829,7 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
           )}
           <div>Valor de inventario: {formatoMoneda(yaGuardado ? yaGuardado.valorInventario! : resumen.valorInventario!)}</div>
           {!yaGuardado && <div>Cuentas por pagar: {formatoMoneda(resumen.cuentasPorPagar)}</div>}
+          {!yaGuardado && deudaTarjeta !== 0 && <div>Se debe a la tarjeta de crédito: {formatoMoneda(deudaTarjeta)}</div>}
           <div style={{ fontWeight: 700, fontSize: 16 }}>
             Valor total del negocio (balanza): {formatoMoneda(balanzaMostrada!)}
           </div>
@@ -831,6 +871,12 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
       {fotoTransferencia.foto && (
         <div data-html2canvas-ignore="true">
           <ModalFotoComprobante foto={fotoTransferencia.foto} titulo="Comprobante de la transferencia" onCerrar={fotoTransferencia.cerrar} />
+        </div>
+      )}
+
+      {fotoPagoTarjeta.foto && (
+        <div data-html2canvas-ignore="true">
+          <ModalFotoComprobante foto={fotoPagoTarjeta.foto} titulo="Comprobante del pago de tarjeta" onCerrar={fotoPagoTarjeta.cerrar} />
         </div>
       )}
 
