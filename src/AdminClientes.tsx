@@ -28,6 +28,7 @@ import { ModalFotoComprobante, useVerFotoComprobante } from './pagosCompartidos'
 import { BotonCambiarFotoPago } from './BotonCambiarFotoPago';
 import { exportarAExcel } from './exportarExcel';
 import { obtenerClientesCache } from './offline';
+import PillGlide from './PillGlide';
 
 interface Props {
   onCerrar: () => void;
@@ -548,24 +549,15 @@ export function AdminClientes({ onCerrar, onVerPendientes, esAdmin, usuarioId }:
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-              <div style={{ display: 'inline-flex', background: 'var(--ios-gray-fill)', borderRadius: 10, padding: 3 }}>
-                {[true, false].map((activos) => (
-                  <button
-                    key={String(activos)}
-                    onClick={() => setVerActivos(activos)}
-                    style={{
-                      padding: '7px 14px',
-                      borderRadius: 8,
-                      background: verActivos === activos ? 'var(--superficie)' : 'transparent',
-                      color: verActivos === activos ? 'var(--ios-label)' : 'var(--ios-secondary-label)',
-                      fontWeight: verActivos === activos ? 600 : 500,
-                      boxShadow: verActivos === activos ? '0 1px 3px rgba(0,0,0,0.12)' : 'none',
-                    }}
-                  >
-                    {activos ? `Activos (${totalActivos})` : `Inactivos (${totalInactivos})`}
-                  </button>
-                ))}
-              </div>
+              <PillGlide
+                ariaLabel="Estado de clientes"
+                opciones={[
+                  { valor: true, etiqueta: `Activos (${totalActivos})` },
+                  { valor: false, etiqueta: `Inactivos (${totalInactivos})` },
+                ]}
+                valor={verActivos}
+                onChange={setVerActivos}
+              />
               <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14 }}>
                 Ordenar por
                 <select value={orden} onChange={(e) => setOrden(e.target.value as Orden)}>
@@ -676,24 +668,16 @@ export function AdminClientes({ onCerrar, onVerPendientes, esAdmin, usuarioId }:
               </strong>
             </div>
 
-            <div style={{ display: 'flex', gap: 8, borderBottom: '1px solid var(--borde-suave)' }}>
-              {(['datos', 'notas', 'transacciones', 'movimientos'] as Pestana[]).map((p) => (
-                <button
-                  key={p}
-                  onClick={() => irAPestana(p)}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    padding: '8px 4px',
-                    borderBottom: pestana === p ? '2px solid var(--acento)' : '2px solid transparent',
-                    fontWeight: pestana === p ? 700 : 400,
-                    color: pestana === p ? 'var(--acento)' : 'var(--texto-fuerte)',
-                  }}
-                >
-                  {p === 'datos' ? 'Datos generales' : p === 'notas' ? 'Notas' : p === 'transacciones' ? 'Transacciones' : 'Movimientos'}
-                </button>
-              ))}
-            </div>
+            <PillGlide
+              variante="subrayado"
+              ariaLabel="Secciones del cliente"
+              opciones={(['datos', 'notas', 'transacciones', 'movimientos'] as Pestana[]).map((p) => ({
+                valor: p,
+                etiqueta: p === 'datos' ? 'Datos generales' : p === 'notas' ? 'Notas' : p === 'transacciones' ? 'Transacciones' : 'Movimientos',
+              }))}
+              valor={pestana}
+              onChange={irAPestana}
+            />
 
             {pestana === 'datos' && (
               <div className="tarjeta-grid-075">

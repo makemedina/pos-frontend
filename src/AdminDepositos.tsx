@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { formatoMoneda, formatoFecha, formatoFechaHora } from './formato';
 import { headerAuth, API_URL, fetchServidor, cancelarDeposito } from './api';
 import { exportarAExcel, numeroSemana } from './exportarExcel';
+import PillGlide from './PillGlide';
 
 interface Deposito {
   id: string;
@@ -170,24 +171,16 @@ export function AdminDepositos({ onCerrar }: Props) {
 
         {mensaje && <div className="banner-mensaje" onClick={() => setMensaje(null)}>{mensaje}</div>}
 
-        <div style={{ display: 'flex', gap: 8, borderBottom: '1px solid var(--ios-separator)' }}>
-          {(['registrar', 'historico'] as const).map((p) => (
-            <button
-              key={p}
-              onClick={() => setPestana(p)}
-              style={{
-                background: 'none',
-                border: 'none',
-                padding: '8px 4px',
-                borderBottom: pestana === p ? '2px solid var(--acento)' : '2px solid transparent',
-                fontWeight: pestana === p ? 700 : 400,
-                color: pestana === p ? 'var(--acento)' : 'var(--texto-fuerte)',
-              }}
-            >
-              {p === 'registrar' ? 'Registrar' : 'Histórico'}
-            </button>
-          ))}
-        </div>
+        <PillGlide
+          variante="subrayado"
+          ariaLabel="Sección de depósitos"
+          opciones={[
+            { valor: 'registrar' as const, etiqueta: 'Registrar' },
+            { valor: 'historico' as const, etiqueta: 'Histórico' },
+          ]}
+          valor={pestana}
+          onChange={setPestana}
+        />
 
         {pestana === 'registrar' && (
           <form onSubmit={handleSubmit} className="tarjeta-grid-075">

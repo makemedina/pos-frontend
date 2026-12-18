@@ -1,6 +1,7 @@
 import { coincideBusqueda } from './busqueda';
 import { useEffect, useMemo, useState } from 'react';
 import { API_URL, headerAuth, fetchServidor } from './api';
+import PillGlide from './PillGlide';
 
 interface VentaResumen {
   id: string;
@@ -123,29 +124,16 @@ export function AdminTransacciones({ onCerrar }: Props) {
 
         {mensaje && <div className="banner-mensaje">{mensaje}</div>}
 
-        <div className="fila-gap-075-wrap">
-          <button
-            type="button"
-            onClick={() => setFiltroTipo('todo')}
-            style={{ padding: '10px', borderRadius: 12, border: filtroTipo === 'todo' ? '2px solid var(--acento)' : '1px solid var(--borde-suave)', background: filtroTipo === 'todo' ? 'var(--acento-fondo)' : 'var(--fondo-suave)' }}
-          >
-            Todas
-          </button>
-          <button
-            type="button"
-            onClick={() => setFiltroTipo('Venta')}
-            style={{ padding: '10px', borderRadius: 12, border: filtroTipo === 'Venta' ? '2px solid var(--acento)' : '1px solid var(--borde-suave)', background: filtroTipo === 'Venta' ? 'var(--acento-fondo)' : 'var(--fondo-suave)' }}
-          >
-            Ventas
-          </button>
-          <button
-            type="button"
-            onClick={() => setFiltroTipo('Compra')}
-            style={{ padding: '10px', borderRadius: 12, border: filtroTipo === 'Compra' ? '2px solid var(--acento)' : '1px solid var(--borde-suave)', background: filtroTipo === 'Compra' ? 'var(--acento-fondo)' : 'var(--fondo-suave)' }}
-          >
-            Compras
-          </button>
-        </div>
+        <PillGlide
+          ariaLabel="Tipo de transacción"
+          opciones={[
+            { valor: 'todo' as const, etiqueta: 'Todas' },
+            { valor: 'Venta' as const, etiqueta: 'Ventas' },
+            { valor: 'Compra' as const, etiqueta: 'Compras' },
+          ]}
+          valor={filtroTipo}
+          onChange={setFiltroTipo}
+        />
 
         <input
           className="buscador"

@@ -1,4 +1,5 @@
 import { Icono } from './iconos';
+import { Palomita } from './Palomita';
 import { useEffect, useState } from 'react';
 import { obtenerConfiguracion, type Configuracion } from './api';
 import { obtenerConfiguracionCache } from './offline';
@@ -141,6 +142,9 @@ export function ReciboModal({ datos, onCerrar }: Props) {
   return (
     <div className="modal-fondo" onClick={onCerrar} style={{ zIndex: 40 }}>
       <div className="modal-contenido" onClick={(e) => e.stopPropagation()} style={{ maxHeight: '90vh', overflowY: 'auto' }}>
+        <div style={{ textAlign: 'center', color: 'var(--exito)', marginBottom: 8 }}>
+          <Palomita size={56} circulo />
+        </div>
         <div className="modal-header">
           <p className="titulo">Venta registrada</p>
           <button className="boton-cerrar" onClick={onCerrar} aria-label="Cerrar">✕</button>

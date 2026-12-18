@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Palomita } from './Palomita';
 import { cambiarComprobantePagoVenta } from './api';
 
 interface Props {
@@ -66,7 +67,7 @@ export function BotonCambiarFotoPago({ pagoId, onCambiada, compacto }: Props) {
           if (archivo) cambiar(archivo);
         }}
       />
-      {exito && <small style={{ color: 'var(--exito)' }}>Foto cambiada.</small>}
+      {exito && <small style={{ color: 'var(--exito)' }}><Palomita size={14} /> Foto cambiada.</small>}
       {error && <small style={{ color: 'var(--peligro)' }}>{error}</small>}
     </span>
   );

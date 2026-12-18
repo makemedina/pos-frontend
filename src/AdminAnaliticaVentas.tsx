@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import PillGlide from './PillGlide';
 import {
   actualizarCliente,
   obtenerClasificacionClientes,
@@ -86,22 +87,16 @@ export function AdminAnaliticaVentas({ onCerrar }: Props) {
 
         {mensaje && <div className="banner-mensaje" onClick={() => setMensaje(null)}>{mensaje}</div>}
 
-        <div style={{ display: 'flex', gap: 8 }}>
-          <button
-            className={pestana === 'riesgo' ? 'boton-primario' : 'boton-secundario'}
-            style={{ flex: 1, marginTop: 0 }}
-            onClick={() => setPestana('riesgo')}
-          >
-            En riesgo
-          </button>
-          <button
-            className={pestana === 'clasificar' ? 'boton-primario' : 'boton-secundario'}
-            style={{ flex: 1, marginTop: 0 }}
-            onClick={() => setPestana('clasificar')}
-          >
-            Clasificar{clasificacion && clasificacion.porRevisar.length > 0 ? ` (${clasificacion.porRevisar.length})` : ''}
-          </button>
-        </div>
+        <PillGlide
+          ancho="completo"
+          ariaLabel="Analítica de ventas"
+          opciones={[
+            { valor: 'riesgo' as const, etiqueta: 'En riesgo' },
+            { valor: 'clasificar' as const, etiqueta: `Clasificar${clasificacion && clasificacion.porRevisar.length > 0 ? ` (${clasificacion.porRevisar.length})` : ''}` },
+          ]}
+          valor={pestana}
+          onChange={setPestana}
+        />
 
         {pestana === 'clasificar' ? (
           cargando || !clasificacion ? (

@@ -6,6 +6,7 @@ import { FichaUtilidadPorCliente } from './FichaUtilidadPorCliente';
 import { VentaDetalleModal } from './VentaDetalleModal';
 import { exportarVariasHojas } from './exportarExcel';
 import { intentarActivarNotificacionesAutomatico } from './push';
+import PillGlide from './PillGlide';
 
 interface DiaResumen {
   fecha: string;
@@ -1074,25 +1075,17 @@ export function AdminDashboard({ esAdmin, onCerrar }: Props) {
                 <button className="boton-cerrar" onClick={() => setDetalleProducto(null)} aria-label="Cerrar">✕</button>
               </div>
 
-              <div style={{ display: 'flex', gap: 8, borderBottom: '1px solid var(--ios-separator)', marginBottom: 8 }}>
-                {(['valor', 'volumen'] as const).map((p) => (
-                  <button
-                    key={p}
-                    onClick={() => setDetalleProductoPestana(p)}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      padding: '8px 4px',
-                      borderRadius: 0,
-                      borderBottom: detalleProductoPestana === p ? '2px solid var(--acento)' : '2px solid transparent',
-                      fontWeight: detalleProductoPestana === p ? 700 : 400,
-                      color: detalleProductoPestana === p ? 'var(--acento)' : 'var(--texto-fuerte)',
-                    }}
-                  >
-                    {p === 'valor' ? 'Por valor' : 'Por volumen'}
-                  </button>
-                ))}
-              </div>
+              <PillGlide
+                variante="subrayado"
+                ariaLabel="Ordenar por"
+                style={{ marginBottom: 8 }}
+                opciones={[
+                  { valor: 'valor' as const, etiqueta: 'Por valor' },
+                  { valor: 'volumen' as const, etiqueta: 'Por volumen' },
+                ]}
+                valor={detalleProductoPestana}
+                onChange={setDetalleProductoPestana}
+              />
 
               {filas.length === 0 ? (
                 <p className="t-tenue">Sin datos en este periodo.</p>
@@ -1125,25 +1118,17 @@ export function AdminDashboard({ esAdmin, onCerrar }: Props) {
               <button className="boton-cerrar" onClick={() => setDetalleCliente(null)} aria-label="Cerrar">✕</button>
             </div>
 
-            <div style={{ display: 'flex', gap: 8, borderBottom: '1px solid var(--ios-separator)', marginBottom: 8 }}>
-              {(['valor', 'volumen'] as const).map((p) => (
-                <button
-                  key={p}
-                  onClick={() => setDetalleClientePestana(p)}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    padding: '8px 4px',
-                    borderRadius: 0,
-                    borderBottom: detalleClientePestana === p ? '2px solid var(--acento)' : '2px solid transparent',
-                    fontWeight: detalleClientePestana === p ? 700 : 400,
-                    color: detalleClientePestana === p ? 'var(--acento)' : 'var(--texto-fuerte)',
-                  }}
-                >
-                  {p === 'valor' ? 'Por valor' : 'Por volumen'}
-                </button>
-              ))}
-            </div>
+            <PillGlide
+                variante="subrayado"
+                ariaLabel="Ordenar por"
+                style={{ marginBottom: 8 }}
+                opciones={[
+                  { valor: 'valor' as const, etiqueta: 'Por valor' },
+                  { valor: 'volumen' as const, etiqueta: 'Por volumen' },
+                ]}
+                valor={detalleClientePestana}
+                onChange={setDetalleClientePestana}
+              />
 
             {detalleClientePestana === 'valor' ? (
               (data.detalleClientesPorValor[detalleCliente] ?? []).length === 0 ? (

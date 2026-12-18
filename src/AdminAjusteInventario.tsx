@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Palomita } from './Palomita';
 import { formatoMoneda, formatoFecha, formatoKg, redondearKg } from './formato';
 import {
   buscarVariantes,
@@ -182,7 +183,7 @@ export function AdminAjusteInventario({ onCerrar, varianteInicial }: Props) {
                       Costo {formatoMoneda(l.costoUnitario)}/kg · Disponible {formatoKg(l.cantidadDisponible)} kg de {formatoKg(l.cantidadInicial)} kg
                     </p>
                   </div>
-                  {loteElegido?.id === l.id && <span>✓</span>}
+                  {loteElegido?.id === l.id && <span style={{ color: 'var(--exito)' }}><Palomita key={l.id} /></span>}
                 </div>
               ))}
             </div>

@@ -14,6 +14,7 @@ import {
   type MensajeChat,
 } from './api';
 import { AdministrarPlantillas, MandarPlantilla, NuevoChat } from './WhatsappContactos';
+import PillGlide from './PillGlide';
 
 // Chats del numero de WhatsApp de los anuncios. Ese numero esta dado de
 // alta en la API de Meta, asi que no funciona en la app del celular: los
@@ -266,13 +267,14 @@ function PanelEmojis({ onElegir }: { onElegir: (e: string) => void }) {
   const [categoria, setCategoria] = useState(0);
   return (
     <div className="wa-emojis" onMouseDown={(e) => e.preventDefault()}>
-      <div className="wa-emojis-pestanas">
-        {EMOJIS.map((c, i) => (
-          <button key={c.nombre} className={i === categoria ? 'activa' : ''} onClick={() => setCategoria(i)} title={c.nombre}>
-            {Array.from(c.lista)[0]}
-          </button>
-        ))}
-      </div>
+      <PillGlide
+        variante="subrayado"
+        className="wa-emojis-pestanas"
+        ariaLabel="Categorías de emojis"
+        opciones={EMOJIS.map((c, i) => ({ valor: i, etiqueta: Array.from(c.lista)[0], title: c.nombre }))}
+        valor={categoria}
+        onChange={setCategoria}
+      />
       <div className="wa-emojis-rejilla">
         {separarEmojis(EMOJIS[categoria]!.lista).map((e, i) => (
           <button key={i} onClick={() => onElegir(e)}>

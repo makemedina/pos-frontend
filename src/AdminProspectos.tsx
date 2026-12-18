@@ -19,6 +19,7 @@ import {
   type EstadoProspecto,
 } from './api';
 import { formatoFecha, formatoFechaHora, haceDias, telefonoValido, MENSAJE_TELEFONO_INVALIDO } from './formato';
+import PillGlide from './PillGlide';
 
 interface Props {
   onCerrar: () => void;
@@ -90,30 +91,6 @@ function Chip({ texto, fondo, color }: { texto: string; fondo: string; color: st
     <span style={{ display: 'inline-block', fontSize: 11.5, fontWeight: 600, padding: '2px 8px', borderRadius: 999, background: fondo, color }}>
       {texto}
     </span>
-  );
-}
-
-function Segmentado<T extends string>({ opciones, valor, onChange }: { opciones: { valor: T; etiqueta: string }[]; valor: T; onChange: (v: T) => void }) {
-  return (
-    <div style={{ display: 'inline-flex', flexWrap: 'wrap', background: 'var(--ios-gray-fill)', borderRadius: 10, padding: 3, gap: 2 }}>
-      {opciones.map((o) => (
-        <button
-          key={o.valor}
-          type="button"
-          onClick={() => onChange(o.valor)}
-          style={{
-            padding: '7px 12px',
-            borderRadius: 8,
-            background: valor === o.valor ? 'var(--superficie)' : 'transparent',
-            color: valor === o.valor ? 'var(--ios-label)' : 'var(--ios-secondary-label)',
-            fontWeight: valor === o.valor ? 600 : 500,
-            boxShadow: valor === o.valor ? '0 1px 3px rgba(0,0,0,0.12)' : 'none',
-          }}
-        >
-          {o.etiqueta}
-        </button>
-      ))}
-    </div>
   );
 }
 
@@ -311,7 +288,8 @@ export function AdminProspectos({ onCerrar, esAdmin, usuarioId, prospectoInicial
             <input placeholder="Link de Google Maps (opcional)" {...campo('googleMapsUrl')} />
             <input placeholder="¿Qué le interesa / qué compra hoy y a quién?" {...campo('interes')} />
             <label className="etiqueta">Nivel de interés</label>
-            <Segmentado
+            <PillGlide
+              ariaLabel="Nivel de interés"
               opciones={NIVELES_INTERES.map((n) => ({ valor: n.valor as string, etiqueta: n.etiqueta }))}
               valor={form.nivelInteres ?? 'medio'}
               onChange={(v) => setForm((f) => ({ ...f, nivelInteres: v }))}
@@ -328,7 +306,7 @@ export function AdminProspectos({ onCerrar, esAdmin, usuarioId, prospectoInicial
           </form>
         )}
 
-        <Segmentado
+        <PillGlide
           opciones={[
             { valor: 'activo' as EstadoProspecto, etiqueta: 'En seguimiento' },
             { valor: 'convertido' as EstadoProspecto, etiqueta: 'Convertidos' },
@@ -618,7 +596,7 @@ function FichaProspecto({ id, esAdmin, usuarioId, onVolver }: { id: string; esAd
 
         <form className="tarjeta-grid-05" onSubmit={registrarContacto}>
           <strong>Registrar contacto</strong>
-          <Segmentado
+          <PillGlide
             opciones={TIPOS_NOTA_PROSPECTO.map((t) => ({ valor: t.valor as string, etiqueta: t.etiqueta }))}
             valor={tipoNota}
             onChange={setTipoNota}
@@ -691,7 +669,8 @@ function FichaProspecto({ id, esAdmin, usuarioId, onVolver }: { id: string; esAd
             <input placeholder="Link de Google Maps" {...setE('googleMapsUrl')} />
             <input placeholder="¿Qué le interesa?" {...setE('interes')} />
             <label className="etiqueta">Nivel de interés</label>
-            <Segmentado
+            <PillGlide
+              ariaLabel="Nivel de interés"
               opciones={NIVELES_INTERES.map((n) => ({ valor: n.valor as string, etiqueta: n.etiqueta }))}
               valor={edit.nivelInteres ?? 'medio'}
               onChange={(v) => setEdit((d) => ({ ...d, nivelInteres: v }))}

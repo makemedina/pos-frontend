@@ -1,4 +1,5 @@
 import { Icono } from './iconos';
+import { Palomita } from './Palomita';
 import { esErrorDeAutorizacion } from './autorizacion';
 import { useEffect, useState } from 'react';
 import { formatoMoneda, formatoFechaHora, formatoKg } from './formato';
@@ -340,7 +341,7 @@ export function CotizacionesPendientes({ vendedorNombre, onCerrar, onCambio, onV
               )}
 
               <button className="boton-primario" onClick={confirmar} disabled={confirmando}>
-                {confirmando ? 'Confirmando...' : '✅ Confirmar venta'}
+                {confirmando ? 'Confirmando...' : <><Palomita animar={false} /> Confirmar venta</>}
               </button>
 
               {!confirmandoCancelar ? (

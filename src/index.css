@@ -845,32 +845,75 @@ textarea:focus {
   background: var(--ios-gray-fill);
 }
 
-/* Segmented control estilo iOS */
-.opciones-metodo {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 3px;
-  background: var(--ios-gray-fill);
-  border-radius: 12px;
-  padding: 3px;
+/* Control segmentado con deslizamiento (PillGlide) */
+.pill-glide {
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
 }
-
-.opciones-metodo button {
-  padding: 8px;
-  border-radius: 9px;
-  border: none;
+.pill-glide--completo { display: flex; width: 100%; }
+.pill-glide--completo .pill-glide-opcion { flex: 1; }
+.pill-glide-indicador {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+.pill-glide-indicador--anima {
+  transition: transform 0.32s var(--ease, cubic-bezier(.3,.7,.2,1)), width 0.32s var(--ease, cubic-bezier(.3,.7,.2,1)), height 0.32s var(--ease, cubic-bezier(.3,.7,.2,1));
+}
+.pill-glide .pill-glide-opcion {
+  position: relative;
+  z-index: 1;
   background: transparent;
-  font-size: 13px;
-  cursor: pointer;
+  border: none;
+  margin: 0;
+  transition: color 0.15s var(--ease, ease), opacity 0.15s var(--ease, ease);
+}
+.pill-glide .pill-glide-opcion:active { opacity: 1; transform: none; }
+
+.pill-glide--pastilla {
+  flex-wrap: wrap;
+  background: var(--ios-gray-fill);
+  border-radius: 10px;
+  padding: 3px;
+  gap: 2px;
+}
+.pill-glide--pastilla .pill-glide-indicador {
+  background: var(--superficie);
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+.pill-glide--pastilla .pill-glide-opcion {
+  padding: 7px 12px;
+  border-radius: 8px;
+  color: var(--ios-secondary-label);
+  font-weight: 500;
+}
+.pill-glide--pastilla .pill-glide-opcion.activa { color: var(--ios-label); font-weight: 600; }
+
+.pill-glide--subrayado {
+  display: flex;
+  border-bottom: 1px solid var(--borde-suave);
+}
+.pill-glide--subrayado .pill-glide-indicador {
+  background: var(--acento);
+  height: 2px !important;
+  top: auto;
+  bottom: 0;
+  margin-top: 0;
+}
+.pill-glide--subrayado .pill-glide-opcion {
+  padding: 8px 14px;
+  border-radius: 0;
   color: var(--texto-fuerte);
   font-weight: 500;
 }
+.pill-glide--subrayado .pill-glide-opcion.activa { color: var(--acento); font-weight: 700; }
 
-.opciones-metodo button.activo {
-  background: var(--superficie);
-  color: var(--ios-label);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
-  font-weight: 600;
+@media (prefers-reduced-motion: reduce) {
+  .pill-glide-indicador--anima { transition: none; }
 }
 
 .bloque-credito {
@@ -1569,12 +1612,12 @@ textarea:focus {
   margin-bottom: 8px; background: var(--wa-panel); border-radius: 10px; overflow: hidden;
   box-shadow: 0 1px 4px rgba(11, 20, 26, 0.12);
 }
-.wa-emojis-pestanas { display: flex; border-bottom: 1px solid var(--wa-linea); }
-.wa-emojis-pestanas button {
-  flex: 1; background: none; border: none; border-bottom: 3px solid transparent; border-radius: 0;
-  margin: 0; padding: 8px 0; font-size: 20px; cursor: pointer; opacity: 0.6;
+.wa-emojis-pestanas { display: flex; width: 100%; border-bottom: 1px solid var(--wa-linea); }
+.wa-emojis-pestanas .pill-glide-opcion {
+  flex: 1; padding: 8px 0; font-size: 20px; opacity: 0.6;
 }
-.wa-emojis-pestanas button.activa { border-bottom-color: var(--wa-verde); opacity: 1; }
+.wa-emojis-pestanas .pill-glide-opcion.activa { opacity: 1; }
+.wa-emojis-pestanas .pill-glide-indicador { background: var(--wa-verde); height: 3px !important; }
 .wa-emojis-rejilla {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
   max-height: 210px; overflow-y: auto; padding: 6px;

@@ -6,6 +6,7 @@ import { obtenerDetalleVenta, cancelarVenta, obtenerUtilidadVenta, corregirRengl
 import { CorregirRenglon, ListaCorrecciones } from './CorregirRenglon';
 import { ReciboModal } from './ReciboModal';
 import type { DatosRecibo } from './construirRecibo';
+import PillGlide from './PillGlide';
 
 interface Props {
   ventaId: string;
@@ -116,20 +117,17 @@ export function VentaDetalleModal({ ventaId, esAdmin, onCerrar, onCancelada }: P
         {cargando && <p className="t-centro-tenue">Cargando...</p>}
 
         {venta && esAdmin && (
-          <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-            <button
-              onClick={() => setPestana('detalle')}
-              style={pestana === 'detalle' ? {} : { background: 'transparent', color: 'var(--ios-secondary-label)' }}
-            >
-              Detalle
-            </button>
-            <button
-              onClick={() => setPestana('utilidad')}
-              style={pestana === 'utilidad' ? {} : { background: 'transparent', color: 'var(--ios-secondary-label)' }}
-            >
-              📈 Utilidad
-            </button>
-          </div>
+          <PillGlide
+            ancho="completo"
+            ariaLabel="Secciones de la venta"
+            style={{ marginBottom: 12 }}
+            opciones={[
+              { valor: 'detalle' as const, etiqueta: 'Detalle' },
+              { valor: 'utilidad' as const, etiqueta: '📈 Utilidad' },
+            ]}
+            valor={pestana}
+            onChange={setPestana}
+          />
         )}
 
         {venta && pestana === 'utilidad' && esAdmin && (

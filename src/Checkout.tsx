@@ -1,4 +1,5 @@
 import { Icono } from './iconos';
+import { Palomita } from './Palomita';
 import { useEffect, useState } from 'react';
 import { formatoMoneda, formatoKg } from './formato';
 import { obtenerSaldoAFavor, type Cliente } from './api';
@@ -357,14 +358,14 @@ export function Checkout({
           style={{ width: '100%', marginTop: 12 }}
         >
           {cotizacionEnviada
-            ? '✅ Cotización enviada'
+            ? <><Palomita /> Cotización enviada</>
             : enviandoCotizacion
               ? 'Guardando...'
               : <><Icono nombre="compartir" size={16} /> Enviar cotización</>}
         </button>
 
         <button className="boton-primario" onClick={confirmar} disabled={!!guardandoVenta}>
-          {guardandoVenta ? 'Guardando...' : '✅ Confirmar venta'}
+          {guardandoVenta ? 'Guardando...' : <><Palomita animar={false} /> Confirmar venta</>}
         </button>
       </div>
     </div>

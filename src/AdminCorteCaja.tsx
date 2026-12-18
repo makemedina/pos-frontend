@@ -1,4 +1,5 @@
 import { Icono } from './iconos';
+import { Palomita } from './Palomita';
 import { useEffect, useState } from 'react';
 import { formatoMoneda } from './formato';
 import { obtenerCorteDelDia, guardarCorte, modificarConteoCorte, completarCorte, type ResumenCorteDia } from './api';
@@ -332,7 +333,7 @@ export function AdminCorteCaja({ esAdmin, onCerrar, onVerHistorial }: Props) {
                               </div>
                             )
                           )}
-                          {corte.efectivoCuadra === true && <div style={{ color: 'var(--exito)' }}>✓ Confirmó que el efectivo de la liquidación cuadra</div>}
+                          {corte.efectivoCuadra === true && <div style={{ color: 'var(--exito)' }}><Palomita animar={false} /> Confirmó que el efectivo de la liquidación cuadra</div>}
                           {corte.efectivoCuadra === false && <div className="texto-alerta">⚠ Reportó que el efectivo no cuadra</div>}
                           {corte.observacion && <div className="t-tenue-13" style={{ whiteSpace: 'pre-wrap' }}>{corte.observacion}</div>}
                           {!completado && (

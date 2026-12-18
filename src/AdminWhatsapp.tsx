@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Palomita } from './Palomita';
 import { formatoFechaHora } from './formato';
 import {
   obtenerEstadoWhatsapp,
@@ -175,7 +176,7 @@ function NumeroApi() {
             Estado en Meta: {ESTADOS_NUMERO[numero.status ?? ''] ?? numero.status ?? '—'}
             {numero.name_status && numero.name_status !== 'APPROVED' ? ` · Nombre: ${numero.name_status}` : ''}
           </div>
-          <div className="t-tenue-12">{enApi ? '✅ Dado de alta en la API: los mensajes llegan a Chats.' : '⚠️ Todavía no está dado de alta en la API.'}</div>
+          <div className="t-tenue-12">{enApi ? <><span style={{ color: 'var(--exito)' }}><Palomita /></span> Dado de alta en la API: los mensajes llegan a Chats.</> : '⚠️ Todavía no está dado de alta en la API.'}</div>
         </>
       )}
       {error && <div className="aviso-alerta">{error}</div>}
@@ -377,7 +378,7 @@ export function AdminWhatsapp({ onCerrar }: Props) {
           <div className="tarjeta-sombra">
             {conexion ? (
               <>
-                <strong>{completa ? '✅ Conectado' : '⚠️ Conectado, falta un paso'}</strong>
+                <strong>{completa ? <><span style={{ color: 'var(--exito)' }}><Palomita /></span> Conectado</> : '⚠️ Conectado, falta un paso'}</strong>
                 <div className="t-tenue-12">Desde {formatoFechaHora(new Date(conexion.conectadoEn))}</div>
                 <div className="t-tenue-12">
                   Contactos e historial:{' '}

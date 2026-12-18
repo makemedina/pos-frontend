@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { Palomita } from './Palomita';
 import { formatoMoneda, formatoFecha, formatoFechaHora, etiquetaMetodoPago, formatoKg } from './formato';
 import { obtenerComprobanteFotoDeposito, obtenerComprobanteFotoPago, type ResumenCorteDia, type GastoDetalleCorte } from './api';
 import { GastoDetalleModal } from './GastoDetalleModal';
@@ -35,9 +36,9 @@ export function calcularEfectivoEsperado(resumen: ResumenCorteDia): number | nul
 // en vez de un numero con signo -- mas facil de leer de un vistazo que
 // "-$120.00". Se usa tanto en el veredicto de arriba como en cada
 // seccion de cuadre mas abajo.
-function describirDiferencia(diferencia: number | null): { texto: string; color: string } {
+function describirDiferencia(diferencia: number | null): { texto: ReactNode; color: string } {
   if (diferencia === null) return { texto: '—', color: 'var(--ios-secondary-label)' };
-  if (Math.abs(diferencia) < 0.01) return { texto: '✓ Cuadra exacto', color: 'var(--exito)' };
+  if (Math.abs(diferencia) < 0.01) return { texto: <><Palomita /> Cuadra exacto</>, color: 'var(--exito)' };
   if (diferencia < 0) return { texto: `⚠ Falta ${formatoMoneda(Math.abs(diferencia))}`, color: 'var(--peligro)' };
   return { texto: `⚠ Sobra ${formatoMoneda(diferencia)}`, color: 'var(--ambar)' };
 }

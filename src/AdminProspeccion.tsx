@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import tijuanaData from './prospeccion/tijuana.json';
 import tijuanaRutas from './prospeccion/tijuana-rutas.json';
 import culiacanZ1 from './prospeccion/culiacan-z1.json';
@@ -23,6 +23,7 @@ import culiacanZ10 from './prospeccion/culiacan-z10.json';
 import culiacanZ10Rutas from './prospeccion/culiacan-z10-rutas.json';
 import prospeccionCss from './prospeccion/prospeccion.css?raw';
 import prospeccionScript from './prospeccion/prospeccionScript.js?raw';
+import pastillaScript from './prospeccion/pastillaDeslizante.js?raw';
 
 interface Props {
   onCerrar: () => void;
@@ -34,6 +35,7 @@ declare global {
     __PROSPECCION_RUTAS__?: unknown;
     __PROSPECCION_ZONA__?: string;
     __prospeccionMounted?: boolean;
+    __deslizarPastilla?: (contenedor: HTMLElement | null, opciones?: { selector?: string; barra?: number }) => void;
     __prospeccionApi?: {
       render: () => void;
       setZona: (prospectos: unknown, rutas: unknown, zonaKey: string) => void;
@@ -84,6 +86,15 @@ const CIUDADES: Ciudad[] = [
   },
 ];
 
+// Efecto "tap pill glide": el helper vive en pastillaDeslizante.js y se inyecta
+// como script (igual que prospeccionScript.js) para compartirlo con el JS vanilla.
+function asegurarPastilla() {
+  if (window.__deslizarPastilla) return;
+  const s = document.createElement('script');
+  s.textContent = pastillaScript;
+  document.body.appendChild(s);
+}
+
 // Modulo de prospeccion en campo, vendido como un solo archivo autocontenido
 // por zona (ver el zip original: prospeccion_clientes.html + prospeccion_proveedores.html).
 // Aqui se separo en piezas (css, script, datos por ciudad/zona) para poder
@@ -100,6 +111,16 @@ export function AdminProspeccion({ onCerrar }: Props) {
   const zona = ciudad.zonas.find((z) => z.key === zonaKey) ?? ciudad.zonas[0];
   const zonaStorageKey = `${ciudad.key}-${zona.key}`;
 
+  const ciudadesRef = useRef<HTMLDivElement>(null);
+  const zonasRef = useRef<HTMLDivElement>(null);
+
+  // La pastilla activa de ciudad/zona se desliza (tambien en Y cuando hay wrap).
+  useLayoutEffect(() => {
+    asegurarPastilla();
+    window.__deslizarPastilla?.(ciudadesRef.current, { selector: '[data-on="true"]' });
+    window.__deslizarPastilla?.(zonasRef.current, { selector: '[data-on="true"]' });
+  }, [ciudadKey, zonaKey]);
+
   function elegirCiudad(c: Ciudad) {
     setCiudadKey(c.key);
     setZonaKey(c.zonas[0].key);
@@ -115,6 +136,7 @@ export function AdminProspeccion({ onCerrar }: Props) {
       return;
     }
 
+    asegurarPastilla();
     const script = document.createElement('script');
     script.textContent = prospeccionScript;
     document.body.appendChild(script);
@@ -136,19 +158,23 @@ export function AdminProspeccion({ onCerrar }: Props) {
           }}
         >
           <strong>Prospección</strong>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <div ref={ciudadesRef} style={{ position: 'relative', display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <span className="pastilla-indicador" aria-hidden="true" style={{ background: '#191512' }} />
             {CIUDADES.map((c) => (
               <button
                 key={c.key}
                 className="boton-secundario"
                 onClick={() => elegirCiudad(c)}
+                data-on={c.key === ciudadKey}
                 style={{
+                  position: 'relative',
+                  zIndex: 1,
                   height: 32,
                   width: 'auto',
                   marginTop: 0,
                   padding: '0 12px',
                   fontSize: 12.5,
-                  background: c.key === ciudadKey ? '#191512' : undefined,
+                  background: c.key === ciudadKey ? 'transparent' : undefined,
                   borderColor: c.key === ciudadKey ? '#191512' : undefined,
                   color: c.key === ciudadKey ? '#fff' : undefined,
                 }}
@@ -163,19 +189,23 @@ export function AdminProspeccion({ onCerrar }: Props) {
         </div>
 
         {ciudad.zonas.length > 1 && (
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', padding: '0 14px 10px' }}>
+          <div ref={zonasRef} style={{ position: 'relative', display: 'flex', gap: 6, flexWrap: 'wrap', padding: '0 14px 10px' }}>
+            <span className="pastilla-indicador" aria-hidden="true" style={{ background: '#8C1D18' }} />
             {ciudad.zonas.map((z) => (
               <button
                 key={z.key}
                 className="boton-secundario"
                 onClick={() => setZonaKey(z.key)}
+                data-on={z.key === zonaKey}
                 style={{
+                  position: 'relative',
+                  zIndex: 1,
                   height: 28,
                   width: 'auto',
                   marginTop: 0,
                   padding: '0 10px',
                   fontSize: 11.5,
-                  background: z.key === zonaKey ? '#8C1D18' : undefined,
+                  background: z.key === zonaKey ? 'transparent' : undefined,
                   borderColor: z.key === zonaKey ? '#8C1D18' : undefined,
                   color: z.key === zonaKey ? '#fff' : undefined,
                 }}

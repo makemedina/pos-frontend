@@ -1,0 +1,89 @@
+/* Palomita SVG que se dibuja */
+.palomita {
+  display: inline-block;
+  vertical-align: -0.2em;
+  flex-shrink: 0;
+}
+.palomita-trazo,
+.palomita-circulo {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+.palomita-anima .palomita-trazo {
+  stroke-dashoffset: 1;
+  animation: palomita-dibujar 0.4s var(--ease) forwards;
+}
+.palomita-anima.palomita-con-circulo .palomita-trazo {
+  animation-delay: 0.25s;
+}
+.palomita-anima .palomita-circulo {
+  stroke-dashoffset: 1;
+  animation: palomita-dibujar 0.35s var(--ease) forwards;
+}
+@keyframes palomita-dibujar {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+
+/* Checkboxes nativos con palomita dibujada */
+input[type="checkbox"] {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  padding: 0;
+  margin: 0;
+  flex-shrink: 0;
+  vertical-align: middle;
+  cursor: pointer;
+  border: 1.5px solid var(--ios-separator);
+  border-radius: 6px;
+  background: var(--superficie);
+  transition: background 0.15s var(--ease), border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
+}
+input[type="checkbox"]:checked {
+  background: var(--acento-solido, var(--acento));
+  border-color: var(--acento-solido, var(--acento));
+}
+input[type="checkbox"]::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  background: no-repeat center / contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.2 4.2L19 7'/%3E%3C/svg%3E");
+  clip-path: inset(0 100% 0 0);
+}
+input[type="checkbox"]:checked::after {
+  clip-path: inset(0 0 0 0);
+  animation: palomita-revelar 0.25s var(--ease);
+}
+@keyframes palomita-revelar {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+input[type="checkbox"]:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.corte-casilla-cuadra input[type="checkbox"] {
+  width: 20px;
+  margin-top: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .palomita-anima .palomita-trazo,
+  .palomita-anima .palomita-circulo {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  input[type="checkbox"]:checked::after {
+    animation: none;
+  }
+}

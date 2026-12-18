@@ -1,4 +1,5 @@
 import { Icono } from './iconos';
+import { Palomita } from './Palomita';
 import { useEffect, useState } from 'react';
 import { formatoMoneda, formatoDia } from './formato';
 import { obtenerHistorialCortes, actualizarCorte, eliminarCorte, type CorteHistorico } from './api';
@@ -110,7 +111,7 @@ export function AdminHistorialCortes({ onCerrar, esAdmin = false }: Props) {
                     ) : (
                       <div className="texto-alerta" style={{ fontSize: 12 }}>Pendiente de completar (paso 2)</div>
                     )}
-                    {c.efectivoCuadra === true && <div style={{ color: 'var(--exito)', fontSize: 12 }}>✓ Confirmó que el efectivo cuadra</div>}
+                    {c.efectivoCuadra === true && <div style={{ color: 'var(--exito)', fontSize: 12 }}><Palomita size={14} animar={false} /> Confirmó que el efectivo cuadra</div>}
                     {c.efectivoCuadra === false && <div className="texto-alerta" style={{ fontSize: 12 }}>⚠ Reportó que el efectivo no cuadra</div>}
                     {c.utilidadDia !== undefined && (
                       <>
@@ -122,7 +123,7 @@ export function AdminHistorialCortes({ onCerrar, esAdmin = false }: Props) {
                         )}
                         {c.diferenciaCuadre != null && c.saldoBancoContado !== null && (
                           Math.abs(c.diferenciaCuadre) < 0.01 ? (
-                            <div style={{ color: 'var(--exito)', fontSize: 12 }}>✓ Cuadra con el día anterior</div>
+                            <div style={{ color: 'var(--exito)', fontSize: 12 }}><Palomita size={14} animar={false} /> Cuadra con el día anterior</div>
                           ) : (
                             <div className="texto-alerta" style={{ fontSize: 12 }}>
                               ⚠ No cuadra: diferencia de {formatoMoneda(c.diferenciaCuadre)}

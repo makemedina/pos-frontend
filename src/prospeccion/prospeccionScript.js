@@ -58,9 +58,27 @@
   const visitado = id => estado(id) !== "Sin visitar";
   const hoyISO = () => new Date().toISOString().slice(0,10);
 
-  function toast(msg){
-    const t = $("#toast"); t.textContent = msg; t.hidden = false;
+  // toast(msg, {ok:true}) antepone una palomita que se "dibuja" (checkmark draw).
+  function toast(msg, opc){
+    const t = $("#toast");
+    t.textContent = "";
+    if(opc && opc.ok){
+      // Nodo nuevo cada vez: la animacion CSS arranca de cero aunque el toast se reutilice.
+      t.insertAdjacentHTML("afterbegin",
+        '<svg class="toast-ok" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" '
+        + 'stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">'
+        + '<path d="M5 12.5l4.2 4.2L19 7" pathLength="1"/></svg>');
+    }
+    t.appendChild(document.createTextNode(msg));
+    t.hidden = false;
     clearTimeout(toast._t); toast._t = setTimeout(()=>{ t.hidden = true; }, 2200);
+  }
+
+  // Desliza la pastilla/indicador de los grupos de seleccion unica (ver pastillaDeslizante.js).
+  function deslizar(){
+    const d = window.__deslizarPastilla; if(!d) return;
+    d($("#lados")); d($("#rutas"));
+    d($("#tabs"), {barra:2});
   }
 
   // ---------- filtros ----------
@@ -346,7 +364,7 @@
     };
     if(crm[id].est === "Sin visitar") crm[id].fecha = "";
     await store.set("carne.crm." + ZONA_KEY, crm);
-    cierra(); render(); toast("Visita guardada");
+    cierra(); render(); toast("Visita guardada",{ok:true});
   }
 
   function cotiza(){
@@ -368,7 +386,7 @@
       const dp = tel10(p.t);
       if(dp){ window.open(`https://wa.me/52${dp}?text=${encodeURIComponent(t)}`,"_blank","noopener"); return; }
       navigator.clipboard?.writeText(t).then(
-        ()=>toast("Mensaje copiado, pégalo en WhatsApp"),
+        ()=>toast("Mensaje copiado, pégalo en WhatsApp",{ok:true}),
         ()=>toast("No pude copiar. Captura el teléfono primero."));
       return;
     }
@@ -392,7 +410,7 @@
     const d = tel10(p.t);
     if(d){ window.open(`https://wa.me/52${d}?text=${encodeURIComponent(txt)}`, "_blank", "noopener"); return; }
     navigator.clipboard?.writeText(txt).then(
-      ()=>toast("Cotización copiada, pégala en WhatsApp"),
+      ()=>toast("Cotización copiada, pégala en WhatsApp",{ok:true}),
       ()=>toast("No pude copiar. Captura el teléfono primero.")
     );
   }
@@ -417,7 +435,7 @@
     });
     baja("prospeccion_playas.csv", "\uFEFF"+cab.map(q).join(",")+"\n"+filas.join("\n"),
       "text/csv;charset=utf-8");
-    toast("CSV descargado");
+    toast("CSV descargado",{ok:true});
   }
 
   // ---------- render ----------
@@ -427,6 +445,7 @@
     $("#view").innerHTML = v();
     document.querySelectorAll("#tabs button").forEach(b=>
       b.classList.toggle("on", b.dataset.tab === S.tab));
+    deslizar();
   }
 
   // ---------- eventos ----------
@@ -452,14 +471,14 @@
     if(t.id === "expCsv"){ csv(); return; }
     if(t.id === "expJson"){
       baja("respaldo_prospeccion.json", JSON.stringify({crm,precios},null,1), "application/json");
-      toast("Respaldo descargado"); return;
+      toast("Respaldo descargado",{ok:true}); return;
     }
     if(t.id === "impJson"){ $("#file").click(); return; }
     if(t.id === "wipe"){
       if(!confirm("Se borra toda tu captura de visitas y precios. ¿Seguir?")) return;
       crm = {}; precios = {};
       store.set("carne.crm." + ZONA_KEY, crm); store.set("carne.precios." + ZONA_KEY, precios);
-      render(); toast("Captura borrada"); return;
+      render(); toast("Captura borrada",{ok:true}); return;
     }
     if(t.dataset.id){ abre(Number(t.dataset.id)); return; }
   });
@@ -494,7 +513,7 @@
           if(d.crm) crm = d.crm;
           if(d.precios) precios = d.precios;
           await store.set("carne.crm." + ZONA_KEY, crm); await store.set("carne.precios." + ZONA_KEY, precios);
-          render(); toast("Respaldo importado");
+          render(); toast("Respaldo importado",{ok:true});
         }catch(err){ toast("Ese archivo no es un respaldo válido"); }
       };
       fr.readAsText(f); el.value = "";
