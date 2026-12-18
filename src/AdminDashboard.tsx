@@ -1,7 +1,8 @@
 import { Icono } from './iconos';
 import { useEffect, useMemo, useState } from 'react';
 import { formatoMoneda, formatoKg, formatoFecha, etiquetaMetodoPago, redondearKg } from './formato';
-import { headerAuth, API_URL, obtenerPendientesDeHoy, actualizarPendiente, type Pendiente, ORIGENES_CLIENTE, obtenerHistorialVentas, type VentaHistorial, type FiltrosHistorial, fetchServidor } from './api';
+import { headerAuth, API_URL, obtenerPendientesDeHoy, actualizarPendiente, type Pendiente, ORIGENES_CLIENTE, obtenerHistorialVentas, type VentaHistorial, type FiltrosHistorial, fetchServidor, type UtilidadCliente } from './api';
+import { FichaUtilidadPorCliente } from './FichaUtilidadPorCliente';
 import { VentaDetalleModal } from './VentaDetalleModal';
 import { exportarVariasHojas } from './exportarExcel';
 import { intentarActivarNotificacionesAutomatico } from './push';
@@ -82,6 +83,8 @@ interface DashboardData {
   productosMasVendidos: Array<[string, number]>;
   productosMasVendidosPorValor: Array<[string, number]>;
   mejoresClientesPorValor: Array<[string, number]>;
+  // Opcional: un backend anterior no lo manda; costo/utilidad según permisos.
+  utilidadPorCliente?: UtilidadCliente[];
   detalleProductosPorValor: Record<string, Array<[string, number]>>;
   detalleClientesPorValor: Record<string, Array<[string, number]>>;
   detalleClientesPorVolumen: Record<string, Array<[string, number]>>;
@@ -798,6 +801,10 @@ export function AdminDashboard({ esAdmin, onCerrar }: Props) {
                   </button>
                 )}
               </div>
+
+              {data.utilidadPorCliente && (
+                <FichaUtilidadPorCliente clientes={data.utilidadPorCliente} periodo={periodo} desde={desde} hasta={hasta} />
+              )}
 
               {data.ventasPorOrigen && (
               <div style={{ border: 'none', boxShadow: 'var(--sombra-tarjeta)', padding: '1rem', borderRadius: 14 }}>

@@ -2458,6 +2458,65 @@ export async function obtenerHistorialVentas(filtros: FiltrosHistorial): Promise
   return res.json();
 }
 
+// ---------- UTILIDAD POR CLIENTE (dashboard) ----------
+// El servidor quita `costo*` a quien no puede ver costos y `utilidad*` a quien
+// no puede ver utilidad: por eso son opcionales.
+
+export interface UtilidadCliente {
+  clienteId: string;
+  nombre: string;
+  ventas: number;
+  vendido: number;
+  costo?: number;
+  utilidad?: number;
+}
+
+export interface ItemUtilidadCliente {
+  producto: string;
+  marca: string | null;
+  cantidad: number;
+  precioUnitario: number;
+  importe: number;
+  costoUnitario?: number;
+  costo?: number;
+  utilidad?: number;
+}
+
+export interface VentaUtilidadCliente {
+  id: string;
+  folio: number | string;
+  fecha: string;
+  total: number;
+  costo?: number;
+  utilidad?: number;
+  items: ItemUtilidadCliente[];
+}
+
+export interface DetalleUtilidadCliente {
+  cliente: { id: string; nombre: string };
+  vendido: number;
+  costo?: number;
+  utilidad?: number;
+  ventas: VentaUtilidadCliente[];
+}
+
+export async function obtenerUtilidadCliente(
+  clienteId: string,
+  filtros: { periodo?: string; desde?: string; hasta?: string },
+): Promise<DetalleUtilidadCliente> {
+  const params = new URLSearchParams();
+  if (filtros.periodo) params.set('periodo', filtros.periodo);
+  if (filtros.desde) params.set('desde', filtros.desde);
+  if (filtros.hasta) params.set('hasta', filtros.hasta);
+
+  const res = await fetch(`${API_URL}/dashboard/clientes/${encodeURIComponent(clienteId)}/utilidad?${params.toString()}`, { headers: headerAuth() });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw errorDelServidor(res.status, data, 'No se pudo cargar la utilidad del cliente');
+  }
+  return res.json();
+}
+
 // ---------- COBRANZA: PAGOS RECIBIDOS ----------
 
 export interface PagoRecibido {
