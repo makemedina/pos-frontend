@@ -356,6 +356,7 @@ export const ORIGENES_CLIENTE = [
   { valor: 'vendedor', etiqueta: 'Lo consiguió un vendedor' },
   { valor: 'recomendacion', etiqueta: 'Recomendación' },
   { valor: 'ya_cliente', etiqueta: 'Ya era cliente' },
+  { valor: 'pagina_web', etiqueta: 'Página web' },
   { valor: 'otro', etiqueta: 'Otro' },
 ] as const;
 
