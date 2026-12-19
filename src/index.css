@@ -2035,3 +2035,38 @@ button.dash-detalle-fila:hover { background: var(--ios-secondary-system-backgrou
 @media (max-width: 420px) {
   .pedido-renglon-campos { grid-template-columns: 1fr 1fr; }
 }
+
+/* Captura de productos en una fila (formulario de pedidos) */
+.pedido-pantalla.ancha { max-width: 1100px; }
+.pedido-formulario { container-type: inline-size; container-name: pedido-form; }
+.pedido-fila { display: grid; gap: 8px; align-items: start; grid-template-columns: minmax(0, 2.4fr) 80px 110px 100px minmax(0, 1.2fr) minmax(0, 1.4fr) 84px; }
+.pedido-fila input, .pedido-fila select { width: 100%; min-width: 0; }
+.pedido-fila-titulos { font-size: 11px; color: var(--ios-secondary-label); padding: 0 12px; }
+.pedido-fila-renglon { background: var(--superficie); border: 1px solid var(--borde-suave); border-radius: 12px; padding: 8px 12px; align-items: center; }
+.pedido-fila-renglon.invalido { border-color: var(--peligro); background: var(--peligro-fondo); }
+.pedido-fila-renglon .pf-accion { justify-self: end; }
+.pedido-tabla { display: grid; gap: 8px; }
+.pedido-captura { display: grid; gap: 6px; }
+.pedido-fila-captura .pedido-btn-agregar { height: 100%; min-height: 40px; margin-top: 0; padding: 0 10px; }
+.pedido-combo { position: relative; }
+.pedido-opciones { position: absolute; z-index: 20; left: 0; right: 0; top: 100%; margin-top: 4px; min-width: 260px; max-height: 280px; overflow-y: auto; background: var(--superficie); border: 1px solid var(--borde-medio); border-radius: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18); }
+.pedido-opcion { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 12px; font-size: 14px; cursor: pointer; }
+.pedido-opcion.activa { background: var(--ios-gray-fill); }
+.pedido-opcion.alta { color: var(--acento-solido); font-weight: 600; border-top: 1px solid var(--borde-suave); }
+.pedido-existencia { font-size: 12px; white-space: nowrap; color: var(--ios-secondary-label); }
+.pedido-existencia.sin { color: var(--peligro); font-weight: 600; }
+.pedido-aviso-fila { font-size: 12px; font-weight: 600; color: var(--peligro); grid-column: 1 / -1; }
+.pedido-alta { display: grid; gap: 8px; background: var(--ios-gray-fill); border-radius: 12px; padding: 10px 12px; }
+.pedido-alta-campos { display: grid; grid-template-columns: 2fr 1.5fr 1fr; gap: 8px; }
+.pedido-alta-campos input { width: 100%; min-width: 0; }
+.pedido-nota-renglon { font-size: 12px; color: var(--ios-secondary-label); }
+@container pedido-form (max-width: 860px) {
+  .pedido-fila { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .pedido-fila .pf-producto { grid-column: 1 / -1; }
+  .pedido-fila .pf-cant, .pedido-fila .pf-unidad, .pedido-fila .pf-precio { grid-column: span 2; }
+  .pedido-fila .pf-origen, .pedido-fila .pf-nota { grid-column: span 3; }
+  .pedido-fila .pf-accion { grid-column: 1 / -1; }
+  .pedido-fila-titulos { display: none; }
+  .pedido-fila-renglon .pf-accion { justify-self: end; width: auto; }
+  .pedido-alta-campos { grid-template-columns: 1fr; }
+}

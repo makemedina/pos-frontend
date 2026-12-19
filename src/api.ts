@@ -1522,6 +1522,7 @@ export interface PedidoItem {
   precioUnitario: number | string;
   proveedorId: string | null;
   proveedorNombre: string | null;
+  nota: string | null;
   orden: number;
 }
 
@@ -1550,7 +1551,24 @@ export interface PedidoPayload {
     precioUnitario: number;
     proveedorId: string | null;
     pesoReal?: number | null;
+    nota?: string | null;
   }[];
+}
+
+export interface VarianteCatalogoPedido {
+  id: string;
+  producto: string;
+  marca: string;
+  categoria: string | null;
+  precioVenta: number;
+  // Kilos disponibles; 0 si no hay existencia.
+  stockDisponible: number;
+}
+
+/** Todas las variantes activas (con o sin existencia), sin costos. */
+export async function obtenerCatalogoPedidos(): Promise<VarianteCatalogoPedido[]> {
+  const res = await fetch(`${API_URL}/pedidos/catalogo`, { headers: headerAuth() });
+  return manejarRespuesta(res);
 }
 
 /** Pedidos de un dia (si es hoy incluye los pendientes atrasados) o todos los pendientes. */

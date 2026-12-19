@@ -32,10 +32,10 @@ const ETIQUETA_ESTADO: Record<Pedido['estado'], string> = {
   cancelado: 'Cancelado',
 };
 
-/** "3 cajas", "1 pieza" o "12.5 kg". */
+/** "3 cajas", "1 pieza" o "12.50 kg aprox.". */
 function etiquetaCantidad(item: PedidoItem): string {
   const n = Number(item.cantidad);
-  if (item.unidad === 'kg') return `${formatoKg(n)} kg`;
+  if (item.unidad === 'kg') return `${formatoKg(n)} kg aprox.`;
   const nombre = item.unidad === 'caja' ? 'caja' : 'pieza';
   return `${formatoKg(n)} ${n === 1 ? nombre : nombre + 's'}`;
 }
@@ -44,7 +44,7 @@ function textoOrigen(item: PedidoItem): string {
   return item.proveedorId ? item.proveedorNombre ?? 'Proveedor' : 'Mi stock';
 }
 
-export function Pedidos({ catalogo, onCerrar, onConvertir, recargarClave }: Props) {
+export function Pedidos({ onCerrar, onConvertir, recargarClave }: Props) {
   const [dia, setDia] = useState(hoyISO());
   const [soloPendientes, setSoloPendientes] = useState(false);
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
@@ -80,7 +80,6 @@ export function Pedidos({ catalogo, onCerrar, onConvertir, recargarClave }: Prop
     return (
       <PedidoFormulario
         pedido={seleccionado}
-        catalogo={catalogo}
         diaInicial={dia}
         onCancelar={() => setVista(seleccionado ? 'detalle' : 'lista')}
         onGuardado={(p) => {
@@ -184,6 +183,7 @@ export function Pedidos({ catalogo, onCerrar, onConvertir, recargarClave }: Prop
               {p.items.map((i) => (
                 <li key={i.id}>
                   {etiquetaCantidad(i)} · {i.producto} — {textoOrigen(i)}
+                  {i.nota && <span className="pedido-nota-renglon"> · {i.nota}</span>}
                 </li>
               ))}
             </ul>
@@ -231,6 +231,7 @@ function PedidoDetalle({ pedido, onActualizado, onEditar, onConvertir, onVolver 
         unidad: i.unidad,
         precioUnitario: precio(i),
         proveedorId: i.proveedorId,
+        nota: i.nota,
         pesoReal: kg(i) > 0 ? kg(i) : null,
       })),
     };
@@ -315,6 +316,7 @@ function PedidoDetalle({ pedido, onActualizado, onEditar, onConvertir, onVolver 
             <div className="pedido-pedido-cant">{etiquetaCantidad(i)}</div>
           </div>
           <div className="pedido-origen">Origen: {textoOrigen(i)}</div>
+          {i.nota && <div className="pedido-nota-renglon">Nota: {i.nota}</div>}
           {pendiente ? (
             <div className="pedido-renglon-campos dos">
               <div>
