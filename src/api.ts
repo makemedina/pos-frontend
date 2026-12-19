@@ -1504,6 +1504,105 @@ export async function cancelarCotizacion(id: string) {
   return manejarRespuesta(res);
 }
 
+// ---------- PEDIDOS ----------
+// Pedidos de clientes (cajas, piezas o kg) agendados para un dia. El origen
+// de cada renglon (mi stock o un proveedor) es interno: nunca va a la nota.
+
+export type UnidadPedido = 'caja' | 'pieza' | 'kg';
+export type EstadoPedido = 'pendiente' | 'convertido' | 'cancelado';
+
+export interface PedidoItem {
+  id: string;
+  varianteId: string;
+  producto: string;
+  marca: string;
+  cantidad: number | string;
+  unidad: UnidadPedido;
+  pesoReal: number | string | null;
+  precioUnitario: number | string;
+  proveedorId: string | null;
+  proveedorNombre: string | null;
+  orden: number;
+}
+
+export interface Pedido {
+  id: string;
+  folio: number;
+  fechaEntrega: string;
+  estado: EstadoPedido;
+  notas: string | null;
+  ventaId: string | null;
+  cliente: { id: string; nombre: string; telefono: string };
+  vendedor: { id: string; nombre: string };
+  items: PedidoItem[];
+  totalEstimado: number | string;
+  pesosCompletos: boolean;
+}
+
+export interface PedidoPayload {
+  clienteId: string;
+  fechaEntrega: string; // YYYY-MM-DD
+  notas?: string;
+  items: {
+    varianteId: string;
+    cantidad: number;
+    unidad: UnidadPedido;
+    precioUnitario: number;
+    proveedorId: string | null;
+    pesoReal?: number | null;
+  }[];
+}
+
+/** Pedidos de un dia (si es hoy incluye los pendientes atrasados) o todos los pendientes. */
+export async function obtenerPedidos(filtro: { fecha: string } | { estado: 'pendiente' }): Promise<Pedido[]> {
+  const q = 'fecha' in filtro ? `fecha=${encodeURIComponent(filtro.fecha)}` : `estado=${filtro.estado}`;
+  const res = await fetch(`${API_URL}/pedidos?${q}`, { headers: headerAuth() });
+  return manejarRespuesta(res);
+}
+
+export async function obtenerPedido(id: string): Promise<Pedido> {
+  const res = await fetch(`${API_URL}/pedidos/${id}`, { headers: headerAuth() });
+  return manejarRespuesta(res);
+}
+
+export async function crearPedido(payload: PedidoPayload): Promise<Pedido> {
+  const res = await fetch(`${API_URL}/pedidos`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headerAuth() },
+    body: JSON.stringify(payload),
+  });
+  return manejarRespuesta(res);
+}
+
+export async function actualizarPedido(id: string, payload: PedidoPayload): Promise<Pedido> {
+  const res = await fetch(`${API_URL}/pedidos/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...headerAuth() },
+    body: JSON.stringify(payload),
+  });
+  return manejarRespuesta(res);
+}
+
+/** Convierte el pedido en venta: mismo cobro y autorizacion que una venta normal. */
+export async function convertirPedido(id: string, payload: CrearVentaPayload) {
+  return conAutorizacion(async (autorizacion) => {
+    const res = await fetch(`${API_URL}/pedidos/${id}/convertir`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headerAuth() },
+      body: JSON.stringify({ ...payload, autorizacion }),
+    });
+    return manejarRespuesta(res);
+  });
+}
+
+export async function cancelarPedido(id: string) {
+  const res = await fetch(`${API_URL}/pedidos/${id}/cancelar`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headerAuth() },
+  });
+  return manejarRespuesta(res);
+}
+
 // ---------- CONFIGURACION (negocio, recibo, impresora) ----------
 
 export interface Configuracion {

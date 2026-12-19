@@ -27,6 +27,8 @@ import {
   type VarianteCatalogo,
   type UsuarioSesion,
   type Cliente,
+  type Pedido,
+  revisarPrecioBajoCosto,
 } from './api';
 import { Carrito, type ItemCarrito } from './Carrito';
 import logoMrCarnes from './logo-mrcarnes.png';
@@ -78,7 +80,8 @@ import { ConfiguracionRecibo } from './ConfiguracionRecibo';
 import { ConfiguracionImpresora } from './ConfiguracionImpresora';
 import { ReciboModal } from './ReciboModal';
 import type { DatosRecibo } from './construirRecibo';
-import { formatoMoneda, formatoFechaHora, formatoKg } from './formato';
+import { formatoMoneda, formatoFechaHora, formatoKg, redondearKg } from './formato';
+import { Pedidos } from './Pedidos';
 import {
   guardarCatalogoCache,
   obtenerCatalogoCache,
@@ -98,6 +101,7 @@ type Pantalla =
   | 'seleccionarClienteVenta'
   | 'catalogo'
   | 'cotizacionesPendientes'
+  | 'pedidos'
   | 'compra'
   | 'cartera'
   | 'carteraVencida'
@@ -159,6 +163,7 @@ interface OpcionMenu {
 const OPCIONES_MENU: OpcionMenu[] = [
   { pantalla: 'inicio', icono: 'casa', titulo: 'Inicio', descripcion: 'Pantalla principal: nueva venta y pendientes', color: '#475569' },
   { pantalla: 'ventas', icono: 'ventas', titulo: 'Ventas', descripcion: 'Historial de ventas y exportar a Excel', color: 'var(--acento-solido)' },
+  { pantalla: 'pedidos', icono: 'calendario', titulo: 'Pedidos', descripcion: 'Anotar y agendar pedidos de clientes', color: '#7a5c9e' },
   { pantalla: 'clientes', icono: 'clientes', titulo: 'Clientes', descripcion: 'Lista de clientes: alta, edición y datos', color: '#ab6f47' },
   { pantalla: 'autorizaciones', icono: 'objetivo', titulo: 'Autorizaciones', descripcion: 'Lo que esperan que apruebes', color: '#b4543a' },
   { pantalla: 'chats', icono: 'telefono', titulo: 'Chats de WhatsApp', descripcion: 'Mensajes del número de los anuncios', color: '#1f8f4e' },
@@ -256,6 +261,8 @@ function puedeVer(pantalla: Pantalla, usuario: UsuarioSesion): boolean {
       return !!usuario.permisos?.puedeVerUtilidad;
     case 'ajuste':
       return true; // cualquiera puede solicitar un ajuste; la autorizacion se exige al confirmar
+    case 'pedidos':
+      return true; // cualquiera puede anotar y consultar pedidos
     case 'clientes':
       return true; // cualquiera puede ver clientes; el switch de credito se oculta si no es admin
     case 'llamadasHoy':
@@ -372,6 +379,11 @@ export default function App() {
   // para que "Confirmar venta" la convierta en vez de crear una venta
   // suelta y dejar la cotizacion pendiente duplicada.
   const [cotizacionActivaId, setCotizacionActivaId] = useState<string | null>(null);
+  // Pedido que se esta cobrando (viene de la pantalla Pedidos): el cobro lo
+  // convierte en venta en vez de crear una venta suelta.
+  const [pedidoActivoId, setPedidoActivoId] = useState<string | null>(null);
+  const [pedidoActivoFolio, setPedidoActivoFolio] = useState<number | null>(null);
+  const [pedidosRecarga, setPedidosRecarga] = useState(0);
   const [enviandoCotizacion, setEnviandoCotizacion] = useState(false);
   const [mensajeCotizacion, setMensajeCotizacion] = useState<string | null>(null);
   const [cotizacionParaCompartir, setCotizacionParaCompartir] = useState<DatosCotizacion | null>(null);
@@ -425,6 +437,8 @@ export default function App() {
       setCarrito([]);
       setClienteVenta(null);
       setCotizacionActivaId(null);
+      setPedidoActivoId(null);
+      setPedidoActivoFolio(null);
       setPantallaActiva('inicio');
       setAvisoLogin(MENSAJE_SESION_EXPIRADA);
     });
@@ -653,6 +667,8 @@ export default function App() {
     setClienteVenta(null);
     setUltimosPrecios({});
     setCotizacionActivaId(null);
+    setPedidoActivoId(null);
+    setPedidoActivoFolio(null);
     setMensajeCotizacion(null);
     abrirPantalla('seleccionarClienteVenta');
   }
@@ -707,6 +723,46 @@ export default function App() {
     }
   }
 
+  // Pedido -> cobro: arma el carrito con los kilos reales y abre el Checkout.
+  async function convertirPedidoEnVenta(pedido: Pedido) {
+    if (carrito.length > 0 && !pedidoActivoId && !window.confirm('Hay una venta a medias en el carrito. ¿Reemplazarla por el cobro de este pedido?')) {
+      return;
+    }
+    try {
+      const items: ItemCarrito[] = await Promise.all(
+        pedido.items.map(async (i) => {
+          const variante = catalogo.find((v) => v.id === i.varianteId);
+          const cantidad = redondearKg(Number(i.pesoReal));
+          const precioUnitario = Number(i.precioUnitario);
+          const costoVisible = variante?.costoLoteMasViejo !== undefined;
+          // Sin permiso de ver costos, el servidor dice si el precio queda bajo costo.
+          const bajoCosto = costoVisible
+            ? undefined
+            : await revisarPrecioBajoCosto(i.varianteId, cantidad, precioUnitario).catch(() => undefined);
+          return {
+            varianteId: i.varianteId,
+            producto: i.producto,
+            marca: i.marca,
+            cantidad,
+            precioUnitario,
+            costoLote: variante?.costoLoteMasViejo ?? null,
+            ...(costoVisible ? {} : { bajoCosto }),
+          };
+        })
+      );
+      setCarrito(items);
+      setClienteVenta(pedido.cliente);
+      setCotizacionActivaId(null);
+      setMensajeCotizacion(null);
+      setErrorVenta(null);
+      setPedidoActivoId(pedido.id);
+      setPedidoActivoFolio(pedido.folio);
+      setMostrarCheckout(true);
+    } catch {
+      setMensaje('No se pudo preparar el cobro del pedido.');
+    }
+  }
+
   async function confirmarVenta(datos: DatosCobro) {
     // Evita que un doble click (o un click de mas mientras la primera
     // peticion sigue esperando respuesta, ej. conexion lenta) mande dos
@@ -718,12 +774,17 @@ export default function App() {
     try {
       // Las decisiones (servidor, cotizacion, sin internet, errores) viven
       // en cobrarVenta.ts; aqui solo se pinta el resultado.
-      const r = await cobrarVenta({ carrito, datos, cotizacionId: cotizacionActivaId, catalogo });
+      const r = await cobrarVenta({ carrito, datos, cotizacionId: cotizacionActivaId, pedidoId: pedidoActivoId, catalogo });
       if (r.tipo === 'error') {
         // Este error se muestra DENTRO del Checkout (que sigue abierto),
         // no en un banner que quedaria tapado por el modal.
         setErrorVenta(r.mensaje);
         if (r.cotizacionYaResuelta) setCotizacionActivaId(null);
+        if (r.pedidoYaResuelto) {
+          setPedidoActivoId(null);
+          setPedidoActivoFolio(null);
+          setPedidosRecarga((n) => n + 1);
+        }
         return;
       }
       const itemsRecibo = carrito.map((i) => ({
@@ -735,6 +796,9 @@ export default function App() {
       if (r.tipo === 'vendida') {
         setMensaje(`Venta #${r.venta.folio} registrada. Total: $${r.venta.total}.${r.avisoFoto}`);
         setCotizacionActivaId(null);
+        setPedidoActivoId(null);
+        setPedidoActivoFolio(null);
+        if (pedidoActivoId) setPedidosRecarga((n) => n + 1);
         setMensajeCotizacion(null);
         if (cotizacionesPendientesCount > 0) cargarCotizacionesPendientesCount();
         setReciboActivo({
@@ -777,13 +841,19 @@ export default function App() {
   }
 
   function abrirPantalla(pantalla: Pantalla) {
+    // Si se sale de Pedidos con un cobro de pedido a medias, se descarta.
+    if (pedidoActivoId && pantalla !== 'pedidos') {
+      setPedidoActivoId(null);
+      setPedidoActivoFolio(null);
+      setCarrito([]);
+    }
     setPantallaActiva(pantalla);
     setMostrarCheckout(false);
     setVarianteSeleccionada(null);
     // El inventario puede haber cambiado en cualquier pantalla (compra,
     // ajuste, venta). Refrescamos el catalogo cada vez que se navega,
     // para no depender de que cada pantalla se acuerde de hacerlo.
-    if (pantalla === 'catalogo' || pantalla === 'inicio') {
+    if (pantalla === 'catalogo' || pantalla === 'inicio' || pantalla === 'pedidos') {
       cargarCatalogo();
     }
     if (pantalla === 'inicio') {
@@ -816,6 +886,8 @@ export default function App() {
     setClienteVenta(null);
     setUltimosPrecios({});
     setCotizacionActivaId(null);
+    setPedidoActivoId(null);
+    setPedidoActivoFolio(null);
     setPantallaActiva('inicio');
   }
 
@@ -1130,6 +1202,17 @@ export default function App() {
       );
     }
 
+    if (pantallaActiva === 'pedidos') {
+      return (
+        <Pedidos
+          catalogo={catalogo}
+          onCerrar={() => abrirPantalla('inicio')}
+          onConvertir={convertirPedidoEnVenta}
+          recargarClave={pedidosRecarga}
+        />
+      );
+    }
+
     if (pantallaActiva === 'seleccionarClienteVenta') {
       return (
         <SeleccionarClienteVenta
@@ -1370,7 +1453,7 @@ export default function App() {
         />
       )}
 
-      {pantallaActiva === 'catalogo' && mostrarCheckout && clienteVenta && (
+      {((pantallaActiva === 'catalogo' && !pedidoActivoId) || (pantallaActiva === 'pedidos' && pedidoActivoId)) && mostrarCheckout && clienteVenta && (
         <Checkout
           items={carrito}
           cliente={clienteVenta}
@@ -1380,11 +1463,18 @@ export default function App() {
           onEnviarCotizacion={enviarCotizacion}
           enviandoCotizacion={enviandoCotizacion}
           cotizacionEnviada={cotizacionActivaId !== null}
+          pedidoFolio={pedidoActivoId ? pedidoActivoFolio : null}
           mensajeCotizacion={mensajeCotizacion}
           errorServidor={errorVenta}
           onCerrar={() => {
             setMostrarCheckout(false);
             setErrorVenta(null);
+            if (pedidoActivoId) {
+              // Cerrar el cobro de un pedido lo descarta: el pedido sigue pendiente.
+              setPedidoActivoId(null);
+              setPedidoActivoFolio(null);
+              setCarrito([]);
+            }
           }}
         />
       )}

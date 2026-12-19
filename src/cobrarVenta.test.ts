@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 // api.ts y offline.ts usan el navegador al cargarse; aqui no hacen falta
 // porque cada prueba manda sus propias versiones falsas.
-vi.mock('./api', () => ({ registrarVentaConAutorizacion: vi.fn(), confirmarCotizacion: vi.fn(), subirComprobanteTransferenciaVenta: vi.fn() }));
+vi.mock('./api', () => ({ registrarVentaConAutorizacion: vi.fn(), confirmarCotizacion: vi.fn(), convertirPedido: vi.fn(), subirComprobanteTransferenciaVenta: vi.fn() }));
 vi.mock('./offline', () => ({ encolarVenta: vi.fn(), descontarStockLocal: vi.fn() }));
 
 import { AutorizacionCanceladaError } from './autorizacion';
@@ -22,6 +22,7 @@ function falsas(extra: Partial<Record<string, any>> = {}) {
   return {
     registrarVenta: vi.fn().mockResolvedValue({ venta: { id: 'x', folio: 7, total: 650 } }),
     confirmarCotizacion: vi.fn().mockResolvedValue({ venta: { id: 'x', folio: 8, total: 650 } }),
+    convertirPedido: vi.fn().mockResolvedValue({ venta: { id: 'x', folio: 9, total: 650 } }),
     subirComprobanteTransferenciaVenta: vi.fn().mockResolvedValue(undefined),
     encolarVenta: vi.fn(),
     descontarStockLocal: vi.fn(),
@@ -30,6 +31,31 @@ function falsas(extra: Partial<Record<string, any>> = {}) {
 }
 
 describe('cobrarVenta', () => {
+  it('pedido: se convierte con los kilos reales del carrito', async () => {
+    const dep = falsas();
+    const r = await cobrarVenta({ carrito: [arrachera], datos, cotizacionId: null, pedidoId: 'p1', catalogo }, dep);
+    expect(r).toMatchObject({ tipo: 'vendida', venta: { folio: 9 } });
+    expect(dep.convertirPedido).toHaveBeenCalledWith('p1', expect.objectContaining({
+      clienteId: 'c1',
+      items: [{ varianteId: 'v1', cantidad: 2, precioUnitario: 300 }],
+      cargoDomicilio: 50,
+    }));
+    expect(dep.registrarVenta).not.toHaveBeenCalled();
+  });
+
+  it('pedido sin internet: no se guarda en el celular', async () => {
+    const dep = falsas({ convertirPedido: vi.fn().mockRejectedValue(sinRed) });
+    const r = await cobrarVenta({ carrito: [arrachera], datos, cotizacionId: null, pedidoId: 'p1', catalogo }, dep);
+    expect(r).toEqual({ tipo: 'error', mensaje: 'No se pudo convertir el pedido sin conexión. Intenta de nuevo cuando vuelva internet.' });
+    expect(dep.encolarVenta).not.toHaveBeenCalled();
+  });
+
+  it('pedido ya resuelto: avisa y marca el pedido como resuelto', async () => {
+    const dep = falsas({ convertirPedido: vi.fn().mockRejectedValue(Object.assign(new Error('x'), { status: 409, code: 'PEDIDO_YA_RESUELTO' })) });
+    const r = await cobrarVenta({ carrito: [arrachera], datos, cotizacionId: null, pedidoId: 'p1', catalogo }, dep);
+    expect(r).toEqual({ tipo: 'error', mensaje: 'Este pedido ya se convirtió o canceló desde otro lado.', cotizacionYaResuelta: false, pedidoYaResuelto: true });
+  });
+
   it('con internet: queda vendida', async () => {
     const dep = falsas();
     const r = await cobrarVenta({ carrito: [arrachera], datos, cotizacionId: null, catalogo }, dep);

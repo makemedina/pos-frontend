@@ -3,6 +3,7 @@
 // La pantalla (App.tsx) solo pinta lo que regresa: mensaje, recibo y carrito.
 import {
   confirmarCotizacion,
+  convertirPedido,
   registrarVentaConAutorizacion,
   subirComprobanteTransferenciaVenta,
   type VarianteCatalogo,
@@ -26,12 +27,13 @@ export interface DatosCobro {
 export type ResultadoCobro =
   | { tipo: 'vendida'; venta: any; saldoTotalCliente?: unknown; avisoFoto: string }
   | { tipo: 'guardada_sin_internet'; total: number; avisoFoto: string }
-  | { tipo: 'error'; mensaje: string; cotizacionYaResuelta?: boolean };
+  | { tipo: 'error'; mensaje: string; cotizacionYaResuelta?: boolean; pedidoYaResuelto?: boolean };
 
 // Lo que usa cobrarVenta de afuera; las pruebas lo cambian por versiones falsas.
 export const dependenciasReales = {
   registrarVenta: registrarVentaConAutorizacion,
   confirmarCotizacion,
+  convertirPedido,
   subirComprobanteTransferenciaVenta,
   encolarVenta,
   descontarStockLocal,
@@ -94,21 +96,39 @@ export function mensajeDeErrorDelServidor(err: any): string {
       return 'Este cliente no tiene autorizado comprar a credito.';
     case 'COTIZACION_YA_RESUELTA':
       return 'Esta cotización ya se confirmó o canceló desde otro lado.';
+    case 'PEDIDO_YA_RESUELTO':
+      return 'Este pedido ya se convirtió o canceló desde otro lado.';
     default:
       return 'Ocurrio un error al registrar la venta.';
   }
 }
 
 export async function cobrarVenta(
-  entrada: { carrito: ItemCarrito[]; datos: DatosCobro; cotizacionId: string | null; catalogo: VarianteCatalogo[] },
+  entrada: { carrito: ItemCarrito[]; datos: DatosCobro; cotizacionId: string | null; pedidoId?: string | null; catalogo: VarianteCatalogo[] },
   dep: Dependencias = dependenciasReales
 ): Promise<ResultadoCobro> {
   const { carrito, datos, cotizacionId, catalogo } = entrada;
+  const pedidoId = entrada.pedidoId ?? null;
   try {
     // Si ya se envio una cotizacion para este carrito, confirmarla la
     // convierte en venta real (mismo FIFO/autorizacion que una venta
     // normal) en vez de crear una venta suelta y dejarla pendiente.
-    const resultado = cotizacionId
+    // Un pedido se convierte en venta con los kilos reales (misma
+    // autorizacion y cobro que una venta normal).
+    const resultado = pedidoId
+      ? await dep.convertirPedido(pedidoId, {
+          clienteId: datos.clienteId,
+          items: carrito.map((i) => ({
+            varianteId: i.varianteId,
+            cantidad: i.cantidad,
+            precioUnitario: i.precioUnitario,
+          })),
+          motivoAutorizacion: datos.motivoAutorizacion,
+          esCredito: datos.esCredito,
+          pagos: datos.pagos,
+          cargoDomicilio: datos.cargoDomicilio,
+        })
+      : cotizacionId
       ? await dep.confirmarCotizacion(cotizacionId, {
           esCredito: datos.esCredito,
           pagos: datos.pagos,
@@ -146,7 +166,12 @@ export async function cobrarVenta(
         tipo: 'error',
         mensaje: mensajeDeErrorDelServidor(err),
         cotizacionYaResuelta: err.code === 'COTIZACION_YA_RESUELTA',
+        ...(err.code === 'PEDIDO_YA_RESUELTO' ? { pedidoYaResuelto: true } : {}),
       };
+    }
+    if (pedidoId) {
+      // Convertir un pedido necesita conexion (el pedido vive en el servidor).
+      return { tipo: 'error', mensaje: 'No se pudo convertir el pedido sin conexión. Intenta de nuevo cuando vuelva internet.' };
     }
     if (cotizacionId) {
       // Confirmar una cotizacion necesita conexion -- no participa del

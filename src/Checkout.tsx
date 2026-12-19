@@ -31,6 +31,8 @@ interface Props {
   onEnviarCotizacion: () => void;
   enviandoCotizacion?: boolean;
   cotizacionEnviada?: boolean;
+  // Folio del pedido que se esta cobrando (si hay, no se ofrece enviar cotizacion).
+  pedidoFolio?: number | null;
   mensajeCotizacion?: string | null;
   onCerrar: () => void;
   // Error que vino del backend al intentar confirmar (stock insuficiente,
@@ -48,6 +50,7 @@ export function Checkout({
   onEnviarCotizacion,
   enviandoCotizacion,
   cotizacionEnviada,
+  pedidoFolio,
   mensajeCotizacion,
   onCerrar,
   errorServidor,
@@ -172,6 +175,8 @@ export function Checkout({
           <p className="titulo">Checkout</p>
           <button className="boton-cerrar" onClick={onCerrar} aria-label="Cerrar">✕</button>
         </div>
+
+        {pedidoFolio != null && <div className="pedido-aviso-cobro">Cobrando pedido #{pedidoFolio}</div>}
 
         <div className="resumen-nota">
           {items.map((i, idx) => (
@@ -351,18 +356,20 @@ export function Checkout({
           </div>
         )}
 
-        <button
-          className="boton-secundario"
-          disabled={!!enviandoCotizacion || !!cotizacionEnviada}
-          onClick={onEnviarCotizacion}
-          style={{ width: '100%', marginTop: 12 }}
-        >
-          {cotizacionEnviada
-            ? <><Palomita /> Cotización enviada</>
-            : enviandoCotizacion
-              ? 'Guardando...'
-              : <><Icono nombre="compartir" size={16} /> Enviar cotización</>}
-        </button>
+        {pedidoFolio == null && (
+          <button
+            className="boton-secundario"
+            disabled={!!enviandoCotizacion || !!cotizacionEnviada}
+            onClick={onEnviarCotizacion}
+            style={{ width: '100%', marginTop: 12 }}
+          >
+            {cotizacionEnviada
+              ? <><Palomita /> Cotización enviada</>
+              : enviandoCotizacion
+                ? 'Guardando...'
+                : <><Icono nombre="compartir" size={16} /> Enviar cotización</>}
+          </button>
+        )}
 
         <button className="boton-primario" onClick={confirmar} disabled={!!guardandoVenta}>
           {guardandoVenta ? 'Guardando...' : <><Palomita animar={false} /> Confirmar venta</>}
