@@ -2814,6 +2814,22 @@ export async function obtenerResumenCartera(vencida = false): Promise<ClienteCar
   return res.json();
 }
 
+export interface InventarioCritico {
+  varianteId: string;
+  producto: string;
+  marca: string;
+  stockDisponible: number;
+  stockMinimo: number;
+  agotado: boolean;
+  motivo: 'bajo_minimo' | 'agotado_con_ventas';
+}
+
+/** Variantes bajo su mínimo o agotadas que se vendieron en los últimos 30 días. */
+export async function obtenerInventarioCritico(): Promise<InventarioCritico[]> {
+  const res = await fetch(`${API_URL}/inventario/critico`, { headers: headerAuth() });
+  return manejarRespuesta(res);
+}
+
 export interface NotaAntigua {
   id: string;
   folio: number;

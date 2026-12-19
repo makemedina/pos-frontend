@@ -9,15 +9,14 @@ import {
   obtenerUltimosPreciosCliente,
   crearCotizacion,
   obtenerCotizacionesPendientes,
-  obtenerAntiguedadStock,
-  obtenerClientesEnRiesgo,
+  obtenerResumenCartera,
+  obtenerInventarioCritico,
   obtenerNotasAntiguas,
   obtenerLlamadasDeHoy,
   obtenerProspectosDeHoy,
   obtenerPendientes,
   chatsNoLeidosWhatsapp,
   listarAutorizacionesPendientes,
-  listarChatsWhatsapp,
   obtenerSesionActual,
   alExpirarLaSesion,
   alCambiarLaConexion,
@@ -384,6 +383,11 @@ export default function App() {
   const [pedidoActivoId, setPedidoActivoId] = useState<string | null>(null);
   const [pedidoActivoFolio, setPedidoActivoFolio] = useState<number | null>(null);
   const [pedidosRecarga, setPedidosRecarga] = useState(0);
+  // Inicio > Crear pedido abre Pedidos directo en el formulario nuevo.
+  const [abrirPedidoNuevo, setAbrirPedidoNuevo] = useState(false);
+  useEffect(() => {
+    if (pantallaActiva !== 'pedidos') setAbrirPedidoNuevo(false);
+  }, [pantallaActiva]);
   const [enviandoCotizacion, setEnviandoCotizacion] = useState(false);
   const [mensajeCotizacion, setMensajeCotizacion] = useState<string | null>(null);
   const [cotizacionParaCompartir, setCotizacionParaCompartir] = useState<DatosCotizacion | null>(null);
@@ -391,11 +395,9 @@ export default function App() {
 
   // Lotes con mas de 15 dias en stock sin venderse -- se avisa apenas se
   // entra, para no descubrirlo hasta que ya se echo a perder.
-  const [lotesAntiguosCount, setLotesAntiguosCount] = useState(0);
 
   // Clientes cuyo ritmo de compra o volumen reciente cayo por debajo de lo
   // normal para ellos -- se avisa apenas se entra, para saber a quien llamar.
-  const [clientesEnRiesgoCount, setClientesEnRiesgoCount] = useState(0);
 
   // Clientes/prospectos configurados para que se les hable HOY que
   // todavia no se marcan como llamados -- checklist diario.
@@ -464,14 +466,11 @@ export default function App() {
       refrescarCacheOffline();
       cargarCotizacionesPendientesCount();
       cargarPendientesHoy();
-      if (usuario.rolBase === 'administrador' || usuario.permisos?.puedeVerCostos) {
-        cargarLotesAntiguosCount();
-      }
       if (usuario.rolBase === 'administrador' || usuario.permisos?.puedeVerCarteraGeneral) {
-        cargarClientesEnRiesgoCount();
         cargarNotasAntiguasCount();
       }
       cargarLlamadasPendientesHoyCount();
+      cargarFichasInicio();
     }
   }, [usuario]);
 
@@ -511,10 +510,6 @@ export default function App() {
       chatsNoLeidosWhatsapp()
         .then((total) => {
           setChatsNoLeidos(total);
-          // La vista previa solo hace falta en inicio y si hay algo sin leer.
-          if (total > 0 && pantallaActiva === 'inicio') {
-            listarChatsWhatsapp().then((chats) => guardarPrevia('chats', chats)).catch(() => {});
-          }
         })
         .catch(() => {});
     };
@@ -525,7 +520,7 @@ export default function App() {
       window.clearInterval(t);
       document.removeEventListener('visibilitychange', revisar);
     };
-  }, [usuario, pantallaActiva]);
+  }, [usuario]);
 
   // Al entrar (por ejemplo despues de que vencio la sesion), si quedaron
   // ventas guardadas en el celular y hay internet, se suben solas.
@@ -599,30 +594,22 @@ export default function App() {
     try {
       const pendientes = await obtenerCotizacionesPendientes();
       setCotizacionesPendientesCount(pendientes.length);
-      guardarPrevia('cotizaciones', pendientes);
     } catch {
       // Sin conexion: se deja el contador como estaba, no es critico.
     }
   }
 
-  async function cargarLotesAntiguosCount() {
-    try {
-      const lotes = await obtenerAntiguedadStock();
-      setLotesAntiguosCount(lotes.filter((l) => l.critico).length);
-      guardarPrevia('lotes', lotes);
-    } catch {
-      // Sin conexion o sin permiso: se deja el contador como estaba.
+  // Fichas de Cartera e Inventario critico de Inicio. Cada una falla por separado.
+  async function cargarFichasInicio() {
+    if (!usuario) return;
+    if (usuario.rolBase === 'administrador' || usuario.permisos?.puedeVerCarteraGeneral) {
+      obtenerResumenCartera()
+        .then((c) => { guardarPrevia('cartera', c); guardarPrevia('carteraError', false); })
+        .catch(() => guardarPrevia('carteraError', true));
     }
-  }
-
-  async function cargarClientesEnRiesgoCount() {
-    try {
-      const clientes = await obtenerClientesEnRiesgo();
-      setClientesEnRiesgoCount(clientes.length);
-      guardarPrevia('clientesRiesgo', clientes);
-    } catch {
-      // Sin conexion o sin permiso: se deja el contador como estaba.
-    }
+    obtenerInventarioCritico()
+      .then((c) => { guardarPrevia('criticos', c); guardarPrevia('criticosError', false); })
+      .catch(() => guardarPrevia('criticosError', true));
   }
 
   async function cargarNotasAntiguasCount() {
@@ -857,6 +844,7 @@ export default function App() {
       cargarCatalogo();
     }
     if (pantalla === 'inicio') {
+      cargarFichasInicio();
       cargarCotizacionesPendientesCount();
       cargarPendientesHoy();
     }
@@ -1206,6 +1194,7 @@ export default function App() {
       return (
         <Pedidos
           catalogo={catalogo}
+          abrirNuevo={abrirPedidoNuevo}
           onCerrar={() => abrirPantalla('inicio')}
           onConvertir={convertirPedidoEnVenta}
           recargarClave={pedidosRecarga}
@@ -1308,48 +1297,30 @@ export default function App() {
       <Inicio
         nombreUsuario={usuario.nombre}
         previas={{ ...previasInicio, ventasOffline: ventasPendientesCount > 0 ? obtenerVentasPendientes() : [] }}
-        accesos={OPCIONES_MENU.filter((o) => o.pantalla !== 'inicio' && puedeVer(o.pantalla, usuario)).flatMap((o) => {
-          const acceso = {
-            clave: o.pantalla,
-            icono: o.icono,
-            titulo: o.titulo,
-            descripcion: o.descripcion,
-            color: o.color,
-            onAbrir: () => abrirPantalla(o.pantalla),
-            contador:
-              o.pantalla === 'chats' ? chatsNoLeidos : o.pantalla === 'autorizaciones' ? autorizacionesPendientes || undefined : undefined,
-          };
-          // Pendientes va justo despues de Clientes (ya no vive en Cobranza).
-          if (o.pantalla !== 'clientes' || !puedeVer('pendientes', usuario)) return [acceso];
-          return [
-            acceso,
-            {
-              clave: 'pendientes',
-              icono: 'tarea' as NombreIcono,
-              titulo: 'Pendientes',
-              descripcion: 'Recordatorios y tareas programadas',
-              color: '#5b6b9a',
-              onAbrir: () => verPendientes('inicio'),
-              contador: previasInicio.pendientes.length || undefined,
-            },
-          ];
-        })}
-        onVerPendientes={() => verPendientes('inicio')}
+        puede={{
+          pedidos: puedeVer('pedidos', usuario),
+          compra: puedeVer('compra', usuario),
+          gastos: puedeVer('gastos', usuario),
+          cartera: puedeVer('cartera', usuario),
+          notas: puedeVer('notasAntiguas', usuario),
+          verInventario: puedeVer('productos', usuario),
+        }}
         onNuevaVenta={iniciarNuevaVenta}
+        onNuevoPedido={() => {
+          setAbrirPedidoNuevo(true);
+          abrirPantalla('pedidos');
+        }}
+        onAgregarCompra={() => abrirPantalla('compra')}
+        onAgregarGasto={() => abrirPantalla('gastos')}
+        onVerCartera={() => abrirPantalla('cartera')}
+        onVerPendientes={() => verPendientes('inicio')}
         onVerSinSincronizar={() => abrirPantalla('ventasOffline')}
         ventasPendientesCount={ventasPendientesCount}
-        onVerCotizaciones={() => abrirPantalla('cotizacionesPendientes')}
-        cotizacionesPendientesCount={cotizacionesPendientesCount}
-        onVerAntiguedadStock={() => abrirPantalla('antiguedadStock')}
-        lotesAntiguosCount={lotesAntiguosCount}
-        onVerAnaliticaVentas={() => abrirPantalla('analiticaVentas')}
-        clientesEnRiesgoCount={clientesEnRiesgoCount}
         onVerLlamadasHoy={() => abrirPantalla('llamadasHoy')}
         llamadasPendientesHoyCount={llamadasPendientesHoyCount}
         onVerNotasAntiguas={() => abrirPantalla('notasAntiguas')}
         notasAntiguasCount={notasAntiguasCount}
-        onVerChats={() => abrirPantalla('chats')}
-        chatsNoLeidos={chatsNoLeidos}
+        onVerInventarioCritico={() => abrirPantalla('productos')}
         mensajeGlobal={mensaje}
         onCerrarMensajeGlobal={() => setMensaje(null)}
       />

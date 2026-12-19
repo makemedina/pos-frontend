@@ -20,6 +20,8 @@ interface Props {
   onConvertir: (pedido: Pedido) => void;
   // Cambia cuando una venta de pedido sale bien: se recarga la lista.
   recargarClave: number;
+  // Abre directo el formulario de nuevo pedido (botón de Inicio).
+  abrirNuevo?: boolean;
 }
 
 const redondear2 = (n: number) => Math.round(n * 100) / 100;
@@ -44,14 +46,14 @@ function textoOrigen(item: PedidoItem): string {
   return item.proveedorId ? item.proveedorNombre ?? 'Proveedor' : 'Mi stock';
 }
 
-export function Pedidos({ onCerrar, onConvertir, recargarClave }: Props) {
+export function Pedidos({ onCerrar, onConvertir, recargarClave, abrirNuevo }: Props) {
   const [dia, setDia] = useState(hoyISO());
   const [soloPendientes, setSoloPendientes] = useState(false);
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
   const [cargando, setCargando] = useState(true);
   const [mensaje, setMensaje] = useState<string | null>(null);
 
-  const [vista, setVista] = useState<'lista' | 'formulario' | 'detalle'>('lista');
+  const [vista, setVista] = useState<'lista' | 'formulario' | 'detalle'>(abrirNuevo ? 'formulario' : 'lista');
   const [seleccionado, setSeleccionado] = useState<Pedido | null>(null);
 
   async function cargar() {

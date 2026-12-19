@@ -2070,3 +2070,109 @@ button.dash-detalle-fila:hover { background: var(--ios-secondary-system-backgrou
   .pedido-fila-renglon .pf-accion { justify-self: end; width: auto; }
   .pedido-alta-campos { grid-template-columns: 1fr; }
 }
+
+/* Inicio: botones de accion */
+.inicio-acciones {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.inicio-accion {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+  height: auto;
+  min-height: 92px;
+  margin: 0;
+  padding: 14px 8px;
+  border: 1px solid var(--borde-medio);
+  border-radius: 16px;
+  background: var(--superficie);
+  color: var(--ios-label);
+  text-align: center;
+  cursor: pointer;
+  transition: transform 0.15s var(--spring);
+}
+
+.inicio-accion:active {
+  transform: scale(0.97);
+}
+
+.inicio-accion-icono {
+  display: flex;
+  color: var(--acento-solido);
+}
+
+.inicio-accion-titulo {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.inicio-accion-principal {
+  grid-column: 1 / -1;
+  background: var(--acento-solido);
+  border-color: transparent;
+  color: white;
+  box-shadow: 0 6px 20px rgba(var(--acento-rgb), 0.3);
+}
+
+.inicio-accion-principal .inicio-accion-icono {
+  color: white;
+}
+
+.inicio-accion-principal .inicio-accion-titulo {
+  font-size: 18px;
+}
+
+@media (min-width: 720px) {
+  .inicio-acciones {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .inicio-accion-principal {
+    grid-column: auto;
+  }
+  .inicio-accion-principal .inicio-accion-titulo {
+    font-size: 14px;
+  }
+}
+
+/* Inicio: aviso de ventas sin sincronizar */
+.inicio-aviso-sync {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: auto;
+  margin: 0;
+  padding: 14px 16px;
+  border: none;
+  border-left: 5px solid #c2410c;
+  border-radius: 14px;
+  background: rgba(194, 65, 12, 0.14);
+  color: var(--ios-label);
+  text-align: left;
+  cursor: pointer;
+}
+
+.inicio-aviso-sync-icono {
+  display: flex;
+  color: #c2410c;
+}
+
+.inicio-aviso-sync-texto {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.inicio-aviso-sync-texto small {
+  font-size: 12px;
+  opacity: 0.8;
+}
