@@ -23,3 +23,11 @@ export function validarRenglones(
   }
   return null;
 }
+
+export type UltimosPrecios = Record<string, { precioUnitario: number; fecha: string }>;
+
+/** Precio a precargar: el último que se le vendió al cliente; si no hay, el de lista. */
+export function precioSugerido(variante: { id: string; precioVenta: number | string }, ultimos: UltimosPrecios): number {
+  const ultimo = ultimos[variante.id]?.precioUnitario;
+  return ultimo != null && Number(ultimo) > 0 ? Number(ultimo) : Number(variante.precioVenta);
+}

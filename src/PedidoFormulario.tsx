@@ -6,6 +6,7 @@ import {
   crearVarianteRapida,
   obtenerCatalogoPedidos,
   obtenerProveedoresTodos,
+  obtenerUltimosPreciosCliente,
   type Cliente,
   type Pedido,
   type PedidoPayload,
@@ -14,8 +15,8 @@ import {
   type VarianteCatalogoPedido,
 } from './api';
 import { coincideBusqueda } from './busqueda';
-import { formatoKg, redondearKg } from './formato';
-import { ETIQUETA_UNIDAD, sinOrigenValido, validarRenglones } from './pedidoRenglones';
+import { formatoFecha, formatoKg, formatoMoneda, redondearKg } from './formato';
+import { ETIQUETA_UNIDAD, precioSugerido, sinOrigenValido, validarRenglones, type UltimosPrecios } from './pedidoRenglones';
 import { hoyISO } from './zonaHoraria';
 
 interface Renglon {
@@ -77,6 +78,21 @@ export function PedidoFormulario({ pedido, diaInicial, onGuardado, onCancelar }:
       .then(setProveedores)
       .catch(() => setError('No se pudieron cargar los proveedores; solo podrás elegir "Mi stock".'));
   }, []);
+
+  // Últimos precios del cliente elegido; se recargan al cambiar de cliente.
+  const clienteId = cliente?.id ?? null;
+  const [ultimos, setUltimos] = useState<UltimosPrecios>({});
+  useEffect(() => {
+    setUltimos({});
+    if (!clienteId) return;
+    let vigente = true;
+    obtenerUltimosPreciosCliente(clienteId).then((u) => {
+      if (vigente) setUltimos(u);
+    });
+    return () => {
+      vigente = false;
+    };
+  }, [clienteId]);
 
   async function buscarCliente(valor: string) {
     setBusquedaCliente(valor);
@@ -191,6 +207,7 @@ export function PedidoFormulario({ pedido, diaInicial, onGuardado, onCancelar }:
       <CapturaProducto
         catalogo={catalogo}
         proveedores={proveedores}
+        ultimos={ultimos}
         onVarianteNueva={(v) => setCatalogo((prev) => [...prev, v])}
         onAgregar={(r) => setRenglones((prev) => [...prev, { ...r, clave: nuevaClave(), pesoReal: null }])}
       />
@@ -289,12 +306,13 @@ export function PedidoFormulario({ pedido, diaInicial, onGuardado, onCancelar }:
 interface CapturaProps {
   catalogo: VarianteCatalogoPedido[];
   proveedores: Proveedor[];
+  ultimos: UltimosPrecios;
   onVarianteNueva: (v: VarianteCatalogoPedido) => void;
   onAgregar: (r: Omit<Renglon, 'clave' | 'pesoReal'>) => void;
 }
 
 /** Fila única para capturar un producto: buscador, cantidad, unidad, precio, origen y nota. */
-function CapturaProducto({ catalogo, proveedores, onVarianteNueva, onAgregar }: CapturaProps) {
+function CapturaProducto({ catalogo, proveedores, ultimos, onVarianteNueva, onAgregar }: CapturaProps) {
   const [texto, setTexto] = useState('');
   const [elegido, setElegido] = useState<VarianteCatalogoPedido | null>(null);
   const [abierto, setAbierto] = useState(false);
@@ -302,6 +320,7 @@ function CapturaProducto({ catalogo, proveedores, onVarianteNueva, onAgregar }: 
   const [cantidad, setCantidad] = useState('1');
   const [unidad, setUnidad] = useState<UnidadPedido>('caja');
   const [precio, setPrecio] = useState('');
+  const [precioTocado, setPrecioTocado] = useState(false);
   const [proveedorId, setProveedorId] = useState('');
   const [nota, setNota] = useState('');
   const [aviso, setAviso] = useState<string | null>(null);
@@ -309,6 +328,13 @@ function CapturaProducto({ catalogo, proveedores, onVarianteNueva, onAgregar }: 
   const [guardandoAlta, setGuardandoAlta] = useState(false);
   const refCantidad = useRef<HTMLInputElement>(null);
   const refProducto = useRef<HTMLInputElement>(null);
+
+  const ultimo = elegido ? ultimos[elegido.id] : undefined;
+
+  // Si los últimos precios llegan tarde y el precio no se ha editado, se actualiza.
+  useEffect(() => {
+    if (elegido && !precioTocado) setPrecio(String(precioSugerido(elegido, ultimos)));
+  }, [ultimos]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const sinStock = elegido != null && !(Number(elegido.stockDisponible) > 0);
 
@@ -323,7 +349,8 @@ function CapturaProducto({ catalogo, proveedores, onVarianteNueva, onAgregar }: 
   function elegir(v: VarianteCatalogoPedido) {
     setElegido(v);
     setTexto(`${v.producto} ${v.marca}`);
-    setPrecio(String(Number(v.precioVenta)));
+    setPrecio(String(precioSugerido(v, ultimos)));
+    setPrecioTocado(false);
     setProveedorId('');
     setAbierto(false);
     setAviso(null);
@@ -386,6 +413,7 @@ function CapturaProducto({ catalogo, proveedores, onVarianteNueva, onAgregar }: 
     setElegido(null);
     setCantidad('1');
     setPrecio('');
+    setPrecioTocado(false);
     setProveedorId('');
     setNota('');
     setAviso(null);
@@ -500,7 +528,10 @@ function CapturaProducto({ catalogo, proveedores, onVarianteNueva, onAgregar }: 
           placeholder="Precio/kg"
           value={precio}
           onFocus={(e) => e.target.select()}
-          onChange={(e) => setPrecio(e.target.value)}
+          onChange={(e) => {
+            setPrecio(e.target.value);
+            setPrecioTocado(true);
+          }}
           onKeyDown={enterAgrega}
         />
         <select
@@ -529,6 +560,13 @@ function CapturaProducto({ catalogo, proveedores, onVarianteNueva, onAgregar }: 
 
       {sinStock && !proveedorId && (
         <div className="pedido-aviso-fila">Sin existencia: elige de qué proveedor lo vas a tomar.</div>
+      )}
+
+      {elegido && ultimo && (
+        <div className="detalle-pequenio">
+          Último precio a este cliente: {formatoMoneda(ultimo.precioUnitario)}/kg ({formatoFecha(new Date(ultimo.fecha))}) —
+          precio de lista: {formatoMoneda(Number(elegido.precioVenta))}
+        </div>
       )}
 
       {alta && (

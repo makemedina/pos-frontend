@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sinOrigenValido, validarRenglones } from './pedidoRenglones';
+import { precioSugerido, sinOrigenValido, validarRenglones } from './pedidoRenglones';
 
 const base = { producto: 'Costilla', cantidad: '2', precio: '100', proveedorId: '', stockDisponible: 5 };
 
@@ -16,5 +16,16 @@ describe('pedidoRenglones', () => {
     expect(validarRenglones([{ ...base, cantidad: '0' }])).toMatch(/cantidad/);
     expect(validarRenglones([{ ...base, precio: '' }])).toMatch(/precio/);
     expect(validarRenglones([{ ...base, stockDisponible: null }])).toBeNull();
+  });
+});
+
+describe('precioSugerido', () => {
+  const v = { id: 'v1', precioVenta: 260 };
+  it('usa el último precio del cliente si existe', () => {
+    expect(precioSugerido(v, { v1: { precioUnitario: 250, fecha: '2026-12-12T10:00:00Z' } })).toBe(250);
+  });
+  it('usa el precio de lista si no hay último precio', () => {
+    expect(precioSugerido(v, {})).toBe(260);
+    expect(precioSugerido(v, { otra: { precioUnitario: 1, fecha: '2026-12-12T10:00:00Z' } })).toBe(260);
   });
 });
