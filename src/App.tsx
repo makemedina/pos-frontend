@@ -1,7 +1,8 @@
 import { coincideBusqueda } from './busqueda';
 import { useEffect, useState } from 'react';
 import { Icono, type NombreIcono } from './iconos';
-import SelectorTema from './SelectorTema';
+import { Sidebar, BotonMenuSidebar } from './Sidebar';
+import { guardarPreferenciaTema, leerPreferenciaTema, type PreferenciaTema } from './tema';
 import {
   obtenerCatalogo,
   logout,
@@ -170,9 +171,13 @@ const OPCIONES_MENU: OpcionMenu[] = [
   { pantalla: 'prospeccion', icono: 'prospeccion', titulo: 'Ruta de prospección', descripcion: 'Ruta de prospección y ventas en campo', color: '#5b6b9a' },
 ];
 
+const SIGUIENTE_TEMA: Record<PreferenciaTema, PreferenciaTema> = { claro: 'oscuro', oscuro: 'auto', auto: 'claro' };
+const ETIQUETA_TEMA: Record<PreferenciaTema, string> = { claro: 'Tema claro', oscuro: 'Tema oscuro', auto: 'Tema automático' };
+const ICONO_TEMA: Record<PreferenciaTema, NombreIcono> = { claro: 'sol', oscuro: 'luna', auto: 'monitor' };
+
 // A que seccion de OPCIONES_MENU pertenece cada pantalla de detalle -- solo
 // para resaltar el item correcto en la barra lateral de escritorio (ver
-// sidebar-desktop) cuando se esta en una pantalla "hija" de esa seccion.
+// Sidebar.tsx) cuando se esta en una pantalla "hija" de esa seccion.
 const SECCION_DE_PANTALLA: Partial<Record<Pantalla, Pantalla>> = {
   catalogo: 'inicio',
   cartera: 'clientesMenu',
@@ -333,6 +338,30 @@ export default function App() {
   // entrar directo, cada vez que se abre la PWA con sesion guardada.
   const [validandoSesion, setValidandoSesion] = useState(hayTokenGuardado());
   const [menuAbierto, setMenuAbierto] = useState(false);
+  const [busquedaMenu, setBusquedaMenu] = useState('');
+  const [prefTema, setPrefTema] = useState<PreferenciaTema>(leerPreferenciaTema);
+  // Barra lateral colapsada (escritorio): se recuerda entre sesiones.
+  const [sidebarColapsado, setSidebarColapsado] = useState(() => {
+    try {
+      return localStorage.getItem('pos_sidebar_colapsado') === '1';
+    } catch {
+      return false;
+    }
+  });
+  function cambiarSidebarColapsado(valor: boolean) {
+    setSidebarColapsado(valor);
+    try {
+      localStorage.setItem('pos_sidebar_colapsado', valor ? '1' : '0');
+    } catch {
+      // sin almacenamiento: vale solo para esta sesion
+    }
+  }
+  // Igual que SelectorTema: claro -> oscuro -> automatico.
+  function cambiarTema() {
+    const nueva = SIGUIENTE_TEMA[prefTema];
+    guardarPreferenciaTema(nueva);
+    setPrefTema(nueva);
+  }
 
   // Cliente elegido ANTES de armar el carrito (ver SeleccionarClienteVenta),
   // para poder sugerir el ultimo precio que se le dio en cada producto.
@@ -1223,7 +1252,6 @@ export default function App() {
           ];
         })}
         onVerPendientes={() => verPendientes('inicio')}
-        onAbrirMenu={() => setMenuAbierto(true)}
         onNuevaVenta={iniciarNuevaVenta}
         onVerSinSincronizar={() => abrirPantalla('ventasOffline')}
         ventasPendientesCount={ventasPendientesCount}
@@ -1246,52 +1274,66 @@ export default function App() {
   }
 
   const seccionActivaSidebar = SECCION_DE_PANTALLA[pantallaActiva] ?? pantallaActiva;
+  const itemsSidebar = OPCIONES_MENU.filter(
+    (o) =>
+      puedeVer(o.pantalla, usuario) && coincideBusqueda(busquedaMenu, [o.titulo, o.descripcion]),
+  ).map((o) => ({
+    id: o.pantalla,
+    etiqueta: o.titulo,
+    icono: o.icono,
+    badge:
+      (o.pantalla === 'chats' ? chatsNoLeidos : o.pantalla === 'autorizaciones' ? autorizacionesPendientes : 0) || undefined,
+  }));
 
   return (
     <div className="app-shell">
       <EsperaAutorizacion />
-      {/* Solo visible en pantallas anchas (laptop/desktop, ver index.css) --
-          en celular la navegacion sigue siendo el menu ☰ de siempre. */}
-      <aside className="sidebar-desktop">
-        <img src={logoMrCarnes} alt="Mr Carnes" className="sidebar-desktop-logo" />
-        <nav className="sidebar-desktop-nav">
-          {OPCIONES_MENU.filter((o) => puedeVer(o.pantalla, usuario)).map((o) => (
-            <div
-              key={o.pantalla}
-              className={`sidebar-desktop-item${seccionActivaSidebar === o.pantalla ? ' activo' : ''}`}
-              onClick={() => abrirPantalla(o.pantalla)}
-            >
-              <span className="sidebar-desktop-icono" style={{ background: o.color }}><Icono nombre={o.icono} size={16} /></span>
-              <span>{o.titulo}</span>
-              {o.pantalla === 'chats' && chatsNoLeidos > 0 && <span className="chats-no-leidos" style={{ marginLeft: 'auto' }}>{chatsNoLeidos}</span>}
-              {o.pantalla === 'autorizaciones' && autorizacionesPendientes > 0 && <span className="chats-no-leidos" style={{ marginLeft: 'auto' }}>{autorizacionesPendientes}</span>}
-            </div>
-          ))}
-        </nav>
-        <div className="sidebar-desktop-footer">
-          <div>
-            <strong>{usuario.nombre}</strong>
-            <small>{usuario.rolBase}</small>
-          </div>
-          <SelectorTema />
-          <button className="boton-secundario" onClick={handleLogout} style={{ width: '100%' }}>
-            Salir
-          </button>
-        </div>
-      </aside>
+      {/* Barra lateral de vidrio: en pantallas anchas es fija a la izquierda;
+          en celular es un cajon que se abre con el boton de la barra de
+          arriba o deslizando desde el borde izquierdo (ver Sidebar.tsx). */}
+      <Sidebar
+        className="sb-pos"
+        items={itemsSidebar}
+        activoId={seccionActivaSidebar}
+        onSeleccionar={(id) => abrirPantalla(id as Pantalla)}
+        app={{ nombre: 'Mr Carnes', subtitulo: 'Punto de venta' }}
+        usuario={{
+          nombre: usuario.nombre,
+          detalle: usuario.rolBase,
+          iniciales: usuario.nombre
+            .split(/\s+/)
+            .filter(Boolean)
+            .slice(0, 2)
+            .map((w) => w.charAt(0).toUpperCase())
+            .join(''),
+          enLinea,
+        }}
+        acciones={[
+          { id: 'nueva-venta', etiqueta: 'Nueva venta', icono: 'ventas', onClick: iniciarNuevaVenta, destacada: true },
+          { id: 'tema', etiqueta: ETIQUETA_TEMA[prefTema], icono: ICONO_TEMA[prefTema], onClick: cambiarTema },
+          { id: 'salir', etiqueta: 'Salir', icono: 'salir', onClick: handleLogout },
+        ]}
+        onBuscar={setBusquedaMenu}
+        placeholderBusqueda="Buscar sección…"
+        colapsado={sidebarColapsado}
+        onCambiarColapsado={cambiarSidebarColapsado}
+        movilAbierto={menuAbierto}
+        onCambiarMovilAbierto={setMenuAbierto}
+      />
 
       <div className={`app${pantallaActiva === 'catalogo' && carrito.length > 0 ? ' con-carrito' : ''}`}>
       <div
         className="barra-logo-movil"
         style={{
           display: 'flex',
-          justifyContent: 'flex-end',
+          justifyContent: 'space-between',
           alignItems: 'center',
           padding: '6px 12px',
           background: 'var(--superficie)',
           borderBottom: '1px solid var(--borde-suave)',
         }}
       >
+        <BotonMenuSidebar onClick={() => setMenuAbierto(true)} abierto={menuAbierto} />
         <img src={logoMrCarnes} alt="Mr Carnes" style={{ height: 28, width: 'auto' }} />
       </div>
 
@@ -1359,99 +1401,6 @@ export default function App() {
         <Carrito items={carrito} onCobrar={() => setMostrarCheckout(true)} onEliminar={eliminarDelCarrito} />
       )}
 
-      {menuAbierto && (
-        <div
-          onClick={() => setMenuAbierto(false)}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(0,0,0,0.35)',
-            zIndex: 45,
-            display: 'flex',
-          }}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="menu-movil-panel"
-            style={{
-              background: 'var(--superficie)',
-              width: 280,
-              maxWidth: '80vw',
-              height: '100%',
-              // Si el menu no cabe en la pantalla del telefono, se desplaza.
-              overflowY: 'auto',
-              overscrollBehavior: 'contain',
-              WebkitOverflowScrolling: 'touch',
-              boxSizing: 'border-box',
-              padding: '1rem',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 8,
-              boxShadow: '2px 0 12px rgba(0,0,0,0.15)',
-            }}
-          >
-            <div style={{ display: 'flex', flexDirection: 'column', marginBottom: 8 }}>
-              <strong>{usuario.nombre}</strong>
-              <small className="t-tenue">{usuario.rolBase}</small>
-            </div>
-
-            {OPCIONES_MENU.filter((o) => puedeVer(o.pantalla, usuario)).map((o) => (
-              <div
-                key={o.pantalla}
-                onClick={() => {
-                  abrirPantalla(o.pantalla);
-                  setMenuAbierto(false);
-                }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 10,
-                  padding: '10px 8px',
-                  borderRadius: 10,
-                  cursor: 'pointer',
-                }}
-              >
-                <span
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    width: 34,
-                    height: 34,
-                    minWidth: 34,
-                    borderRadius: 10,
-                    background: o.color,
-                    color: 'white',
-                  }}
-                >
-                  <Icono nombre={o.icono} size={18} />
-                </span>
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontWeight: 600, fontSize: 14 }}>{o.titulo}</div>
-                  <div className="t-tenue-12">{o.descripcion}</div>
-                </div>
-                {o.pantalla === 'chats' && chatsNoLeidos > 0 && <span className="chats-no-leidos">{chatsNoLeidos}</span>}
-                {o.pantalla === 'autorizaciones' && autorizacionesPendientes > 0 && <span className="chats-no-leidos">{autorizacionesPendientes}</span>}
-              </div>
-            ))}
-
-            <div className="flex-1" />
-            <div style={{ marginBottom: 8 }}>
-              <SelectorTema />
-            </div>
-            <button
-              className="boton-secundario"
-              onClick={() => {
-                setMenuAbierto(false);
-                handleLogout();
-              }}
-              style={{ width: '100%' }}
-            >
-              Salir
-            </button>
-          </div>
-        </div>
-      )}
       </div>
     </div>
   );

@@ -203,19 +203,15 @@ textarea:focus {
   background: transparent;
 }
 
-/* En celular, .app-shell no hace nada (la barra lateral de abajo esta
-   con display:none) -- toda la navegacion sigue siendo el menu ☰. */
-.sidebar-desktop {
-  display: none;
-}
-
+/* En celular, .app-shell no hace nada: la navegacion es el cajon de
+   Sidebar.tsx (se abre con el boton de .barra-logo-movil). */
 /* Pantallas anchas (laptop/desktop): la mayoria de las pantallas ya
    limitan su propio contenido a 760-860px con un maxWidth inline (mas
    angosto que esto), asi que solo hace falta soltar el cupo de .app
    -- se acomodan solas, centradas, con mas aire a los lados en vez de
    quedar en una franja vertical de 480px en medio de la pantalla.
    Ademas se agrega una barra lateral fija con la navegacion principal,
-   en vez de depender del menu ☰ (que se oculta aqui, ver
+   en vez de depender del boton de menu (que se oculta aqui, ver
    .boton-hamburguesa y .barra-logo-movil). */
 @media (min-width: 900px) {
   .app-shell {
@@ -243,84 +239,16 @@ textarea:focus {
     display: none !important;
   }
 
-  .sidebar-desktop {
-    display: flex;
-    flex-direction: column;
-    width: 240px;
-    flex-shrink: 0;
+  /* Barra lateral de vidrio (Sidebar.tsx). Su .sb usa height:100%, que no
+     rinde dentro del flex de .app-shell, por eso la altura va aqui. Esta
+     regla solo vale >=900px, asi que no pisa el position:fixed del cajon
+     de celular. */
+  .sb.sb-pos {
     position: sticky;
     top: 24px;
-    background: var(--vidrio);
-    backdrop-filter: saturate(180%) blur(20px);
-    -webkit-backdrop-filter: saturate(180%) blur(20px);
-    border-radius: 20px;
-    padding: 18px 14px;
-    gap: 16px;
-    max-height: calc(100vh - 48px);
-  }
-
-  .sidebar-desktop-logo {
-    height: 32px;
-    width: auto;
-    align-self: flex-start;
-    margin-left: 4px;
-  }
-
-  .sidebar-desktop-nav {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    overflow-y: auto;
-  }
-
-  .sidebar-desktop-item {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 10px 10px;
-    border-radius: 12px;
-    cursor: pointer;
-    font-size: 14px;
-    font-weight: 500;
-    color: var(--ios-label);
-    transition: background 0.15s var(--ease);
-  }
-
-  .sidebar-desktop-item:hover {
-    background: var(--hover);
-  }
-
-  .sidebar-desktop-item.activo {
-    background: rgba(var(--acento-rgb), 0.12);
-    color: var(--acento);
-  }
-
-  .sidebar-desktop-icono {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 28px;
-    height: 28px;
-    min-width: 28px;
-    border-radius: 8px;
-    color: white;
-  }
-
-  .sidebar-desktop-footer {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding-top: 12px;
-    border-top: 1px solid var(--ios-separator);
-  }
-
-  .sidebar-desktop-footer strong {
-    display: block;
-    font-size: 14px;
-  }
-
-  .sidebar-desktop-footer small {
-    color: var(--ios-secondary-label);
+    flex-shrink: 0;
+    height: calc(100vh - 48px);
+    height: calc(100dvh - 48px);
   }
 }
 

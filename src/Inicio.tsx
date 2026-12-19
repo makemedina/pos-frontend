@@ -77,7 +77,6 @@ interface Props {
   nombreUsuario: string;
   previas: PreviasInicio;
   accesos: AccesoInicio[];
-  onAbrirMenu: () => void;
   onVerPendientes: () => void;
   onNuevaVenta: () => void;
   onVerSinSincronizar: () => void;
@@ -216,7 +215,6 @@ export function Inicio(props: Props) {
     <div className="pantalla-centrada pantalla-arriba">
       <div className="contenido-pantalla contenido-760 inicio">
         <div className="inicio-encabezado">
-          <button className="boton-hamburguesa" onClick={props.onAbrirMenu} style={{ width: 'auto', padding: '0 14px' }} aria-label="Menú">☰</button>
           <div>
             <p className="inicio-fecha">{fecha}</p>
             <h2 className="m-0">{saludo(partesEnZona(ahora).hora)}, {primerNombre}</h2>

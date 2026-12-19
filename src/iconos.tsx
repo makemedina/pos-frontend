@@ -44,7 +44,14 @@ export type NombreIcono =
   | 'descargar'
   | 'sol'
   | 'luna'
-  | 'monitor';
+  | 'monitor'
+  | 'menu'
+  | 'buscar'
+  | 'chevron-izquierda'
+  | 'chevron-abajo'
+  | 'corona'
+  | 'mas-opciones'
+  | 'salir';
 
 const TRAZOS: Record<NombreIcono, ReactNode> = {
   ventas: (
@@ -316,6 +323,36 @@ const TRAZOS: Record<NombreIcono, ReactNode> = {
     <>
       <rect x="2" y="3" width="20" height="14" rx="2" />
       <path d="M8 21h8M12 17v4" />
+    </>
+  ),
+  // Barra lateral de vidrio (Sidebar.tsx)
+  menu: <path d="M4 6h16M4 12h16M4 18h16" />,
+  buscar: (
+    <>
+      <circle cx="11" cy="11" r="7" />
+      <path d="m21 21-4.3-4.3" />
+    </>
+  ),
+  'chevron-izquierda': <path d="m15 18-6-6 6-6" />,
+  'chevron-abajo': <path d="m6 9 6 6 6-6" />,
+  corona: (
+    <>
+      <path d="m2 6 5 5 5-7 5 7 5-5-2 13H4L2 6Z" />
+      <path d="M4 19h16" />
+    </>
+  ),
+  'mas-opciones': (
+    <>
+      <circle cx="5" cy="12" r="1" />
+      <circle cx="12" cy="12" r="1" />
+      <circle cx="19" cy="12" r="1" />
+    </>
+  ),
+  salir: (
+    <>
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <path d="m16 17 5-5-5-5" />
+      <path d="M21 12H9" />
     </>
   ),
 };
