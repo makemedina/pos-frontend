@@ -34,7 +34,10 @@ interface Props {
   // Folio del pedido que se esta cobrando (si hay, no se ofrece enviar cotizacion).
   pedidoFolio?: number | null;
   mensajeCotizacion?: string | null;
-  onCerrar: () => void;
+  onCerrar?: () => void;
+  // Se muestra dentro de la página (venta en una sola pantalla): sin fondo de
+  // modal, sin botón de cerrar y sin repetir el cliente, que ya se ve arriba.
+  incrustado?: boolean;
   // Error que vino del backend al intentar confirmar (stock insuficiente,
   // autorizacion invalida, etc). Se muestra aqui mismo, dentro del modal,
   // porque antes se perdia detras del Checkout y el usuario no veia nada.
@@ -53,6 +56,7 @@ export function Checkout({
   pedidoFolio,
   mensajeCotizacion,
   onCerrar,
+  incrustado,
   errorServidor,
 }: Props) {
   // Redondeado a centavos: sumar cantidad*precio en punto flotante puede
@@ -168,13 +172,14 @@ export function Checkout({
     });
   }
 
-  return (
-    <div className="modal-fondo" onClick={onCerrar}>
-      <div className="modal-contenido" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-header">
-          <p className="titulo">Checkout</p>
-          <button className="boton-cerrar" onClick={onCerrar} aria-label="Cerrar">✕</button>
-        </div>
+  const contenido = (
+    <>
+        {!incrustado && (
+          <div className="modal-header">
+            <p className="titulo">Checkout</p>
+            <button className="boton-cerrar" onClick={onCerrar} aria-label="Cerrar">✕</button>
+          </div>
+        )}
 
         {pedidoFolio != null && <div className="pedido-aviso-cobro">Cobrando pedido #{pedidoFolio}</div>}
 
@@ -232,11 +237,15 @@ export function Checkout({
           </label>
         )}
 
-        <label className="etiqueta">Cliente</label>
-        <div className="cliente-chip">
-          <span>{cliente.nombre}</span>
-          <button onClick={onCambiarCliente}>Cambiar</button>
-        </div>
+        {!incrustado && (
+          <>
+            <label className="etiqueta">Cliente</label>
+            <div className="cliente-chip">
+              <span>{cliente.nombre}</span>
+              <button onClick={onCambiarCliente}>Cambiar</button>
+            </div>
+          </>
+        )}
 
         <label className="etiqueta">Pago (efectivo y/o transferencia)</label>
         <label className="fs-13">
@@ -374,6 +383,14 @@ export function Checkout({
         <button className="boton-primario" onClick={confirmar} disabled={!!guardandoVenta}>
           {guardandoVenta ? 'Guardando...' : <><Palomita animar={false} /> Confirmar venta</>}
         </button>
+    </>
+  );
+
+  if (incrustado) return <div className="venta1-cobro">{contenido}</div>;
+  return (
+    <div className="modal-fondo" onClick={onCerrar}>
+      <div className="modal-contenido" onClick={(e) => e.stopPropagation()}>
+        {contenido}
       </div>
     </div>
   );

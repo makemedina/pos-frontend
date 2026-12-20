@@ -5,7 +5,9 @@ import { telefonoValido, MENSAJE_TELEFONO_INVALIDO } from './formato';
 
 interface Props {
   onSeleccionar: (cliente: Cliente) => void;
-  onCerrar: () => void;
+  onCerrar?: () => void;
+  // Dentro de la venta en una sola pantalla: sin encabezado ni textos de paso.
+  incrustado?: boolean;
 }
 
 /**
@@ -14,7 +16,7 @@ interface Props {
  * producto (ver App.tsx: ultimosPrecios). Es la misma UI de busqueda/alta
  * rapida que antes vivia dentro de Checkout.tsx.
  */
-export function SeleccionarClienteVenta({ onSeleccionar, onCerrar }: Props) {
+export function SeleccionarClienteVenta({ onSeleccionar, onCerrar, incrustado }: Props) {
   const [busqueda, setBusqueda] = useState('');
   const [resultados, setResultados] = useState<Cliente[]>([]);
   const [mostrarAltaRapida, setMostrarAltaRapida] = useState(false);
@@ -60,24 +62,29 @@ export function SeleccionarClienteVenta({ onSeleccionar, onCerrar }: Props) {
     }
   }
 
-  return (
-    <div className="pantalla-centrada pantalla-arriba">
-      <div style={{ width: '100%', maxWidth: 480, display: 'grid', gap: '0.75rem' }}>
-        <header className="encabezado">
-          <button
-            className="boton-secundario"
-            onClick={onCerrar}
-            style={{ height: 40, width: 'auto', marginTop: 0, padding: '0 16px' }}
-          >
-            ← Inicio
-          </button>
-        </header>
+  const cabecera = incrustado ? null : (
+    <>
+      <header className="encabezado">
+        <button
+          className="boton-secundario"
+          onClick={onCerrar}
+          style={{ height: 40, width: 'auto', marginTop: 0, padding: '0 16px' }}
+        >
+          ← Inicio
+        </button>
+      </header>
 
-        <h2 className="m-0">¿A quién le vendes?</h2>
-        <p className="t-tenue-13-m0">
-          Elige o crea el cliente antes de armar la nota, para poder sugerirte el último precio que
-          le diste a cada producto.
-        </p>
+      <h2 className="m-0">¿A quién le vendes?</h2>
+      <p className="t-tenue-13-m0">
+        Elige o crea el cliente antes de armar la nota, para poder sugerirte el último precio que
+        le diste a cada producto.
+      </p>
+    </>
+  );
+
+  const cuerpo = (
+    <div style={incrustado ? { display: 'grid', gap: '0.75rem' } : { width: '100%', maxWidth: 480, display: 'grid', gap: '0.75rem' }}>
+      {cabecera}
 
         {mensaje && <div className="banner-mensaje" onClick={() => setMensaje(null)}>{mensaje}</div>}
 
@@ -129,7 +136,9 @@ export function SeleccionarClienteVenta({ onSeleccionar, onCerrar }: Props) {
             </div>
           </div>
         )}
-      </div>
     </div>
   );
+
+  if (incrustado) return cuerpo;
+  return <div className="pantalla-centrada pantalla-arriba">{cuerpo}</div>;
 }

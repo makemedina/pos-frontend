@@ -33,6 +33,7 @@ import { Carrito, type ItemCarrito } from './Carrito';
 import logoMrCarnes from './logo-mrcarnes.png';
 import { ModalAgregarProducto } from './ModalAgregarProducto';
 import { Checkout } from './Checkout';
+import { VentaUnaPantalla } from './VentaUnaPantalla';
 import { cobrarVenta, type DatosCobro } from './cobrarVenta';
 import { SeleccionarClienteVenta } from './SeleccionarClienteVenta';
 import { CotizacionModal } from './CotizacionModal';
@@ -98,6 +99,7 @@ type Pantalla =
   | 'inicio'
   | 'ventas'
   | 'seleccionarClienteVenta'
+  | 'ventaUnaPantalla'
   | 'catalogo'
   | 'cotizacionesPendientes'
   | 'pedidos'
@@ -184,6 +186,7 @@ const ICONO_TEMA: Record<PreferenciaTema, NombreIcono> = { claro: 'sol', oscuro:
 // Sidebar.tsx) cuando se esta en una pantalla "hija" de esa seccion.
 const SECCION_DE_PANTALLA: Partial<Record<Pantalla, Pantalla>> = {
   catalogo: 'inicio',
+  ventaUnaPantalla: 'inicio',
   cartera: 'clientesMenu',
   carteraVencida: 'clientesMenu',
   notasAntiguas: 'clientesMenu',
@@ -236,6 +239,8 @@ function puedeVer(pantalla: Pantalla, usuario: UsuarioSesion): boolean {
     case 'historialCompras':
     case 'tablaPrecios':
       return !!usuario.permisos?.puedeVerCostos;
+    case 'ventaUnaPantalla':
+      return true; // mismo permiso que el catálogo de venta: cualquiera puede vender
     case 'ventasOffline':
       return true; // cualquiera puede ver y reintentar sus ventas guardadas sin conexion
     case 'usuarios':
@@ -586,6 +591,10 @@ export default function App() {
     setCarrito((prev) => [...prev, item]);
   }
 
+  function actualizarRenglonCarrito(index: number, item: ItemCarrito) {
+    setCarrito((prev) => prev.map((x, i) => (i === index ? item : x)));
+  }
+
   function eliminarDelCarrito(index: number) {
     setCarrito((prev) => prev.filter((_, i) => i !== index));
   }
@@ -649,7 +658,7 @@ export default function App() {
   // (SeleccionarClienteVenta), y solo despues se arma el carrito -- para
   // poder sugerir el ultimo precio que se le dio a ESE cliente en cada
   // producto.
-  function iniciarNuevaVenta() {
+  function limpiarVentaEnCurso() {
     setCarrito([]);
     setClienteVenta(null);
     setUltimosPrecios({});
@@ -657,12 +666,29 @@ export default function App() {
     setPedidoActivoId(null);
     setPedidoActivoFolio(null);
     setMensajeCotizacion(null);
+  }
+
+  function iniciarNuevaVenta() {
+    limpiarVentaEnCurso();
     abrirPantalla('seleccionarClienteVenta');
   }
 
-  async function seleccionarClienteParaVenta(cliente: Cliente) {
+  // Botón "Crear venta" de Inicio: todo en una sola pantalla (la forma por
+  // pasos sigue disponible desde el menú lateral).
+  function iniciarVentaUnaPantalla() {
+    limpiarVentaEnCurso();
+    setErrorVenta(null);
+    abrirPantalla('ventaUnaPantalla');
+  }
+
+  // Guarda el cliente y sus últimos precios sin cambiar de pantalla.
+  async function guardarClienteVenta(cliente: Cliente) {
     setClienteVenta(cliente);
     setUltimosPrecios(await obtenerUltimosPreciosCliente(cliente.id));
+  }
+
+  async function seleccionarClienteParaVenta(cliente: Cliente) {
+    await guardarClienteVenta(cliente);
     abrirPantalla('catalogo');
   }
 
@@ -821,6 +847,11 @@ export default function App() {
       }
       setCarrito([]);
       setMostrarCheckout(false);
+      if (pantallaActiva === 'ventaUnaPantalla') {
+        // La pantalla queda lista para la siguiente venta.
+        setClienteVenta(null);
+        setUltimosPrecios({});
+      }
       cargarCatalogo();
     } finally {
       setGuardandoVenta(false);
@@ -840,7 +871,7 @@ export default function App() {
     // El inventario puede haber cambiado en cualquier pantalla (compra,
     // ajuste, venta). Refrescamos el catalogo cada vez que se navega,
     // para no depender de que cada pantalla se acuerde de hacerlo.
-    if (pantalla === 'catalogo' || pantalla === 'inicio' || pantalla === 'pedidos') {
+    if (pantalla === 'catalogo' || pantalla === 'ventaUnaPantalla' || pantalla === 'inicio' || pantalla === 'pedidos') {
       cargarCatalogo();
     }
     if (pantalla === 'inicio') {
@@ -1211,6 +1242,40 @@ export default function App() {
       );
     }
 
+    if (pantallaActiva === 'ventaUnaPantalla') {
+      return (
+        <VentaUnaPantalla
+          catalogo={catalogo}
+          cargandoCatalogo={cargando}
+          cliente={clienteVenta}
+          ultimosPrecios={ultimosPrecios}
+          carrito={carrito}
+          mensaje={mensaje}
+          onCerrarMensaje={() => setMensaje(null)}
+          onSeleccionarCliente={guardarClienteVenta}
+          onCambiarCliente={() => {
+            // El carrito se conserva; solo se vuelve a elegir cliente.
+            setClienteVenta(null);
+            setUltimosPrecios({});
+            setErrorVenta(null);
+          }}
+          onAgregar={agregarAlCarrito}
+          onCambiarRenglon={actualizarRenglonCarrito}
+          onQuitar={eliminarDelCarrito}
+          onVolver={volverAlInicio}
+          cobro={{
+            onConfirmar: confirmarVenta,
+            guardandoVenta,
+            onEnviarCotizacion: enviarCotizacion,
+            enviandoCotizacion,
+            cotizacionEnviada: cotizacionActivaId !== null,
+            mensajeCotizacion,
+            errorServidor: errorVenta,
+          }}
+        />
+      );
+    }
+
     if (pantallaActiva === 'cotizacionesPendientes') {
       return (
         <CotizacionesPendientes
@@ -1305,7 +1370,7 @@ export default function App() {
           notas: puedeVer('notasAntiguas', usuario),
           verInventario: puedeVer('productos', usuario),
         }}
-        onNuevaVenta={iniciarNuevaVenta}
+        onNuevaVenta={iniciarVentaUnaPantalla}
         onNuevoPedido={() => {
           setAbrirPedidoNuevo(true);
           abrirPantalla('pedidos');

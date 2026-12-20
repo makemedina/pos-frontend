@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { formatoMoneda, formatoKg, formatoFecha, redondearKg } from './formato';
-import { revisarPrecioBajoCosto, type VarianteCatalogo } from './api';
+import type { VarianteCatalogo } from './api';
+import { useBajoCosto } from './bajoCosto';
 import type { ItemCarrito } from './Carrito';
 
 interface Props {
@@ -16,30 +17,8 @@ export function ModalAgregarProducto({ variante, cantidadYaEnCarrito, ultimoPrec
   const [cantidad, setCantidad] = useState(Math.min(1, disponibleReal || 1));
   const [precio, setPrecio] = useState(ultimoPrecio?.precioUnitario ?? variante.precioVenta);
 
-  // Quien no puede ver costos no recibe el costo: se le pregunta al
-  // servidor si el precio necesita autorizacion (contesta solo si/no).
-  const costoVisible = variante.costoLoteMasViejo !== undefined;
-  const [bajoCostoServidor, setBajoCostoServidor] = useState<boolean | undefined>(undefined);
-
-  useEffect(() => {
-    if (costoVisible) return;
-    setBajoCostoServidor(undefined);
-    if (!(cantidad > 0) || !Number.isFinite(precio)) return;
-    let vigente = true;
-    const espera = setTimeout(() => {
-      revisarPrecioBajoCosto(variante.id, cantidad, precio)
-        .then((r) => vigente && setBajoCostoServidor(r))
-        .catch(() => {}); // sin internet: el servidor lo revisa al subir la venta
-    }, 400);
-    return () => {
-      vigente = false;
-      clearTimeout(espera);
-    };
-  }, [costoVisible, variante.id, cantidad, precio]);
-
-  const bajoCosto = costoVisible
-    ? variante.costoLoteMasViejo != null && precio < variante.costoLoteMasViejo
-    : !!bajoCostoServidor;
+  // Aviso de precio bajo costo (compartido con la venta en una sola pantalla).
+  const { costoVisible, bajoCosto, bajoCostoParaRenglon } = useBajoCosto(variante, cantidad, precio);
   const excedeStock = redondearKg(cantidad) > disponibleReal;
   const subtotal = redondearKg(cantidad) * precio;
 
@@ -52,10 +31,7 @@ export function ModalAgregarProducto({ variante, cantidadYaEnCarrito, ultimoPrec
 
   async function agregar() {
     if (redondearKg(cantidad) <= 0 || excedeStock || disponibleReal <= 0) return;
-    let bajoCostoRenglon = bajoCostoServidor;
-    if (!costoVisible && bajoCostoRenglon === undefined) {
-      bajoCostoRenglon = await revisarPrecioBajoCosto(variante.id, redondearKg(cantidad), precio).catch(() => undefined);
-    }
+    const bajoCostoRenglon = await bajoCostoParaRenglon();
     onAgregar({
       varianteId: variante.id,
       producto: variante.producto,

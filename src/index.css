@@ -2176,3 +2176,56 @@ button.dash-detalle-fila:hover { background: var(--ios-secondary-system-backgrou
   font-size: 12px;
   opacity: 0.8;
 }
+
+/* Crear venta en una sola pantalla */
+.venta1-pantalla { display: grid; gap: 10px; width: 100%; max-width: 1100px; margin: 0 auto; padding-bottom: 24px; }
+.venta1-pantalla .boton-primario, .venta1-pantalla .boton-secundario { margin-top: 0; }
+.venta1-btn-chico { height: 40px; width: auto; margin-top: 0; padding: 0 16px; }
+.venta1-contenedor { container-type: inline-size; container-name: venta1; }
+.venta1-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
+.venta1-col { display: grid; gap: 12px; min-width: 0; container-type: inline-size; container-name: venta1-col; }
+.venta1-bloque { background: var(--superficie); border: 1px solid var(--borde-suave); border-radius: 16px; padding: 12px 14px; display: grid; gap: 10px; min-width: 0; }
+.venta1-etiqueta { margin: 0; font-size: 13px; font-weight: 600; color: var(--ios-secondary-label); }
+.venta1-mini { display: block; font-size: 11px; color: var(--ios-secondary-label); margin-bottom: 2px; }
+.venta1-mini-vacio { visibility: hidden; }
+.venta1-captura { display: grid; gap: 8px; }
+.venta1-fila { display: grid; gap: 8px; align-items: start; grid-template-columns: minmax(0, 2.4fr) 84px 130px 100px 84px; }
+.venta1-fila input { width: 100%; min-width: 0; }
+.venta1-fila .campo-precio input { width: 100%; }
+.venta1-fila-captura .venta1-btn-agregar { height: 40px; min-height: 40px; padding: 0 10px; }
+.venta1-subtotal-valor { display: block; line-height: 40px; font-size: 15px; white-space: nowrap; }
+.venta1-combo { position: relative; }
+.venta1-opciones { position: absolute; z-index: 20; left: 0; right: 0; top: 100%; margin-top: 4px; min-width: 260px; max-height: 280px; overflow-y: auto; background: var(--superficie); border: 1px solid var(--borde-medio); border-radius: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18); }
+.venta1-opcion { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 12px; font-size: 14px; cursor: pointer; }
+.venta1-opcion.activa { background: var(--ios-gray-fill); }
+.venta1-opcion.sin-clic { cursor: default; color: var(--ios-secondary-label); }
+.venta1-existencia { font-size: 12px; white-space: nowrap; color: var(--ios-secondary-label); }
+.venta1-existencia.sin { color: var(--peligro); font-weight: 600; }
+.venta1-nota { margin: 0; font-size: 12px; color: var(--ios-secondary-label); }
+.venta1-renglones { display: grid; gap: 8px; }
+.venta1-renglon { display: grid; gap: 8px; align-items: center; grid-template-columns: minmax(0, 2.4fr) 84px 130px 100px 32px; background: var(--ios-gray-fill); border: 1px solid var(--borde-suave); border-radius: 12px; padding: 8px 12px; }
+.venta1-renglon.invalido { border-color: var(--peligro); background: var(--peligro-fondo); }
+.venta1-renglon input { width: 100%; min-width: 0; }
+.venta1-renglon-subtotal { text-align: right; white-space: nowrap; font-size: 14px; }
+.venta1-renglon-aviso { grid-column: 1 / -1; font-size: 12px; font-weight: 600; color: var(--peligro); }
+.venta1-total { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; padding: 0 4px; }
+.venta1-cobro { min-width: 0; }
+.venta1-cobro .boton-primario { margin-top: 12px; }
+@container venta1 (min-width: 900px) {
+  .venta1-grid { grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr); }
+}
+@container venta1-col (max-width: 560px) {
+  .venta1-fila { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .venta1-fila .v1-producto { grid-column: 1 / -1; }
+  .venta1-fila .v1-kilos { grid-column: span 2; }
+  .venta1-fila .v1-precio { grid-column: span 2; }
+  .venta1-fila .v1-subtotal { grid-column: span 2; }
+  .venta1-fila .v1-agregar { grid-column: 1 / -1; }
+  .venta1-fila .v1-agregar .venta1-mini { display: none; }
+  .venta1-renglon { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 32px; }
+  .venta1-renglon-nombre { grid-column: 1 / -1; }
+  .venta1-renglon-kilos { grid-column: 1; }
+  .venta1-renglon-precio { grid-column: 2; }
+  .venta1-renglon-subtotal { grid-column: 1 / 3; text-align: left; }
+  .venta1-renglon .boton-quitar { grid-column: 3; grid-row: 2 / 4; }
+}
