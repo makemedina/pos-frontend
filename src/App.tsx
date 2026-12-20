@@ -10,7 +10,7 @@ import {
   crearCotizacion,
   obtenerCotizacionesPendientes,
   obtenerResumenCartera,
-  obtenerInventarioCritico,
+  obtenerAntiguedadStock,
   obtenerNotasAntiguas,
   obtenerLlamadasDeHoy,
   obtenerProspectosDeHoy,
@@ -616,7 +616,8 @@ export default function App() {
         .then((c) => { guardarPrevia('cartera', c); guardarPrevia('carteraError', false); })
         .catch(() => guardarPrevia('carteraError', true));
     }
-    obtenerInventarioCritico()
+    if (puedeVer('antiguedadStock', usuario))
+      obtenerAntiguedadStock()
       .then((c) => { guardarPrevia('criticos', c); guardarPrevia('criticosError', false); })
       .catch(() => guardarPrevia('criticosError', true));
   }
@@ -1368,7 +1369,7 @@ export default function App() {
           gastos: puedeVer('gastos', usuario),
           cartera: puedeVer('cartera', usuario),
           notas: puedeVer('notasAntiguas', usuario),
-          verInventario: puedeVer('productos', usuario),
+          antiguedadStock: puedeVer('antiguedadStock', usuario),
         }}
         onNuevaVenta={iniciarVentaUnaPantalla}
         onNuevoPedido={() => {
@@ -1385,7 +1386,7 @@ export default function App() {
         llamadasPendientesHoyCount={llamadasPendientesHoyCount}
         onVerNotasAntiguas={() => abrirPantalla('notasAntiguas')}
         notasAntiguasCount={notasAntiguasCount}
-        onVerInventarioCritico={() => abrirPantalla('productos')}
+        onVerAntiguedadStock={() => abrirPantalla('antiguedadStock')}
         mensajeGlobal={mensaje}
         onCerrarMensajeGlobal={() => setMensaje(null)}
       />

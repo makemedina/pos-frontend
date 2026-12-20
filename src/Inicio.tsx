@@ -1,12 +1,12 @@
 import { Icono, type NombreIcono } from './iconos';
-import { formatoMoneda, formatoKg, formatearDia } from './formato';
+import { formatoMoneda, formatoKg, formatearDia, formatoFecha } from './formato';
 import type {
   LlamadaHoy,
   ProspectoResumen,
   NotaAntigua,
   Pendiente,
   ClienteCartera,
-  InventarioCritico,
+  LoteAntiguo,
 } from './api';
 import type { VentaPendiente } from './offline';
 import { hoyISO, partesEnZona } from './zonaHoraria';
@@ -22,7 +22,7 @@ export interface PreviasInicio {
   pendientes: Pendiente[];
   cartera: ClienteCartera[] | null;
   carteraError: boolean;
-  criticos: InventarioCritico[] | null;
+  criticos: LoteAntiguo[] | null;
   criticosError: boolean;
 }
 
@@ -71,7 +71,7 @@ export interface PermisosInicio {
   gastos: boolean;
   cartera: boolean;
   notas: boolean;
-  verInventario: boolean;
+  antiguedadStock: boolean;
 }
 
 interface Props {
@@ -90,7 +90,7 @@ interface Props {
   llamadasPendientesHoyCount: number;
   onVerNotasAntiguas: () => void;
   notasAntiguasCount: number;
-  onVerInventarioCritico: () => void;
+  onVerAntiguedadStock: () => void;
   mensajeGlobal: string | null;
   onCerrarMensajeGlobal: () => void;
 }
@@ -178,21 +178,23 @@ export function Inicio(props: Props) {
       })),
     });
 
-  fichas.push({
-    clave: 'critico', icono: 'inventario', titulo: 'Inventario crítico', total: (p.criticos ?? []).length, color: '#b91c1c',
-    vacio: 'Inventario al día',
-    cargando: p.criticos === null && !p.criticosError,
-    error: p.criticosError,
-    onAbrir: props.puede.verInventario ? props.onVerInventarioCritico : undefined,
-    filas: [...(p.criticos ?? [])].sort((a, b) => Number(b.agotado) - Number(a.agotado)).map((c) => ({
-      clave: c.varianteId,
-      principal: `${c.producto} · ${c.marca}`,
-      secundario: c.motivo === 'agotado_con_ventas' || c.agotado
-        ? 'Agotado (se vendió en los últimos 30 días)'
-        : `Mínimo ${formatoKg(c.stockMinimo)} kg`,
-      derecha: `${formatoKg(c.stockDisponible)} kg`,
-    })),
-  });
+  // Lotes con más de 15 días en stock (solo quien puede ver costos/antigüedad).
+  if (props.puede.antiguedadStock) {
+    const viejos = (p.criticos ?? []).filter((l) => l.critico);
+    fichas.push({
+      clave: 'critico', icono: 'inventario', titulo: 'Inventario crítico', total: viejos.length, color: '#b91c1c',
+      vacio: 'Sin lotes con más de 15 días',
+      cargando: p.criticos === null && !p.criticosError,
+      error: p.criticosError,
+      onAbrir: props.onVerAntiguedadStock,
+      filas: [...viejos].sort((a, b) => b.diasEnStock - a.diasEnStock).map((l) => ({
+        clave: l.id,
+        principal: `${l.producto} · ${l.marca}`,
+        secundario: `${l.proveedor} · entró el ${formatoFecha(l.fechaIngreso)}`,
+        derecha: `${l.diasEnStock} días · ${formatoKg(l.cantidadDisponible)} kg`,
+      })),
+    });
+  }
 
   const botones: { clave: string; icono: NombreIcono; titulo: string; onClick: () => void; principal?: boolean }[] = [
     { clave: 'venta', icono: 'ventas', titulo: 'Crear venta', onClick: props.onNuevaVenta, principal: true },
