@@ -2,6 +2,8 @@ import { coincideBusqueda } from './busqueda';
 import { useEffect, useState } from 'react';
 import { Icono, type NombreIcono } from './iconos';
 import { Sidebar, BotonMenuSidebar } from './Sidebar';
+import { FaceIdModal } from './FaceIdModal';
+import { etiquetaBiometria, puedeUsarFaceId } from './faceId';
 import { guardarPreferenciaTema, leerPreferenciaTema, type PreferenciaTema } from './tema';
 import {
   obtenerCatalogo,
@@ -438,6 +440,14 @@ export default function App() {
   // api.ts borra el token y avisa aqui: se regresa al login con un aviso.
   // Las ventas guardadas sin internet se quedan en el celular.
   const [avisoLogin, setAvisoLogin] = useState<string | null>(null);
+  // Face ID se ofrece solo al abrir la app o al expirar la sesion; despues de
+  // "Salir" no, porque quien sale volveria a ver Face ID de inmediato.
+  const [faceIdAlAbrir, setFaceIdAlAbrir] = useState(true);
+  const [faceIdDisponible, setFaceIdDisponible] = useState(false);
+  const [faceIdAbierto, setFaceIdAbierto] = useState(false);
+  useEffect(() => {
+    puedeUsarFaceId().then(setFaceIdDisponible);
+  }, []);
   useEffect(() => {
     alExpirarLaSesion(() => {
       setUsuario(null);
@@ -448,6 +458,8 @@ export default function App() {
       setPedidoActivoFolio(null);
       setPantallaActiva('inicio');
       setAvisoLogin(MENSAJE_SESION_EXPIRADA);
+      setFaceIdAlAbrir(true);
+      setFaceIdAbierto(false);
     });
     // Una llamada que no llega al servidor prende el aviso de arriba,
     // aunque el celular crea que tiene internet (señal débil).
@@ -900,6 +912,8 @@ export default function App() {
 
   async function handleLogout() {
     await logout();
+    setFaceIdAlAbrir(false);
+    setFaceIdAbierto(false);
     setUsuario(null);
     setCarrito([]);
     setCatalogo([]);
@@ -919,6 +933,7 @@ export default function App() {
     return (
       <Login
         aviso={avisoLogin}
+        abrirFaceIdSolo={faceIdAlAbrir}
         onLogin={(u) => {
           setAvisoLogin(null);
           setUsuario(u);
@@ -1435,6 +1450,9 @@ export default function App() {
         acciones={[
           { id: 'nueva-venta', etiqueta: 'Nueva venta', icono: 'ventas', onClick: iniciarNuevaVenta, destacada: true },
           { id: 'tema', etiqueta: ETIQUETA_TEMA[prefTema], icono: ICONO_TEMA[prefTema], onClick: cambiarTema },
+          ...(faceIdDisponible
+            ? [{ id: 'faceid', etiqueta: etiquetaBiometria(), icono: 'faceid' as const, onClick: () => { setFaceIdAbierto(true); setMenuAbierto(false); } }]
+            : []),
           { id: 'salir', etiqueta: 'Salir', icono: 'salir', onClick: handleLogout },
         ]}
         onBuscar={setBusquedaMenu}
@@ -1444,6 +1462,8 @@ export default function App() {
         movilAbierto={menuAbierto}
         onCambiarMovilAbierto={setMenuAbierto}
       />
+
+      {faceIdAbierto && <FaceIdModal onCerrar={() => setFaceIdAbierto(false)} />}
 
       <div className={`app${pantallaActiva === 'catalogo' && carrito.length > 0 ? ' con-carrito' : ''}`}>
       <div

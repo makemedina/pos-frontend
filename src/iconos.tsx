@@ -51,6 +51,7 @@ export type NombreIcono =
   | 'chevron-abajo'
   | 'corona'
   | 'mas-opciones'
+  | 'faceid'
   | 'salir';
 
 const TRAZOS: Record<NombreIcono, ReactNode> = {
@@ -346,6 +347,19 @@ const TRAZOS: Record<NombreIcono, ReactNode> = {
       <circle cx="5" cy="12" r="1" />
       <circle cx="12" cy="12" r="1" />
       <circle cx="19" cy="12" r="1" />
+    </>
+  ),
+  // Marco de esquinas con rostro (ojos, nariz y sonrisa)
+  faceid: (
+    <>
+      <path d="M7 3H5a2 2 0 0 0-2 2v2" />
+      <path d="M17 3h2a2 2 0 0 1 2 2v2" />
+      <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
+      <path d="M17 21h2a2 2 0 0 0 2-2v-2" />
+      <path d="M9 9.5v1" />
+      <path d="M15 9.5v1" />
+      <path d="M12 9.5v3.5h-1" />
+      <path d="M9 16c1.7 1.3 4.3 1.3 6 0" />
     </>
   ),
   salir: (

@@ -80,7 +80,13 @@ export async function fetchServidor(url: RequestInfo | URL, init?: RequestInit):
     throw error;
   }
   avisarConexion?.(true);
-  const esLogin = String(url).endsWith('/auth/login');
+  // Las rutas publicas de entrada (PIN y Face ID) contestan 401 cuando los
+  // datos no sirven: eso es un intento fallido, no una sesion vencida.
+  const rutaEntrada = String(url);
+  const esLogin =
+    rutaEntrada.endsWith('/auth/login') ||
+    rutaEntrada.endsWith('/auth/faceid/entrar') ||
+    rutaEntrada.endsWith('/auth/faceid/entrar/opciones');
   if (res.status === 401 && tokenActual && !esLogin) {
     limpiarToken();
     avisarSesionExpirada?.();
@@ -138,6 +144,73 @@ export async function login(telefono: string, pin: string): Promise<{ token: str
   // Zona horaria de la sucursal: toda la app muestra y calcula fechas con ella.
   establecerZonaHoraria(data.zonaHoraria);
   return data;
+}
+
+// ---------- FACE ID (PASSKEYS) ----------
+// El servidor da las "opciones" de WebAuthn y el celular las firma con el
+// rostro o la huella. Las pantallas no llaman esto directo: usan faceId.ts.
+// "opciones" y "respuesta" son JSON de WebAuthn que solo entiende la libreria.
+
+export interface DispositivoFaceId {
+  id: string;
+  dispositivo: string;
+  creadaEn: string;
+  ultimoUsoEn: string | null;
+}
+
+/** Pide el reto para entrar con Face ID (publica: aun no hay sesion). */
+export async function faceIdOpcionesEntrar(): Promise<any> {
+  const res = await fetch(`${API_URL}/auth/faceid/entrar/opciones`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({}),
+  });
+  return manejarRespuesta(res);
+}
+
+/** Termina la entrada con Face ID: misma respuesta y mismo manejo de sesion que login. */
+export async function faceIdEntrar(respuesta: unknown): Promise<{ token: string; usuario: UsuarioSesion; zonaHoraria?: string }> {
+  const res = await fetch(`${API_URL}/auth/faceid/entrar`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ respuesta }),
+  });
+  const data = await manejarRespuesta(res);
+  guardarToken(data.token);
+  establecerZonaHoraria(data.zonaHoraria);
+  return data;
+}
+
+export async function listarFaceId(): Promise<DispositivoFaceId[]> {
+  const res = await fetch(`${API_URL}/auth/faceid`, { headers: headerAuth() });
+  return manejarRespuesta(res);
+}
+
+/** Pide el reto para activar Face ID; el PIN confirma que es el dueño quien lo activa. */
+export async function faceIdOpcionesActivar(pin: string): Promise<any> {
+  const res = await fetch(`${API_URL}/auth/faceid/activar/opciones`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headerAuth() },
+    body: JSON.stringify({ pin }),
+  });
+  return manejarRespuesta(res);
+}
+
+export async function faceIdActivar(respuesta: unknown, dispositivo: string): Promise<DispositivoFaceId> {
+  const res = await fetch(`${API_URL}/auth/faceid/activar`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headerAuth() },
+    body: JSON.stringify({ respuesta, dispositivo }),
+  });
+  return manejarRespuesta(res);
+}
+
+export async function quitarFaceId(id: string): Promise<void> {
+  const res = await fetch(`${API_URL}/auth/faceid/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: headerAuth(),
+  });
+  if (!res.ok) await manejarRespuesta(res); // el 204 no trae cuerpo
 }
 
 export async function logout() {
