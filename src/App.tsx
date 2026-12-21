@@ -1367,6 +1367,8 @@ export default function App() {
           pedidos: puedeVer('pedidos', usuario),
           compra: puedeVer('compra', usuario),
           gastos: puedeVer('gastos', usuario),
+          corte: puedeVer('corte', usuario),
+          inventario: puedeVer('productos', usuario),
           cartera: puedeVer('cartera', usuario),
           notas: puedeVer('notasAntiguas', usuario),
           antiguedadStock: puedeVer('antiguedadStock', usuario),
@@ -1378,6 +1380,8 @@ export default function App() {
         }}
         onAgregarCompra={() => abrirPantalla('compra')}
         onAgregarGasto={() => abrirPantalla('gastos')}
+        onCorteCaja={() => abrirPantalla('corte')}
+        onVerInventario={() => abrirPantalla('productos')}
         onVerCartera={() => abrirPantalla('cartera')}
         onVerPendientes={() => verPendientes('inicio')}
         onVerSinSincronizar={() => abrirPantalla('ventasOffline')}

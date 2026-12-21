@@ -60,7 +60,7 @@ interface Ficha {
 
 const FILAS_POR_FICHA = 3;
 
-// Pantalla principal (landing) del POS: saludo, cinco botones de accion y
+// Pantalla principal (landing) del POS: saludo, botones de accion y
 // cinco fichas de seguimiento. A proposito NO muestra el historial de
 // ventas -- ese vive en su propia pantalla ("Ventas").
 
@@ -69,6 +69,8 @@ export interface PermisosInicio {
   pedidos: boolean;
   compra: boolean;
   gastos: boolean;
+  corte: boolean;
+  inventario: boolean;
   cartera: boolean;
   notas: boolean;
   antiguedadStock: boolean;
@@ -82,6 +84,8 @@ interface Props {
   onNuevoPedido: () => void;
   onAgregarCompra: () => void;
   onAgregarGasto: () => void;
+  onCorteCaja: () => void;
+  onVerInventario: () => void;
   onVerCartera: () => void;
   onVerPendientes: () => void;
   onVerSinSincronizar: () => void;
@@ -202,6 +206,8 @@ export function Inicio(props: Props) {
     ...(props.puede.compra ? [{ clave: 'compra', icono: 'bolsa' as NombreIcono, titulo: 'Agregar compra', onClick: props.onAgregarCompra }] : []),
     ...(props.puede.gastos ? [{ clave: 'gasto', icono: 'recibo' as NombreIcono, titulo: 'Agregar gasto', onClick: props.onAgregarGasto }] : []),
     ...(props.puede.cartera ? [{ clave: 'cartera', icono: 'cartera' as NombreIcono, titulo: 'Cartera', onClick: props.onVerCartera }] : []),
+    ...(props.puede.inventario ? [{ clave: 'inventario', icono: 'inventario' as NombreIcono, titulo: 'Inventario', onClick: props.onVerInventario }] : []),
+    ...(props.puede.corte ? [{ clave: 'corte', icono: 'calculadora' as NombreIcono, titulo: 'Corte de caja', onClick: props.onCorteCaja }] : []),
   ];
 
   return (

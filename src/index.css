@@ -1672,6 +1672,7 @@ textarea:focus {
 
 /* ---------- Pantalla de inicio (landing) ---------- */
 .inicio {
+  container: inicio / inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 18px;
@@ -2099,6 +2100,11 @@ button.dash-detalle-fila:hover { background: var(--ios-secondary-system-backgrou
   transition: transform 0.15s var(--spring);
 }
 
+/* En celular van de dos en dos: si el ultimo queda solo, ocupa el renglon. */
+.inicio-accion:last-child:nth-child(even) {
+  grid-column: 1 / -1;
+}
+
 .inicio-accion:active {
   transform: scale(0.97);
 }
@@ -2130,11 +2136,17 @@ button.dash-detalle-fila:hover { background: var(--ios-secondary-system-backgrou
   font-size: 18px;
 }
 
-@media (min-width: 720px) {
+/* Una sola fila, sin importar cuantos botones permita el usuario. Depende del
+   ancho del contenido, no de la ventana: en tableta el contenido es angosto y
+   junto a la barra lateral tambien; ahi se queda de dos en dos. */
+@container inicio (min-width: 680px) {
   .inicio-acciones {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
   }
-  .inicio-accion-principal {
+  .inicio-accion-principal,
+  .inicio-accion:last-child:nth-child(even) {
     grid-column: auto;
   }
   .inicio-accion-principal .inicio-accion-titulo {
