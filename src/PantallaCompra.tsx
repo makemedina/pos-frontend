@@ -120,7 +120,7 @@ export function PantallaCompra({ onCompletada, onCerrar }: Props) {
   }
 
   return (
-    <div className="modal-fondo" onClick={onCerrar}>
+    <div className="modal-fondo modal-fondo-fijo" onClick={onCerrar}>
       <div className="modal-contenido modal-deslizable" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <p className="titulo">Nueva compra</p>

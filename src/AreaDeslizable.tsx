@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useFijarFondo } from './fijarFondo';
 
 const ALTO_MINIMO = 40;
 
@@ -7,9 +8,11 @@ const ALTO_MINIMO = 40;
  * visible a la derecha, que se puede arrastrar. Es propia y no la nativa
  * porque en iPhone la nativa se esconde sola y no se puede estilizar.
  * Si todo cabe, la barra no aparece. El contenedor debe limitar la altura
- * (ver .modal-deslizable en index.css).
+ * (ver .modal-deslizable en index.css). Mientras este abierta, la pagina de
+ * atras queda fija.
  */
 export function AreaDeslizable({ children }: { children: ReactNode }) {
+  useFijarFondo();
   const areaRef = useRef<HTMLDivElement>(null);
   const contenidoRef = useRef<HTMLDivElement>(null);
   const carrilRef = useRef<HTMLDivElement>(null);

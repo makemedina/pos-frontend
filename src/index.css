@@ -2283,13 +2283,18 @@ button.dash-detalle-fila:hover { background: var(--ios-secondary-system-backgrou
 .faceid-datos strong { font-size: 15px; color: var(--ios-label); }
 .faceid-fila .boton-quitar { min-height: 44px; padding: 0 6px; color: var(--peligro); }
 
+/* Sube la ventana lo que tapa el teclado (ver fijarFondo.ts). */
+@media (max-width: 899px) {
+  .modal-fondo.modal-fondo-fijo { padding-bottom: var(--alto-tapado, 0px); }
+}
+
 /* Ventana con encabezado fijo y contenido que se desliza (AreaDeslizable).
    Va al final para ganarle a .modal-contenido de la vista de computadora. */
 .modal-contenido.modal-deslizable {
   display: flex;
   flex-direction: column;
   max-height: calc(100vh - 48px);
-  max-height: calc(100dvh - 48px);
+  max-height: calc(var(--alto-visible, 100dvh) - 48px);
   overflow: hidden;
   padding-bottom: 0;
 }

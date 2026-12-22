@@ -151,7 +151,7 @@ export function ProductoCompraFormulario({ onAgregar, onCerrar }: Props) {
   return (
     // stopPropagation: este modal vive dentro del de la compra; sin esto,
     // tocar afuera cerraba tambien la compra y se perdia todo.
-    <div className="modal-fondo" onClick={(e) => { e.stopPropagation(); onCerrar(); }} style={{ zIndex: 20 }}>
+    <div className="modal-fondo modal-fondo-fijo" onClick={(e) => { e.stopPropagation(); onCerrar(); }} style={{ zIndex: 20 }}>
       <form className="modal-contenido modal-deslizable" onClick={(e) => e.stopPropagation()} onSubmit={agregar} onChange={() => setMensaje(null)} noValidate>
         <div className="modal-header">
           <p className="titulo">Agregar producto</p>
