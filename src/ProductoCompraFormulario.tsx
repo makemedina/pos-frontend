@@ -7,6 +7,7 @@ import {
   type Producto,
   type VarianteExistente,
 } from './api';
+import { AreaDeslizable } from './AreaDeslizable';
 import { buscarPorNombre, faltaEnProductoCompra } from './productoCompra';
 
 export interface ItemCompraLocal {
@@ -151,12 +152,13 @@ export function ProductoCompraFormulario({ onAgregar, onCerrar }: Props) {
     // stopPropagation: este modal vive dentro del de la compra; sin esto,
     // tocar afuera cerraba tambien la compra y se perdia todo.
     <div className="modal-fondo" onClick={(e) => { e.stopPropagation(); onCerrar(); }} style={{ zIndex: 20 }}>
-      <form className="modal-contenido" onClick={(e) => e.stopPropagation()} onSubmit={agregar} onChange={() => setMensaje(null)} noValidate>
+      <form className="modal-contenido modal-deslizable" onClick={(e) => e.stopPropagation()} onSubmit={agregar} onChange={() => setMensaje(null)} noValidate>
         <div className="modal-header">
           <p className="titulo">Agregar producto</p>
           <button type="button" className="boton-cerrar" onClick={onCerrar} aria-label="Cerrar">X</button>
         </div>
 
+        <AreaDeslizable>
         <label className="etiqueta" htmlFor="compra-corte">Corte</label>
         {corte ? (
           <div className="cliente-chip">
@@ -257,6 +259,7 @@ export function ProductoCompraFormulario({ onAgregar, onCerrar }: Props) {
         <button type="submit" className="boton-primario" disabled={guardando || cargandoMarcas}>
           {guardando ? 'Agregando…' : 'Agregar a la compra'}
         </button>
+        </AreaDeslizable>
       </form>
     </div>
   );

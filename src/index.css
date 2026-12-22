@@ -2282,3 +2282,30 @@ button.dash-detalle-fila:hover { background: var(--ios-secondary-system-backgrou
 .faceid-datos { display: grid; gap: 2px; min-width: 0; font-size: 13px; color: var(--ios-secondary-label); }
 .faceid-datos strong { font-size: 15px; color: var(--ios-label); }
 .faceid-fila .boton-quitar { min-height: 44px; padding: 0 6px; color: var(--peligro); }
+
+/* Ventana con encabezado fijo y contenido que se desliza (AreaDeslizable).
+   Va al final para ganarle a .modal-contenido de la vista de computadora. */
+.modal-contenido.modal-deslizable {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 48px);
+  max-height: calc(100dvh - 48px);
+  overflow: hidden;
+  padding-bottom: 0;
+}
+.modal-deslizable > * { flex-shrink: 0; }
+.modal-deslizable > .area-deslizable { flex: 0 1 auto; }
+.area-deslizable { position: relative; display: flex; flex-direction: column; min-height: 0; margin: 0 -18px 0 -4px; }
+.area-deslizable-contenido {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding: 0 20px 28px 4px;
+}
+.area-deslizable-contenido::-webkit-scrollbar { display: none; }
+/* El carril es mas ancho que la barra para atinarle con el dedo. */
+.area-deslizable-carril { position: absolute; top: 0; bottom: 0; right: 0; width: 18px; touch-action: none; cursor: pointer; }
+.area-deslizable-carril::before { content: ''; position: absolute; top: 0; bottom: 0; right: 5px; width: 8px; border-radius: 4px; background: var(--ios-gray-fill); }
+.area-deslizable-barra { position: absolute; top: 0; right: 5px; width: 8px; border-radius: 4px; background: var(--texto-placeholder); }

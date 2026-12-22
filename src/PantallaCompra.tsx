@@ -7,6 +7,7 @@ import {
   registrarCompra,
   type Proveedor,
 } from './api';
+import { AreaDeslizable } from './AreaDeslizable';
 import { ProductoCompraFormulario, type ItemCompraLocal } from './ProductoCompraFormulario';
 
 interface Props {
@@ -120,7 +121,7 @@ export function PantallaCompra({ onCompletada, onCerrar }: Props) {
 
   return (
     <div className="modal-fondo" onClick={onCerrar}>
-      <div className="modal-contenido" onClick={(e) => e.stopPropagation()}>
+      <div className="modal-contenido modal-deslizable" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <p className="titulo">Nueva compra</p>
           <button className="boton-cerrar" onClick={onCerrar} aria-label="Cerrar">X</button>
@@ -128,6 +129,7 @@ export function PantallaCompra({ onCompletada, onCerrar }: Props) {
 
         {mensaje && <div className="banner-mensaje" onClick={() => setMensaje(null)}>{mensaje}</div>}
 
+        <AreaDeslizable>
         <label className="etiqueta">Proveedor</label>
         {proveedorSeleccionado ? (
           <div className="cliente-chip">
@@ -312,6 +314,7 @@ export function PantallaCompra({ onCompletada, onCerrar }: Props) {
         >
           {guardando ? 'Guardando...' : 'Registrar compra'}
         </button>
+        </AreaDeslizable>
       </div>
 
       {mostrarBuscadorProducto && (
