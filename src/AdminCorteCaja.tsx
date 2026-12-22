@@ -13,10 +13,10 @@ import {
   copiarImagen,
   MENSAJE_IMAGEN_COPIADA,
 } from './reciboExport';
-import { debeCompletarCorteDeAyer } from './corteAyer';
+import { cortePorCompletar } from './corteAyer';
 import { ReporteCorte, calcularEfectivoEsperado } from './ReporteCorte';
 import { ContadorEfectivo } from './ContadorBilletes';
-import { hoyISO, sumarDiasISO } from './zonaHoraria';
+import { diaISO, hoyISO, sumarDiasISO } from './zonaHoraria';
 
 interface Props {
   // Solo el administrador ve y captura bancos; el vendedor solo efectivo.
@@ -47,10 +47,10 @@ export function AdminCorteCaja({ esAdmin, onCerrar, onVerHistorial }: Props) {
   const [usarFechaPersonalizada, setUsarFechaPersonalizada] = useState(false);
   // Ayer en la zona de la sucursal (no UTC ni la del dispositivo).
   const [fechaPersonalizada, setFechaPersonalizada] = useState(() => sumarDiasISO(hoyISO(), -1));
-  // Corte de ayer con banco pendiente (solo admin): se ofrece completarlo primero.
-  const [corteAyerPendiente, setCorteAyerPendiente] = useState<{ id: string; etiqueta: string } | null>(null);
-  const [bancoAyer, setBancoAyer] = useState('');
-  const [guardandoBancoAyer, setGuardandoBancoAyer] = useState(false);
+  // Ultimo corte con banco pendiente, sea de ayer o de antes (solo admin): se ofrece completarlo primero.
+  const [corteAnteriorPendiente, setCorteAnteriorPendiente] = useState<{ id: string; etiqueta: string } | null>(null);
+  const [bancoAnterior, setBancoAnterior] = useState('');
+  const [guardandoBancoAnterior, setGuardandoBancoAnterior] = useState(false);
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [resumen, setResumen] = useState<ResumenCorteDia | null>(null);
   const [cargando, setCargando] = useState(true);
@@ -62,35 +62,29 @@ export function AdminCorteCaja({ esAdmin, onCerrar, onVerHistorial }: Props) {
     cargarResumen(true);
   }, []);
 
-  async function revisarCorteDeAyer(hoy: ResumenCorteDia) {
-    try {
-      // dia de ayer en la zona de la sucursal, igual que fechaPersonalizada
-      const fechaAyer = sumarDiasISO(hoyISO(), -1);
-      const resAyer = await obtenerCorteDelDia(fechaAyer);
-      const corteAyer = resAyer.corteExistente;
-      if (debeCompletarCorteDeAyer({ corteAyer, corteHoy: hoy.corteExistente })) {
-        const dia = nombreDia(fechaAyer);
-        const [, mm, dd] = fechaAyer.split('-');
-        setCorteAyerPendiente({ id: corteAyer!.id, etiqueta: `${dia} ${dd}/${mm}` });
-      }
-    } catch {
-      // si no se puede revisar, la pantalla funciona como siempre
-    }
+  function revisarCorteAnterior(hoy: ResumenCorteDia) {
+    const anterior = cortePorCompletar(hoy);
+    if (!anterior) return;
+    const fecha = diaISO(anterior.fecha);
+    const [, mm, dd] = fecha.split('-');
+    setCorteAnteriorPendiente({ id: anterior.id, etiqueta: `${nombreDia(fecha)} ${dd}/${mm}` });
   }
 
-  async function completarCorteDeAyer(e: React.FormEvent) {
+  async function completarCorteAnterior(e: React.FormEvent) {
     e.preventDefault();
-    if (!corteAyerPendiente || bancoAyer.trim() === '') return;
-    setGuardandoBancoAyer(true);
+    if (!corteAnteriorPendiente || bancoAnterior.trim() === '') return;
+    setGuardandoBancoAnterior(true);
     try {
-      await completarCorte(corteAyerPendiente.id, Number(bancoAyer));
-      setMensaje('Corte de ayer completado.');
-      setCorteAyerPendiente(null);
-      setBancoAyer('');
+      await completarCorte(corteAnteriorPendiente.id, Number(bancoAnterior));
+      setMensaje(`Corte del ${corteAnteriorPendiente.etiqueta} completado.`);
+      setCorteAnteriorPendiente(null);
+      setBancoAnterior('');
+      // La balanza de ese corte ya incluye el banco: se vuelve a comparar.
+      cargarResumen();
     } catch (err: any) {
-      setMensaje(err?.error || err?.message || 'No se pudo completar el corte de ayer.');
+      setMensaje(err?.error || err?.message || 'No se pudo completar el corte.');
     } finally {
-      setGuardandoBancoAyer(false);
+      setGuardandoBancoAnterior(false);
     }
   }
 
@@ -102,7 +96,7 @@ export function AdminCorteCaja({ esAdmin, onCerrar, onVerHistorial }: Props) {
     try {
       const data = await obtenerCorteDelDia();
       setResumen(data);
-      if (revisarAyer && esAdmin) await revisarCorteDeAyer(data);
+      if (revisarAyer && esAdmin) revisarCorteAnterior(data);
     } catch {
       setMensaje('No se pudo cargar el resumen del día');
     } finally {
@@ -418,23 +412,23 @@ export function AdminCorteCaja({ esAdmin, onCerrar, onVerHistorial }: Props) {
                   </div>
                 );
               })()
-            ) : corteAyerPendiente ? (
+            ) : corteAnteriorPendiente ? (
               <div data-html2canvas-ignore="true" className="aviso-alerta grid-gap-05">
-                <form onSubmit={completarCorteDeAyer} className="grid-gap-05">
+                <form onSubmit={completarCorteAnterior} className="grid-gap-05">
                   <span>
-                    El corte de ayer ({corteAyerPendiente.etiqueta}) quedó con el banco pendiente. Captura el saldo del banco para completarlo antes de hacer el corte de hoy.
+                    El corte del {corteAnteriorPendiente.etiqueta} quedó con el banco pendiente. Captura el saldo que había en el banco al cerrar ese día (no el de hoy) para completarlo antes de hacer el corte de hoy.
                   </span>
                   <input
-                    value={bancoAyer}
-                    onChange={(e) => setBancoAyer(e.target.value)}
+                    value={bancoAnterior}
+                    onChange={(e) => setBancoAnterior(e.target.value)}
                     type="number"
                     step="0.01"
                     placeholder="Saldo en banco"
                     required
                   />
-                  <button type="submit" disabled={guardandoBancoAyer}>{guardandoBancoAyer ? 'Guardando...' : 'Completar corte de ayer'}</button>
+                  <button type="submit" disabled={guardandoBancoAnterior}>{guardandoBancoAnterior ? 'Guardando...' : 'Completar ese corte'}</button>
                 </form>
-                <button type="button" className="boton-secundario" onClick={() => setCorteAyerPendiente(null)}>
+                <button type="button" className="boton-secundario" onClick={() => setCorteAnteriorPendiente(null)}>
                   Hacer el corte de hoy de todos modos
                 </button>
               </div>

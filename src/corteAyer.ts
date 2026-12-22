@@ -1,16 +1,16 @@
-// Decide si la pantalla de corte debe ofrecer primero completar el corte de
-// ayer (guardado sin banco) en vez de abrir un corte nuevo de hoy.
-export interface CorteAyerMinimo {
+// Decide si la pantalla de corte debe ofrecer primero completar el ultimo
+// corte (guardado sin banco) en vez de abrir uno nuevo de hoy. Es el ultimo
+// corte, no el de ayer: si se saltaron dias tambien tiene que avisar.
+export interface CorteAnteriorMinimo {
   id: string;
-  saldoBancoContado?: number | null;
+  fecha: string;
+  bancoPendiente: boolean;
 }
 
-export function debeCompletarCorteDeAyer(datos: {
-  corteAyer: CorteAyerMinimo | null | undefined;
-  corteHoy: unknown | null | undefined;
-}): boolean {
-  const { corteAyer, corteHoy } = datos;
-  if (!corteAyer) return false;
-  if (corteHoy) return false;
-  return corteAyer.saldoBancoContado == null;
+export function cortePorCompletar(datos: {
+  corteAnterior?: CorteAnteriorMinimo | null;
+  corteExistente: unknown | null | undefined;
+}): CorteAnteriorMinimo | null {
+  if (datos.corteExistente) return null;
+  return datos.corteAnterior?.bancoPendiente ? datos.corteAnterior : null;
 }

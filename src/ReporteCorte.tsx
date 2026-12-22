@@ -272,7 +272,11 @@ export function ReporteCorte({ resumen, elementId, efectivoContadoEnVivo, saldoB
     ? null
     : yaGuardado && bancoUsado === null
       ? { texto: 'Pendiente (falta capturar el banco)', color: 'var(--ios-secondary-label)' }
-      : describirDiferencia(diferenciaBalanza);
+      // El corte anterior no tiene banco: su balanza lo cuenta en 0 y
+      // compararla daria un sobrante falso.
+      : resumen.corteAnterior?.bancoPendiente
+        ? { texto: `Falta capturar el banco del ${formatoFecha(new Date(resumen.corteAnterior.fecha))}`, color: 'var(--advertencia)' }
+        : describirDiferencia(diferenciaBalanza);
 
   return (
     <div id={elementId} style={{ display: 'grid', gap: '1rem' }}>

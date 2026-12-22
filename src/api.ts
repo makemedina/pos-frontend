@@ -1866,6 +1866,8 @@ export interface ResumenCorteDia {
   // detalle ya trae su propia fecha para distinguir de que dia es.
   desde: string;
   abarcaVariosDias: boolean;
+  // Ultimo corte antes de este. bancoPendiente: su balanza cuenta el banco en 0.
+  corteAnterior?: { id: string; fecha: string; bancoPendiente: boolean } | null;
   corteExistente: {
     id: string;
     efectivoContado: number;

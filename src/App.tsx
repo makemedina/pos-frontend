@@ -1381,6 +1381,7 @@ export default function App() {
         puede={{
           pedidos: puedeVer('pedidos', usuario),
           compra: puedeVer('compra', usuario),
+          pagoFactura: puedeVer('cuentas', usuario),
           gastos: puedeVer('gastos', usuario),
           corte: puedeVer('corte', usuario),
           inventario: puedeVer('productos', usuario),
@@ -1394,6 +1395,7 @@ export default function App() {
           abrirPantalla('pedidos');
         }}
         onAgregarCompra={() => abrirPantalla('compra')}
+        onPagarFactura={() => abrirPantalla('cuentas')}
         onAgregarGasto={() => abrirPantalla('gastos')}
         onCorteCaja={() => abrirPantalla('corte')}
         onVerInventario={() => abrirPantalla('productos')}

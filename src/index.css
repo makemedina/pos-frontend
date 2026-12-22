@@ -1085,6 +1085,11 @@ textarea:focus {
   font-weight: 500;
 }
 
+.chip-marca.chip-elegida {
+  background: var(--acento-solido);
+  color: white;
+}
+
 .chip-nueva {
   background: rgba(var(--acento-rgb), 0.1);
   color: var(--acento);

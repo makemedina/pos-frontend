@@ -68,6 +68,7 @@ const FILAS_POR_FICHA = 3;
 export interface PermisosInicio {
   pedidos: boolean;
   compra: boolean;
+  pagoFactura: boolean;
   gastos: boolean;
   corte: boolean;
   inventario: boolean;
@@ -83,6 +84,7 @@ interface Props {
   onNuevaVenta: () => void;
   onNuevoPedido: () => void;
   onAgregarCompra: () => void;
+  onPagarFactura: () => void;
   onAgregarGasto: () => void;
   onCorteCaja: () => void;
   onVerInventario: () => void;
@@ -204,6 +206,7 @@ export function Inicio(props: Props) {
     { clave: 'venta', icono: 'ventas', titulo: 'Crear venta', onClick: props.onNuevaVenta, principal: true },
     ...(props.puede.pedidos ? [{ clave: 'pedido', icono: 'calendario' as NombreIcono, titulo: 'Crear pedido', onClick: props.onNuevoPedido }] : []),
     ...(props.puede.compra ? [{ clave: 'compra', icono: 'bolsa' as NombreIcono, titulo: 'Agregar compra', onClick: props.onAgregarCompra }] : []),
+    ...(props.puede.pagoFactura ? [{ clave: 'pagoFactura', icono: 'tarjeta' as NombreIcono, titulo: 'Registrar pago a factura', onClick: props.onPagarFactura }] : []),
     ...(props.puede.gastos ? [{ clave: 'gasto', icono: 'recibo' as NombreIcono, titulo: 'Agregar gasto', onClick: props.onAgregarGasto }] : []),
     ...(props.puede.cartera ? [{ clave: 'cartera', icono: 'cartera' as NombreIcono, titulo: 'Cartera', onClick: props.onVerCartera }] : []),
     ...(props.puede.inventario ? [{ clave: 'inventario', icono: 'inventario' as NombreIcono, titulo: 'Inventario', onClick: props.onVerInventario }] : []),
