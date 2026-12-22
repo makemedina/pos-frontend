@@ -2314,3 +2314,15 @@ button.dash-detalle-fila:hover { background: var(--ios-secondary-system-backgrou
 .area-deslizable-carril { position: absolute; top: 0; bottom: 0; right: 0; width: 18px; touch-action: none; cursor: pointer; }
 .area-deslizable-carril::before { content: ''; position: absolute; top: 0; bottom: 0; right: 5px; width: 8px; border-radius: 4px; background: var(--ios-gray-fill); }
 .area-deslizable-barra { position: absolute; top: 0; right: 5px; width: 8px; border-radius: 4px; background: var(--texto-placeholder); }
+/* iPhone acerca la pantalla al tocar un campo con letra menor a 16px, y el
+   campo termina detras del teclado. */
+@media (max-width: 899px), (pointer: coarse) {
+  .modal-contenido.modal-deslizable input,
+  .modal-contenido.modal-deslizable select,
+  .modal-contenido.modal-deslizable textarea { font-size: 16px; }
+}
+/* En iPhone el campo de fecha no se encoge solo y se salia por la derecha. */
+.modal-deslizable .fila-dos-columnas > div { min-width: 0; }
+.modal-deslizable input[type='date'] { -webkit-appearance: none; appearance: none; min-width: 0; box-sizing: border-box; }
+/* iPhone le pone relleno propio al boton y descentraba la X. */
+.modal-deslizable .boton-cerrar { padding: 0; }
