@@ -7,9 +7,11 @@ import type {
   Pendiente,
   ClienteCartera,
   LoteAntiguo,
+  Pedido,
 } from './api';
 import type { VentaPendiente } from './offline';
 import { hoyISO, partesEnZona } from './zonaHoraria';
+import { FichaPedidos } from './FichaPedidos';
 
 // Listas completas de cada ficha, para la vista previa.
 // App.tsx ya las descarga para contarlas; aqui solo se muestran las primeras.
@@ -24,6 +26,8 @@ export interface PreviasInicio {
   carteraError: boolean;
   criticos: LoteAntiguo[] | null;
   criticosError: boolean;
+  pedidos: Pedido[] | null; // todos los pendientes de entregar
+  pedidosError: boolean;
 }
 
 export const PREVIAS_VACIAS: PreviasInicio = {
@@ -36,6 +40,8 @@ export const PREVIAS_VACIAS: PreviasInicio = {
   carteraError: false,
   criticos: null,
   criticosError: false,
+  pedidos: null,
+  pedidosError: false,
 };
 
 interface FilaPrevia {
@@ -60,7 +66,7 @@ interface Ficha {
 
 const FILAS_POR_FICHA = 3;
 
-// Pantalla principal (landing) del POS: saludo, botones de accion y
+// Pantalla principal (landing) del POS: saludo, pedidos por dia, botones de accion y
 // cinco fichas de seguimiento. A proposito NO muestra el historial de
 // ventas -- ese vive en su propia pantalla ("Ventas").
 
@@ -83,6 +89,8 @@ interface Props {
   puede: PermisosInicio;
   onNuevaVenta: () => void;
   onNuevoPedido: () => void;
+  onAbrirPedido: (p: Pedido) => void;
+  onVerPedidos: () => void;
   onAgregarCompra: () => void;
   onPagarFactura: () => void;
   onAgregarGasto: () => void;
@@ -227,6 +235,15 @@ export function Inicio(props: Props) {
           <div className="banner-mensaje" onClick={props.onCerrarMensajeGlobal}>
             {props.mensajeGlobal}
           </div>
+        )}
+
+        {props.puede.pedidos && (
+          <FichaPedidos
+            pedidos={p.pedidos}
+            error={p.pedidosError}
+            onAbrirPedido={props.onAbrirPedido}
+            onVerTodos={props.onVerPedidos}
+          />
         )}
 
         <div className="inicio-acciones">

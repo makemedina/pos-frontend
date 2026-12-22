@@ -2215,6 +2215,8 @@ export interface Automovil {
   placas: string | null;
   activo: boolean;
   kilometraje: number;
+  // No tiene odometro: no se le pide kilometraje en gasolina ni servicios.
+  sinOdometro?: boolean;
   _count?: { gastos: number };
 }
 
@@ -2227,18 +2229,18 @@ export async function listarAutomoviles(): Promise<Automovil[]> {
   return manejarRespuesta(res);
 }
 
-export async function crearAutomovil(nombre: string, placas: string): Promise<Automovil> {
+export async function crearAutomovil(nombre: string, placas: string, sinOdometro = false): Promise<Automovil> {
   const res = await fetch(`${API_URL}/automoviles`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...headerAuth() },
-    body: JSON.stringify({ nombre, placas }),
+    body: JSON.stringify({ nombre, placas, sinOdometro }),
   });
   return manejarRespuesta(res);
 }
 
 export async function actualizarAutomovil(
   id: string,
-  cambios: { nombre?: string; placas?: string; activo?: boolean }
+  cambios: { nombre?: string; placas?: string; activo?: boolean; sinOdometro?: boolean }
 ): Promise<Automovil> {
   const res = await fetch(`${API_URL}/automoviles/${id}`, {
     method: 'PUT',
@@ -2288,6 +2290,7 @@ export interface EstadoVehiculo {
   nombre: string;
   placas: string | null;
   kilometraje: number;
+  sinOdometro?: boolean;
   estado: EstadoServicio;
   menor: ServicioCalendario;
   mayor: ServicioCalendario;

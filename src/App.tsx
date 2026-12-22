@@ -29,6 +29,7 @@ import {
   type UsuarioSesion,
   type Cliente,
   type Pedido,
+  obtenerPedidos,
   revisarPrecioBajoCosto,
 } from './api';
 import { Carrito, type ItemCarrito } from './Carrito';
@@ -392,8 +393,13 @@ export default function App() {
   const [pedidosRecarga, setPedidosRecarga] = useState(0);
   // Inicio > Crear pedido abre Pedidos directo en el formulario nuevo.
   const [abrirPedidoNuevo, setAbrirPedidoNuevo] = useState(false);
+  // Ficha de pedidos de Inicio: abre todos los pendientes, o directo en un pedido.
+  const [pedidosDesdeInicio, setPedidosDesdeInicio] = useState<{ pedido: Pedido | null } | null>(null);
   useEffect(() => {
-    if (pantallaActiva !== 'pedidos') setAbrirPedidoNuevo(false);
+    if (pantallaActiva !== 'pedidos') {
+      setAbrirPedidoNuevo(false);
+      setPedidosDesdeInicio(null);
+    }
   }, [pantallaActiva]);
   const [enviandoCotizacion, setEnviandoCotizacion] = useState(false);
   const [mensajeCotizacion, setMensajeCotizacion] = useState<string | null>(null);
@@ -620,9 +626,12 @@ export default function App() {
     }
   }
 
-  // Fichas de Cartera e Inventario critico de Inicio. Cada una falla por separado.
+  // Fichas de Pedidos, Cartera e Inventario critico de Inicio. Cada una falla por separado.
   async function cargarFichasInicio() {
     if (!usuario) return;
+    obtenerPedidos({ estado: 'pendiente' })
+      .then((c) => { guardarPrevia('pedidos', c); guardarPrevia('pedidosError', false); })
+      .catch(() => guardarPrevia('pedidosError', true));
     if (usuario.rolBase === 'administrador' || usuario.permisos?.puedeVerCarteraGeneral) {
       obtenerResumenCartera()
         .then((c) => { guardarPrevia('cartera', c); guardarPrevia('carteraError', false); })
@@ -1242,6 +1251,8 @@ export default function App() {
         <Pedidos
           catalogo={catalogo}
           abrirNuevo={abrirPedidoNuevo}
+          verPendientes={!!pedidosDesdeInicio}
+          pedidoInicial={pedidosDesdeInicio?.pedido}
           onCerrar={() => abrirPantalla('inicio')}
           onConvertir={convertirPedidoEnVenta}
           recargarClave={pedidosRecarga}
@@ -1392,6 +1403,14 @@ export default function App() {
         onNuevaVenta={iniciarVentaUnaPantalla}
         onNuevoPedido={() => {
           setAbrirPedidoNuevo(true);
+          abrirPantalla('pedidos');
+        }}
+        onAbrirPedido={(pedido) => {
+          setPedidosDesdeInicio({ pedido });
+          abrirPantalla('pedidos');
+        }}
+        onVerPedidos={() => {
+          setPedidosDesdeInicio({ pedido: null });
           abrirPantalla('pedidos');
         }}
         onAgregarCompra={() => abrirPantalla('compra')}

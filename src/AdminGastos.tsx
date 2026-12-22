@@ -360,7 +360,7 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
       setMensaje('Sube una foto del comprobante antes de guardar.');
       return;
     }
-    if (categoriaElegida?.exigeKilometraje) {
+    if (pideKm) {
       const errorKm = validarKilometrajeCaptura(kilometrajeInput, automovilElegido, fotoKilometraje);
       if (errorKm) {
         setMensaje(errorKm);
@@ -378,7 +378,7 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
       cuerpo.append('metodoPago', metodoPago);
       if (esAdmin) cuerpo.append('fecha', fecha);
       cuerpo.append('foto', fotoComprobante);
-      if (categoriaElegida?.exigeKilometraje) {
+      if (pideKm) {
         cuerpo.append('kilometraje', kilometrajeInput);
         if (fotoKilometraje) cuerpo.append('fotoKilometraje', fotoKilometraje);
       }
@@ -507,14 +507,18 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
   // Las subcategorias ocultas (activa = false) no se ofrecen para gastos nuevos.
   const subcategorias = categorias.filter((c) => c.departamento === departamento && c.activa !== false);
   const usoAuto = categoriaElegida?.usoAutomovil ?? 'no';
+  const automovilElegido = automoviles.find((a) => a.id === automovilId);
+  // Los vehiculos sin odometro (ej. la Tornado) no piden kilometraje ni su foto.
+  const pideKm = !!categoriaElegida?.exigeKilometraje && !automovilElegido?.sinOdometro;
   const pasosActivos = PASOS.filter(
-    (p) => (p !== 'automovil' || usoAuto !== 'no') && (p !== 'kilometraje' || !!categoriaElegida?.exigeKilometraje)
+    (p) => (p !== 'automovil' || usoAuto !== 'no') && (p !== 'kilometraje' || pideKm)
   );
   const numeroPaso = pasosActivos.indexOf(paso) + 1;
   const automovilesActivos = automoviles.filter((a) => a.activo);
-  const automovilElegido = automoviles.find((a) => a.id === automovilId);
   const usoAutoEdicion = categorias.find((c) => c.id === editCategoriaId)?.usoAutomovil ?? 'no';
-  const exigeKmEdicion = !!categorias.find((c) => c.id === editCategoriaId)?.exigeKilometraje;
+  const exigeKmEdicion =
+    !!categorias.find((c) => c.id === editCategoriaId)?.exigeKilometraje &&
+    !automoviles.find((a) => a.id === editAutomovilId)?.sinOdometro;
 
   const categoriasPorDepartamento = categorias.reduce<Record<string, CategoriaGasto[]>>((acc, c) => {
     (acc[c.departamento] ??= []).push(c);
@@ -726,7 +730,11 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
                       className="resultado-cliente"
                       onClick={() => {
                         setAutomovilId(a.id);
-                        setPaso(categoriaElegida?.exigeKilometraje ? 'kilometraje' : 'importe');
+                        if (a.sinOdometro) {
+                          setKilometrajeInput('');
+                          setFotoKilometraje(null);
+                        }
+                        setPaso(categoriaElegida?.exigeKilometraje && !a.sinOdometro ? 'kilometraje' : 'importe');
                       }}
                     >
                       <strong>{a.nombre}</strong>

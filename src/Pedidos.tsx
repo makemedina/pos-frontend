@@ -10,6 +10,7 @@ import {
   type VarianteCatalogo,
 } from './api';
 import { formatoFecha, formatoKg, formatoMoneda, redondearKg } from './formato';
+import { etiquetaCantidad } from './pedidosPorDia';
 import { PedidoFormulario } from './PedidoFormulario';
 import { hoyISO, sumarDiasISO } from './zonaHoraria';
 
@@ -22,6 +23,9 @@ interface Props {
   recargarClave: number;
   // Abre directo el formulario de nuevo pedido (botón de Inicio).
   abrirNuevo?: boolean;
+  // Desde la ficha de Inicio: abre en "Todos los pendientes", o directo en un pedido.
+  verPendientes?: boolean;
+  pedidoInicial?: Pedido | null;
 }
 
 const redondear2 = (n: number) => Math.round(n * 100) / 100;
@@ -34,27 +38,21 @@ const ETIQUETA_ESTADO: Record<Pedido['estado'], string> = {
   cancelado: 'Cancelado',
 };
 
-/** "3 cajas", "1 pieza" o "12.50 kg aprox.". */
-function etiquetaCantidad(item: PedidoItem): string {
-  const n = Number(item.cantidad);
-  if (item.unidad === 'kg') return `${formatoKg(n)} kg aprox.`;
-  const nombre = item.unidad === 'caja' ? 'caja' : 'pieza';
-  return `${formatoKg(n)} ${n === 1 ? nombre : nombre + 's'}`;
-}
-
 function textoOrigen(item: PedidoItem): string {
   return item.proveedorId ? item.proveedorNombre ?? 'Proveedor' : 'Mi stock';
 }
 
-export function Pedidos({ onCerrar, onConvertir, recargarClave, abrirNuevo }: Props) {
+export function Pedidos({ onCerrar, onConvertir, recargarClave, abrirNuevo, verPendientes, pedidoInicial }: Props) {
   const [dia, setDia] = useState(hoyISO());
-  const [soloPendientes, setSoloPendientes] = useState(false);
+  const [soloPendientes, setSoloPendientes] = useState(!!verPendientes);
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
   const [cargando, setCargando] = useState(true);
   const [mensaje, setMensaje] = useState<string | null>(null);
 
-  const [vista, setVista] = useState<'lista' | 'formulario' | 'detalle'>(abrirNuevo ? 'formulario' : 'lista');
-  const [seleccionado, setSeleccionado] = useState<Pedido | null>(null);
+  const [vista, setVista] = useState<'lista' | 'formulario' | 'detalle'>(
+    abrirNuevo ? 'formulario' : pedidoInicial ? 'detalle' : 'lista'
+  );
+  const [seleccionado, setSeleccionado] = useState<Pedido | null>(pedidoInicial ?? null);
 
   async function cargar() {
     setCargando(true);

@@ -46,6 +46,7 @@ export function AdminCategoriasGasto({ onCerrar }: Props) {
   const [agregandoAuto, setAgregandoAuto] = useState(false);
   const [autoNombre, setAutoNombre] = useState('');
   const [autoPlacas, setAutoPlacas] = useState('');
+  const [autoSinOdometro, setAutoSinOdometro] = useState(false);
 
   // Departamento en el que se esta agregando una subcategoria nueva.
   const [agregandoEn, setAgregandoEn] = useState<string | null>(null);
@@ -134,6 +135,7 @@ export function AdminCategoriasGasto({ onCerrar }: Props) {
     setEditandoAutoId(null);
     setAutoNombre('');
     setAutoPlacas('');
+    setAutoSinOdometro(false);
     setAgregandoAuto(true);
   }
 
@@ -142,6 +144,7 @@ export function AdminCategoriasGasto({ onCerrar }: Props) {
     setEditandoAutoId(a.id);
     setAutoNombre(a.nombre);
     setAutoPlacas(a.placas ?? '');
+    setAutoSinOdometro(!!a.sinOdometro);
   }
 
   async function guardarAuto() {
@@ -152,11 +155,15 @@ export function AdminCategoriasGasto({ onCerrar }: Props) {
     setGuardando(true);
     try {
       if (editandoAutoId) {
-        const actualizado = await actualizarAutomovil(editandoAutoId, { nombre: autoNombre.trim(), placas: autoPlacas.trim() });
+        const actualizado = await actualizarAutomovil(editandoAutoId, {
+          nombre: autoNombre.trim(),
+          placas: autoPlacas.trim(),
+          sinOdometro: autoSinOdometro,
+        });
         setAutomoviles((prev) => prev.map((a) => (a.id === actualizado.id ? actualizado : a)));
         setMensaje('Automóvil actualizado.');
       } else {
-        const nuevo = await crearAutomovil(autoNombre.trim(), autoPlacas.trim());
+        const nuevo = await crearAutomovil(autoNombre.trim(), autoPlacas.trim(), autoSinOdometro);
         setAutomoviles((prev) => [...prev, nuevo]);
         setMensaje(`Automóvil "${nuevo.nombre}" agregado.`);
       }
@@ -186,6 +193,15 @@ export function AdminCategoriasGasto({ onCerrar }: Props) {
     <div className="grid-gap-8" style={SEPARADOR}>
       <input autoFocus value={autoNombre} onChange={(e) => setAutoNombre(e.target.value)} placeholder="Nombre (ej. Nissan NP300 blanca)" />
       <input value={autoPlacas} onChange={(e) => setAutoPlacas(e.target.value)} placeholder="Placas (opcional)" />
+      <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <input
+          type="checkbox"
+          checked={autoSinOdometro}
+          onChange={(e) => setAutoSinOdometro(e.target.checked)}
+          style={{ width: 'auto', margin: 0 }}
+        />
+        No tiene odómetro (no pedir kilometraje)
+      </label>
       <div className="fila-gap-8">
         <button type="button" disabled={guardando} onClick={guardarAuto}>{editandoAutoId ? 'Guardar' : 'Agregar'}</button>
         <button
@@ -360,6 +376,7 @@ export function AdminCategoriasGasto({ onCerrar }: Props) {
                     <div className="t-tenue-12">
                       {a.placas ? `Placas ${a.placas} · ` : ''}
                       {a._count?.gastos ?? 0} {(a._count?.gastos ?? 0) === 1 ? 'gasto' : 'gastos'}
+                      {a.sinOdometro && ' · Sin odómetro'}
                     </div>
                   </div>
                   <button type="button" className="boton-secundario" style={BOTON_CHICO} onClick={() => iniciarEdicionAuto(a)} aria-label={`Editar ${a.nombre}`}>

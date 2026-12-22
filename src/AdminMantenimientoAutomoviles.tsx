@@ -62,6 +62,16 @@ function lineaServicio(s: ServicioCalendario) {
   );
 }
 
+// Sin odometro no hay calendario por km: se muestra solo el ultimo servicio.
+function lineaSinOdometro(v: EstadoVehiculo) {
+  const u = v.ultimoServicio;
+  return (
+    <div className="t-tenue-12">
+      {u ? `Último servicio: ${fechaCorta(u.fecha)} · ${u.descripcion}` : 'Sin servicios registrados'}
+    </div>
+  );
+}
+
 // Mantenimiento de la flotilla: calendario de servicios por kilometraje
 // (menor cada 5,000 km, mayor cada 15,000 km), alertas y registro de servicios.
 export function AdminMantenimientoAutomoviles({ onCerrar, esAdmin }: Props) {
@@ -184,7 +194,7 @@ export function AdminMantenimientoAutomoviles({ onCerrar, esAdmin }: Props) {
       setMensaje('Escribe el costo del servicio (0 si fue de garantía).');
       return;
     }
-    if (tipo !== 'correctivo' && !kmServicio) {
+    if (!seleccionado.sinOdometro && tipo !== 'correctivo' && !kmServicio) {
       setMensaje('Escribe el kilometraje al que se hizo el servicio: sin eso no se puede calcular el siguiente.');
       return;
     }
@@ -196,7 +206,7 @@ export function AdminMantenimientoAutomoviles({ onCerrar, esAdmin }: Props) {
         fecha,
         tipo,
         descripcion: descripcion.trim(),
-        kilometraje: kmServicio ? Number(kmServicio) : null,
+        kilometraje: !seleccionado.sinOdometro && kmServicio ? Number(kmServicio) : null,
         costo: Number(costo),
         tallerId,
         notas: notas.trim() || undefined,
@@ -240,29 +250,41 @@ export function AdminMantenimientoAutomoviles({ onCerrar, esAdmin }: Props) {
           </div>
           <p className="t-tenue">
             {seleccionado.placas ? `Placas ${seleccionado.placas} · ` : ''}
-            {km(seleccionado.kilometraje)} · <strong style={{ color: estado.color }}>{estado.texto}</strong>
+            {seleccionado.sinOdometro ? (
+              'Sin odómetro'
+            ) : (
+              <>{km(seleccionado.kilometraje)} · <strong style={{ color: estado.color }}>{estado.texto}</strong></>
+            )}
           </p>
-          {lineaServicio(seleccionado.menor)}
-          {lineaServicio(seleccionado.mayor)}
+          {seleccionado.sinOdometro ? (
+            lineaSinOdometro(seleccionado)
+          ) : (
+            <>
+              {lineaServicio(seleccionado.menor)}
+              {lineaServicio(seleccionado.mayor)}
+            </>
+          )}
 
           {mensaje && <div className="banner-mensaje" onClick={() => setMensaje(null)}>{mensaje}</div>}
 
-          <div className="tarjeta-grid-075">
-            <label className="etiqueta">Actualizar kilometraje (odómetro)</label>
-            <div className="fila-gap-8">
-              <input
-                type="number"
-                inputMode="numeric"
-                min={seleccionado.kilometraje}
-                placeholder={`Mayor a ${seleccionado.kilometraje}`}
-                value={kmNuevo}
-                onChange={(e) => setKmNuevo(e.target.value)}
-              />
-              <button type="button" disabled={guardando || !kmNuevo} onClick={guardarKilometraje}>
-                Guardar km
-              </button>
+          {!seleccionado.sinOdometro && (
+            <div className="tarjeta-grid-075">
+              <label className="etiqueta">Actualizar kilometraje (odómetro)</label>
+              <div className="fila-gap-8">
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={seleccionado.kilometraje}
+                  placeholder={`Mayor a ${seleccionado.kilometraje}`}
+                  value={kmNuevo}
+                  onChange={(e) => setKmNuevo(e.target.value)}
+                />
+                <button type="button" disabled={guardando || !kmNuevo} onClick={guardarKilometraje}>
+                  Guardar km
+                </button>
+              </div>
             </div>
-          </div>
+          )}
 
           {!mostrarFormulario && (
             <button type="button" onClick={() => setMostrarFormulario(true)}>
@@ -290,8 +312,12 @@ export function AdminMantenimientoAutomoviles({ onCerrar, esAdmin }: Props) {
               {talleres.length === 0 && <div className="t-tenue-12">No hay talleres en el catálogo: agrega uno abajo.</div>}
               <label className="etiqueta">Qué se hizo (obligatorio)</label>
               <input value={descripcion} onChange={(e) => setDescripcion(e.target.value)} placeholder="Ej. Cambio de aceite y filtro" />
-              <label className="etiqueta">Kilometraje al momento del servicio {tipo !== 'correctivo' ? '(obligatorio)' : '(opcional)'}</label>
-              <input type="number" inputMode="numeric" value={kmServicio} onChange={(e) => setKmServicio(e.target.value)} />
+              {!seleccionado.sinOdometro && (
+                <>
+                  <label className="etiqueta">Kilometraje al momento del servicio {tipo !== 'correctivo' ? '(obligatorio)' : '(opcional)'}</label>
+                  <input type="number" inputMode="numeric" value={kmServicio} onChange={(e) => setKmServicio(e.target.value)} />
+                </>
+              )}
               <label className="etiqueta">Costo (obligatorio, 0 si fue de garantía)</label>
               <input type="number" inputMode="decimal" min={0} value={costo} onChange={(e) => setCosto(e.target.value)} />
               <label className="etiqueta">Notas (opcional: refacciones usadas, comentarios)</label>
@@ -318,7 +344,7 @@ export function AdminMantenimientoAutomoviles({ onCerrar, esAdmin }: Props) {
                 <strong>{fechaCorta(r.fecha)}</strong> · {ETIQUETA_TIPO[r.tipo]} · {r.descripcion}
               </div>
               <div className="t-tenue-12">
-                {km(r.kilometraje)}
+                {seleccionado.sinOdometro && r.kilometraje == null ? 'Sin odómetro' : km(r.kilometraje)}
                 {r.taller ? ` · ${r.taller.nombre}` : r.proveedor ? ` · ${r.proveedor}` : ''}
                 {r.costo !== undefined ? ` · $${Number(r.costo).toFixed(2)}` : ''}
                 {r.registradoPor ? ` · ${r.registradoPor.nombre}` : ''}
@@ -426,10 +452,20 @@ export function AdminMantenimientoAutomoviles({ onCerrar, esAdmin }: Props) {
                 <strong>{v.nombre}</strong>
                 {v.placas && <small className="t-tenue"> ({v.placas})</small>}
                 <div className="t-tenue-12">
-                  {km(v.kilometraje)} · <span style={{ color: estado.color, fontWeight: 600 }}>{estado.texto}</span>
+                  {v.sinOdometro ? (
+                    'Sin odómetro'
+                  ) : (
+                    <>{km(v.kilometraje)} · <span style={{ color: estado.color, fontWeight: 600 }}>{estado.texto}</span></>
+                  )}
                 </div>
-                {lineaServicio(v.menor)}
-                {lineaServicio(v.mayor)}
+                {v.sinOdometro ? (
+                  lineaSinOdometro(v)
+                ) : (
+                  <>
+                    {lineaServicio(v.menor)}
+                    {lineaServicio(v.mayor)}
+                  </>
+                )}
               </div>
             </button>
           );

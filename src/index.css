@@ -1777,6 +1777,54 @@ textarea:focus {
   justify-content: center;
 }
 
+/* Ficha de pedidos de Inicio: arriba, todos los pendientes por dia. */
+.inicio-pedidos { cursor: default; }
+.inicio-pedidos:active { transform: none; }
+.inicio-pedidos-dia {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--borde-suave);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-ficha);
+}
+.inicio-pedidos-dia.atrasado { color: #dc2626; }
+.inicio-pedidos-dia > span:last-child { font-weight: 500; white-space: nowrap; }
+.inicio-pedidos-fila {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 0;
+  border: none;
+  border-bottom: 1px solid var(--borde-suave);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  text-align: left;
+}
+.inicio-pedidos-productos { font-size: 12px; font-weight: 400; color: var(--ios-secondary-label); }
+.inicio-pedidos-ver {
+  align-self: flex-end;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 6px 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-ficha);
+}
+
 /* Fichas de pendientes en Inicio: una por tipo, con vista previa */
 .inicio-fichas {
   display: grid;
