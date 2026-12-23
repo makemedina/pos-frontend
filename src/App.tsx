@@ -724,6 +724,24 @@ export default function App() {
 
   async function enviarCotizacion() {
     if (!clienteVenta || carrito.length === 0) return;
+    // Cobro de un pedido: solo se comparte. No se guarda una cotizacion
+    // pendiente, porque se podria cobrar ademas del pedido (venta doble).
+    if (pedidoActivoId) {
+      setCotizacionParaCompartir({
+        folio: `Pedido ${pedidoActivoFolio}`,
+        fecha: formatoFechaHora(new Date()),
+        vendedor: usuario!.nombre,
+        cliente: { nombre: clienteVenta.nombre, telefono: clienteVenta.telefono },
+        items: carrito.map((i) => ({
+          producto: i.producto,
+          marca: i.marca,
+          cantidad: i.cantidad,
+          precioUnitario: i.precioUnitario,
+        })),
+        total: Math.round(carrito.reduce((acc, i) => acc + i.cantidad * i.precioUnitario, 0) * 100) / 100,
+      });
+      return;
+    }
     setEnviandoCotizacion(true);
     setMensajeCotizacion(null);
     try {

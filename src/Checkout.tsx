@@ -31,7 +31,7 @@ interface Props {
   onEnviarCotizacion: () => void;
   enviandoCotizacion?: boolean;
   cotizacionEnviada?: boolean;
-  // Folio del pedido que se esta cobrando (si hay, no se ofrece enviar cotizacion).
+  // Folio del pedido que se esta cobrando (si hay, la cotizacion solo se comparte, no se guarda).
   pedidoFolio?: number | null;
   mensajeCotizacion?: string | null;
   onCerrar?: () => void;
@@ -365,20 +365,18 @@ export function Checkout({
           </div>
         )}
 
-        {pedidoFolio == null && (
-          <button
-            className="boton-secundario"
-            disabled={!!enviandoCotizacion || !!cotizacionEnviada}
-            onClick={onEnviarCotizacion}
-            style={{ width: '100%', marginTop: 12 }}
-          >
-            {cotizacionEnviada
-              ? <><Palomita /> Cotización enviada</>
-              : enviandoCotizacion
-                ? 'Guardando...'
-                : <><Icono nombre="compartir" size={16} /> Enviar cotización</>}
-          </button>
-        )}
+        <button
+          className="boton-secundario"
+          disabled={!!enviandoCotizacion || !!cotizacionEnviada}
+          onClick={onEnviarCotizacion}
+          style={{ width: '100%', marginTop: 12 }}
+        >
+          {cotizacionEnviada
+            ? <><Palomita /> Cotización enviada</>
+            : enviandoCotizacion
+              ? 'Guardando...'
+              : <><Icono nombre="compartir" size={16} /> Enviar cotización</>}
+        </button>
 
         <button className="boton-primario" onClick={confirmar} disabled={!!guardandoVenta}>
           {guardandoVenta ? 'Guardando...' : <><Palomita animar={false} /> Confirmar venta</>}
