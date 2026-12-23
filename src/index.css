@@ -2358,6 +2358,10 @@ button.dash-detalle-fila:hover { background: var(--ios-secondary-system-backgrou
   padding: 0 20px 28px 4px;
 }
 .area-deslizable-contenido::-webkit-scrollbar { display: none; }
+/* Contiene los <input type="file"> ocultos (absolute): sueltos, estiraban la
+   ventana y al enfocar un campo se recorria tambien el encabezado. */
+.area-deslizable-contenido > div { position: relative; }
+.registrar-gasto input:not([type='file']) { width: 100%; box-sizing: border-box; }
 /* El carril es mas ancho que la barra para atinarle con el dedo. */
 .area-deslizable-carril { position: absolute; top: 0; bottom: 0; right: 0; width: 18px; touch-action: none; cursor: pointer; }
 .area-deslizable-carril::before { content: ''; position: absolute; top: 0; bottom: 0; right: 5px; width: 8px; border-radius: 4px; background: var(--ios-gray-fill); }

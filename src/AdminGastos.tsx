@@ -1,14 +1,12 @@
-import { coincideBusqueda, normalizarTexto } from './busqueda';
+import { coincideBusqueda } from './busqueda';
 import { esErrorDeAutorizacion } from './autorizacion';
-import { Icono, type NombreIcono } from './iconos';
-import { useEffect, useRef, useState } from 'react';
+import { Icono } from './iconos';
+import { useEffect, useState } from 'react';
 import { formatoMoneda, formatoFecha, formatoFechaHora, etiquetaMetodoPago, formatoHora } from './formato';
 import {
   headerAuth,
   API_URL,
   buscarProveedores,
-  crearProveedorRapido,
-  obtenerProveedoresUsadosEnGastos,
   obtenerGastos,
   editarGasto,
   listarAutomoviles,
@@ -21,8 +19,8 @@ import {
   cancelarGasto,
 } from './api';
 import { exportarAExcel, numeroSemana } from './exportarExcel';
-import { CampoFoto } from './CampoFoto';
-import { DEPARTAMENTOS, ESTILO_DEPARTAMENTO } from './categoriasGasto';
+import { METODOS_PAGO } from './gastoNuevo';
+import { RegistrarGasto } from './RegistrarGasto';
 import { diaISO, hoyISO, inicioDeMesISO } from './zonaHoraria';
 
 type Gasto = GastoHistorial;
@@ -32,19 +30,6 @@ interface Props {
   esAdmin: boolean;
   onAbrirCategorias?: () => void;
 }
-
-const METODOS_PAGO: { valor: string; titulo: string; descripcion: string; icono: NombreIcono; color: string }[] = [
-  { valor: 'efectivo', titulo: 'Efectivo', descripcion: 'Sale de la caja', icono: 'cartera', color: '#4f7a5f' },
-  { valor: 'transferencia', titulo: 'Transferencia', descripcion: 'Sale del banco', icono: 'banco', color: '#3f6b73' },
-  { valor: 'tarjeta', titulo: 'Tarjeta de débito', descripcion: 'Sale del banco', icono: 'tarjeta', color: '#5b6b9a' },
-  { valor: 'tarjeta_credito', titulo: 'Tarjeta de crédito', descripcion: 'Se paga después', icono: 'tarjeta', color: '#8a5a7a' },
-  { valor: 'cheque', titulo: 'Cheque', descripcion: 'Sale del banco', icono: 'documento', color: '#7a6a4f' },
-];
-
-// Pasos del registro de un gasto, en orden.
-// 'automovil' solo aparece si la subcategoria lo pide (ver usoAutomovil).
-type PasoRegistro = 'categoria' | 'subcategoria' | 'automovil' | 'kilometraje' | 'importe' | 'concepto' | 'metodo' | 'comprobante';
-const PASOS: PasoRegistro[] = ['categoria', 'subcategoria', 'automovil', 'kilometraje', 'importe', 'concepto', 'metodo', 'comprobante'];
 
 function nombreMetodo(valor: string) {
   return METODOS_PAGO.find((m) => m.valor === valor)?.titulo ?? valor;
@@ -68,46 +53,16 @@ const CARD = { border: 'none', boxShadow: 'var(--sombra-tarjeta)', padding: '0.7
 export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
   const [categorias, setCategorias] = useState<CategoriaGasto[]>([]);
   const [gastos, setGastos] = useState<Gasto[]>([]);
-  const [concepto, setConcepto] = useState('');
-  const [monto, setMonto] = useState('');
-  const [metodoPago, setMetodoPago] = useState('efectivo');
-  const [categoriaId, setCategoriaId] = useState('');
-  // Solo el administrador puede elegir un dia distinto de hoy para el
-  // gasto -- a cualquier otro usuario el backend le ignora este campo.
-  const [fecha, setFecha] = useState(() => hoyISO());
-  const [fotoComprobante, setFotoComprobante] = useState<File | null>(null);
-  // Gasolina (subcategoria con exigeKilometraje): odometro y foto del odometro.
-  const [kilometrajeInput, setKilometrajeInput] = useState('');
-  const [fotoKilometraje, setFotoKilometraje] = useState<File | null>(null);
-  const [previaFoto, setPreviaFoto] = useState<string | null>(null);
-  const [guardando, setGuardando] = useState(false);
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [comprobanteAbierto, setComprobanteAbierto] = useState<string | null>(null);
   const [cargandoComprobante, setCargandoComprobante] = useState(false);
 
-  const [busquedaProveedor, setBusquedaProveedor] = useState('');
-  const [resultadosProveedor, setResultadosProveedor] = useState<Proveedor[]>([]);
-  const [proveedorElegido, setProveedorElegido] = useState<Proveedor | null>(null);
-  // Proveedores ya usados en gastos (los mas usados primero): se sugieren
-  // en la lista desplegable del buscador al capturar un gasto.
-  const [proveedoresUsados, setProveedoresUsados] = useState<Proveedor[]>([]);
-  const [listaProveedorAbierta, setListaProveedorAbierta] = useState(false);
-  const [indiceProveedor, setIndiceProveedor] = useState(0);
-  const ultimaBusquedaProveedor = useRef('');
-
-  const [mostrarNuevaCategoria, setMostrarNuevaCategoria] = useState(false);
-  const [nombreCategoriaNueva, setNombreCategoriaNueva] = useState('');
-
   // 'menu' = los dos botones (Registrar / Histórico) al entrar a Gastos.
-  const [pestana, setPestana] = useState<'menu' | 'registrar' | 'historico'>('menu');
-  // A donde regresar al guardar o salir del registro (menu o historico).
-  const [origenRegistro, setOrigenRegistro] = useState<'menu' | 'historico'>('menu');
-  const [paso, setPaso] = useState<PasoRegistro>('categoria');
+  const [pestana, setPestana] = useState<'menu' | 'historico'>('menu');
+  const [registrando, setRegistrando] = useState(false);
   const [automoviles, setAutomoviles] = useState<Automovil[]>([]);
-  const [automovilId, setAutomovilId] = useState('');
   const [automovilFiltro, setAutomovilFiltro] = useState('');
   const [editAutomovilId, setEditAutomovilId] = useState('');
-  const [departamento, setDepartamento] = useState('');
   const [busquedaGasto, setBusquedaGasto] = useState('');
 
   // Reporte de gastos (pestaña Histórico): mismo patrón de filtros que
@@ -138,7 +93,6 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
 
   useEffect(() => {
     cargarCategorias();
-    cargarProveedoresUsados();
     listarAutomoviles()
       .then(setAutomoviles)
       .catch(() => setMensaje('No se pudo cargar la lista de automóviles.'));
@@ -192,70 +146,6 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
     setProveedorFiltro(p);
     setResultadosProveedorFiltro([]);
     setBusquedaProveedorFiltro('');
-  }
-
-  function cargarProveedoresUsados() {
-    obtenerProveedoresUsadosEnGastos()
-      .then(setProveedoresUsados)
-      .catch(() => setProveedoresUsados([]));
-  }
-
-  async function buscarProveedor(valor: string) {
-    setBusquedaProveedor(valor);
-    setListaProveedorAbierta(true);
-    setIndiceProveedor(0);
-    if (valor.trim().length < 2) {
-      setResultadosProveedor([]);
-      return;
-    }
-    ultimaBusquedaProveedor.current = valor;
-    try {
-      const encontrados = await buscarProveedores(valor.trim());
-      // Si el usuario siguio tecleando, no pisar con resultados viejos.
-      if (ultimaBusquedaProveedor.current === valor) setResultadosProveedor(encontrados);
-    } catch {
-      setResultadosProveedor([]);
-    }
-  }
-
-  function elegirProveedor(p: Proveedor) {
-    setProveedorElegido(p);
-    setResultadosProveedor([]);
-    setBusquedaProveedor('');
-    setListaProveedorAbierta(false);
-  }
-
-  async function crearProveedorDesdeGasto() {
-    if (!busquedaProveedor.trim()) return;
-    try {
-      const nuevo = await crearProveedorRapido(busquedaProveedor.trim());
-      setProveedorElegido(nuevo);
-      setResultadosProveedor([]);
-      setBusquedaProveedor('');
-      setListaProveedorAbierta(false);
-    } catch {
-      setMensaje('No se pudo crear el proveedor.');
-    }
-  }
-
-  async function crearCategoriaNueva() {
-    if (!nombreCategoriaNueva.trim() || !departamento) return;
-    try {
-      const res = await fetchServidor(`${API_URL}/gastos/categorias`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...headerAuth() },
-        body: JSON.stringify({ nombre: nombreCategoriaNueva.trim(), departamento }),
-      });
-      if (!res.ok) throw new Error();
-      const nueva = await res.json();
-      setCategorias((prev) => [...prev, nueva]);
-      setCategoriaId(nueva.id);
-      setNombreCategoriaNueva('');
-      setMostrarNuevaCategoria(false);
-      setPaso('importe');
-    } catch {
-      setMensaje('No se pudo crear la categoría.');
-    }
   }
 
   // El backend recalcula solo el corte de caja de un dia que ya estaba
@@ -325,138 +215,17 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
     }
   }
 
-  function elegirFotoComprobante(e: React.ChangeEvent<HTMLInputElement>) {
-    const archivo = e.target.files?.[0] ?? null;
-    setFotoComprobante(archivo);
-    setPreviaFoto((anterior) => {
-      if (anterior) URL.revokeObjectURL(anterior);
-      return archivo ? URL.createObjectURL(archivo) : null;
-    });
+  function gastoRegistrado(corteRecalculado: string | null | undefined) {
+    setRegistrando(false);
+    setMensaje(`Gasto registrado.${avisoCortesRecalculados([corteRecalculado])}`);
+    cargarHistorial();
+    // El odometro del vehiculo pudo subir: es el minimo de la siguiente captura.
+    listarAutomoviles().then(setAutomoviles).catch(() => {});
   }
 
-  // Kilometraje y foto del odometro al cargar gasolina. Mismo criterio que el servidor.
-  function validarKilometrajeCaptura(km: string, auto: Automovil | undefined, foto: File | null): string | null {
-    if (km.trim() === '') return 'Escribe el kilometraje que marca el odómetro.';
-    const n = Number(km);
-    if (!Number.isInteger(n) || n < 0) return 'El kilometraje debe ser un número entero.';
-    if (auto && n < auto.kilometraje) {
-      return `El kilometraje no puede ser menor al último registrado (${auto.kilometraje.toLocaleString('es-MX')} km).`;
-    }
-    if (!foto) return 'Toma o sube la foto del odómetro.';
-    return null;
-  }
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!categoriaId) {
-      setMensaje('Elige una categoría antes de guardar.');
-      return;
-    }
-    if (!proveedorElegido) {
-      setMensaje('Elige el proveedor del gasto antes de guardar.');
-      return;
-    }
-    if (!fotoComprobante) {
-      setMensaje('Sube una foto del comprobante antes de guardar.');
-      return;
-    }
-    if (pideKm) {
-      const errorKm = validarKilometrajeCaptura(kilometrajeInput, automovilElegido, fotoKilometraje);
-      if (errorKm) {
-        setMensaje(errorKm);
-        return;
-      }
-    }
-    setGuardando(true);
-    try {
-      const cuerpo = new FormData();
-      cuerpo.append('categoriaId', categoriaId);
-      cuerpo.append('proveedorId', proveedorElegido.id);
-      if (usoAuto !== 'no' && automovilId) cuerpo.append('automovilId', automovilId);
-      cuerpo.append('concepto', concepto);
-      cuerpo.append('monto', monto);
-      cuerpo.append('metodoPago', metodoPago);
-      if (esAdmin) cuerpo.append('fecha', fecha);
-      cuerpo.append('foto', fotoComprobante);
-      if (pideKm) {
-        cuerpo.append('kilometraje', kilometrajeInput);
-        if (fotoKilometraje) cuerpo.append('fotoKilometraje', fotoKilometraje);
-      }
-
-      // Sin Content-Type manual: el navegador lo pone solo (con el boundary
-      // correcto) al mandar un FormData con multipart/form-data.
-      const res = await fetchServidor(`${API_URL}/gastos`, {
-        method: 'POST',
-        headers: headerAuth(),
-        body: cuerpo,
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'No se pudo guardar');
-      setMensaje(`Gasto registrado.${avisoCortesRecalculados([data.corteRecalculado])}`);
-      reiniciarRegistro();
-      setPestana(origenRegistro);
-      setFecha(hoyISO());
-      setProveedorElegido(null);
-      if (previaFoto) URL.revokeObjectURL(previaFoto);
-      setFotoComprobante(null);
-      setPreviaFoto(null);
-      setKilometrajeInput('');
-      setFotoKilometraje(null);
-      cargarHistorial();
-      cargarProveedoresUsados();
-    } catch (err: any) {
-      setMensaje(err.message || 'No se pudo registrar el gasto');
-    } finally {
-      setGuardando(false);
-    }
-  }
-
-  function reiniciarRegistro() {
-    setPaso('categoria');
-    setDepartamento('');
-    setCategoriaId('');
-    setAutomovilId('');
-    setKilometrajeInput('');
-    setFotoKilometraje(null);
-    setConcepto('');
-    setMonto('');
-    setMetodoPago('efectivo');
-    setFecha(hoyISO());
-    setProveedorElegido(null);
-    setBusquedaProveedor('');
-    setResultadosProveedor([]);
-    setListaProveedorAbierta(false);
-    setMostrarNuevaCategoria(false);
-    setNombreCategoriaNueva('');
-    if (previaFoto) URL.revokeObjectURL(previaFoto);
-    setFotoComprobante(null);
-    setPreviaFoto(null);
-  }
-
-  function empezarRegistro(desde: 'menu' | 'historico' = 'menu') {
-    reiniciarRegistro();
-    setOrigenRegistro(desde);
-    setPestana('registrar');
-  }
-
-  function pasoAnterior() {
-    const i = pasosActivos.indexOf(paso);
-    if (i <= 0) {
-      setPestana(origenRegistro);
-      return;
-    }
-    setMostrarNuevaCategoria(false);
-    setPaso(pasosActivos[i - 1]);
-  }
-
-  function siguienteDesde(e: React.FormEvent, valido: boolean, mensajeError: string, siguiente: PasoRegistro) {
-    e.preventDefault();
-    if (!valido) {
-      setMensaje(mensajeError);
-      return;
-    }
+  function empezarRegistro() {
     setMensaje(null);
-    setPaso(siguiente);
+    setRegistrando(true);
   }
 
   async function verComprobante(gastoId: string) {
@@ -503,18 +272,6 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
     }
   }
 
-  const categoriaElegida = categorias.find((c) => c.id === categoriaId);
-  // Las subcategorias ocultas (activa = false) no se ofrecen para gastos nuevos.
-  const subcategorias = categorias.filter((c) => c.departamento === departamento && c.activa !== false);
-  const usoAuto = categoriaElegida?.usoAutomovil ?? 'no';
-  const automovilElegido = automoviles.find((a) => a.id === automovilId);
-  // Los vehiculos sin odometro (ej. la Tornado) no piden kilometraje ni su foto.
-  const pideKm = !!categoriaElegida?.exigeKilometraje && !automovilElegido?.sinOdometro;
-  const pasosActivos = PASOS.filter(
-    (p) => (p !== 'automovil' || usoAuto !== 'no') && (p !== 'kilometraje' || pideKm)
-  );
-  const numeroPaso = pasosActivos.indexOf(paso) + 1;
-  const automovilesActivos = automoviles.filter((a) => a.activo);
   const usoAutoEdicion = categorias.find((c) => c.id === editCategoriaId)?.usoAutomovil ?? 'no';
   const exigeKmEdicion =
     !!categorias.find((c) => c.id === editCategoriaId)?.exigeKilometraje &&
@@ -557,22 +314,6 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
     return acc;
   }, {});
 
-  // Opciones del buscador de proveedor: primero los ya usados en gastos
-  // (filtrados por lo que se teclea), luego otros proveedores que
-  // coincidan con la busqueda en el servidor.
-  const textoProveedor = normalizarTexto(busquedaProveedor.trim());
-  const usadosFiltrados = proveedoresUsados.filter((p) => normalizarTexto(p.nombre).includes(textoProveedor));
-  const idsUsados = new Set(usadosFiltrados.map((p) => p.id));
-  const opcionesProveedor = [
-    ...usadosFiltrados.map((proveedor) => ({ proveedor, usado: true })),
-    ...(textoProveedor.length >= 2
-      ? resultadosProveedor.filter((p) => !idsUsados.has(p.id) && !proveedoresUsados.some((u) => u.id === p.id)).map((proveedor) => ({ proveedor, usado: false }))
-      : []),
-  ];
-  const puedeAgregarProveedor =
-    textoProveedor.length >= 2 &&
-    ![...proveedoresUsados, ...resultadosProveedor].some((p) => normalizarTexto(p.nombre) === textoProveedor);
-
   return (
     <div className="pantalla-centrada pantalla-arriba">
       <div className="contenido-pantalla contenido-760">
@@ -581,7 +322,7 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
           <div className="fila-gap-8">
             {pestana === 'historico' && (
               <button
-                onClick={() => empezarRegistro('historico')}
+                onClick={() => empezarRegistro()}
                 title="Registrar un gasto nuevo"
                 style={{ background: 'var(--acento-solido)', color: 'var(--sobre-acento)', fontWeight: 600 }}
               >
@@ -601,7 +342,7 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
               <div className="icono-menu" style={{ background: '#b8892f' }}><Icono nombre="cartera" size={22} /></div>
               <div>
                 <p className="titulo-menu">Registrar gasto</p>
-                <p className="descripcion-menu">Capturar un gasto nuevo paso a paso</p>
+                <p className="descripcion-menu">Capturar un gasto nuevo</p>
               </div>
             </div>
             <div className="tarjeta-menu" onClick={() => setPestana('historico')}>
@@ -629,380 +370,15 @@ export function AdminGastos({ onCerrar, esAdmin, onAbrirCategorias }: Props) {
           </button>
         )}
 
-        {pestana === 'registrar' && (
-          <div className="tarjeta-grid-075">
-            <div className="fila-entre-centro">
-              <button type="button" className="boton-secundario" onClick={pasoAnterior} style={{ width: 'auto', marginTop: 0 }}>
-                ← Atrás
-              </button>
-              <small className="t-tenue">Paso {numeroPaso} de {pasosActivos.length}</small>
-            </div>
-
-            {/* Lo que ya se eligio, para no perder de vista el gasto */}
-            {paso !== 'categoria' && (
-              <div className="t-tenue-12" style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 12px' }}>
-                <span><strong>{departamento}</strong>{categoriaElegida && paso !== 'subcategoria' ? ` › ${categoriaElegida.nombre}` : ''}</span>
-                {automovilElegido && PASOS.indexOf(paso) > PASOS.indexOf('automovil') && <span>{nombreAutomovil(automovilElegido)}</span>}
-                {kilometrajeInput && PASOS.indexOf(paso) > PASOS.indexOf('kilometraje') && <span>{kilometrajeInput} km</span>}
-                {monto && PASOS.indexOf(paso) > PASOS.indexOf('importe') && <span>{formatoMoneda(Number(monto))}</span>}
-                {concepto && PASOS.indexOf(paso) > PASOS.indexOf('concepto') && <span>{concepto}</span>}
-                {paso === 'comprobante' && <span>{nombreMetodo(metodoPago)}</span>}
-              </div>
-            )}
-
-            {paso === 'categoria' && (
-              <>
-                <h3>¿En qué categoría va el gasto?</h3>
-                <div className="grid-gap-8">
-                  {DEPARTAMENTOS.map((d) => (
-                    <div
-                      key={d}
-                      className="tarjeta-menu"
-                      onClick={() => {
-                        setDepartamento(d);
-                        setCategoriaId('');
-                        setPaso('subcategoria');
-                      }}
-                    >
-                      <div className="icono-menu" style={{ background: ESTILO_DEPARTAMENTO[d]?.color }}>
-                        <Icono nombre={ESTILO_DEPARTAMENTO[d]?.icono ?? 'cartera'} size={22} />
-                      </div>
-                      <p className="titulo-menu">{d}</p>
-                    </div>
-                  ))}
-                </div>
-              </>
-            )}
-
-            {paso === 'subcategoria' && (
-              <>
-                <h3>Subcategoría de {departamento}</h3>
-                {!mostrarNuevaCategoria ? (
-                  <>
-                    <div role="listbox" aria-label={`Subcategorías de ${departamento}`} className="grid-gap-8">
-                      {subcategorias.map((c) => (
-                        <div
-                          key={c.id}
-                          role="option"
-                          aria-selected={c.id === categoriaId}
-                          className="resultado-cliente"
-                          onClick={() => {
-                            setCategoriaId(c.id);
-                            setAutomovilId('');
-                            setPaso((c.usoAutomovil ?? 'no') === 'no' ? 'importe' : 'automovil');
-                          }}
-                        >
-                          {c.nombre}
-                        </div>
-                      ))}
-                      {subcategorias.length === 0 && <p className="t-tenue">Todavía no hay subcategorías en {departamento}.</p>}
-                    </div>
-                    <button type="button" className="boton-secundario w-100-mt-0" onClick={() => setMostrarNuevaCategoria(true)}>
-                      + Nueva subcategoría
-                    </button>
-                  </>
-                ) : (
-                  <div className="grid-gap-8">
-                    <input
-                      autoFocus
-                      placeholder={`Nombre de la subcategoría (${departamento})`}
-                      value={nombreCategoriaNueva}
-                      onChange={(e) => setNombreCategoriaNueva(e.target.value)}
-                    />
-                    <div className="fila-gap-8">
-                      <button type="button" onClick={crearCategoriaNueva}>Guardar y seguir</button>
-                      <button type="button" onClick={() => setMostrarNuevaCategoria(false)}>Cancelar</button>
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
-
-            {paso === 'automovil' && (
-              <>
-                <h3>{categoriaElegida?.nombre === 'Mantenimiento y reparaciones' ? '¿A qué vehículo se le hizo?' : '¿De qué automóvil es el gasto?'}</h3>
-                <div role="listbox" aria-label="Automóviles" className="grid-gap-8">
-                  {automovilesActivos.map((a) => (
-                    <div
-                      key={a.id}
-                      role="option"
-                      aria-selected={a.id === automovilId}
-                      className="resultado-cliente"
-                      onClick={() => {
-                        setAutomovilId(a.id);
-                        if (a.sinOdometro) {
-                          setKilometrajeInput('');
-                          setFotoKilometraje(null);
-                        }
-                        setPaso(categoriaElegida?.exigeKilometraje && !a.sinOdometro ? 'kilometraje' : 'importe');
-                      }}
-                    >
-                      <strong>{a.nombre}</strong>
-                      {a.placas && <span className="t-tenue"> · {a.placas}</span>}
-                    </div>
-                  ))}
-                  {usoAuto === 'opcional' && (
-                    <div
-                      role="option"
-                      aria-selected={false}
-                      className="resultado-cliente"
-                      onClick={() => {
-                        setAutomovilId('');
-                        setPaso(categoriaElegida?.exigeKilometraje ? 'kilometraje' : 'importe');
-                      }}
-                    >
-                      <span className="t-tenue">No es de un vehículo</span>
-                    </div>
-                  )}
-                </div>
-                {automovilesActivos.length === 0 && (
-                  <p className="t-tenue">
-                    No hay automóviles dados de alta.{' '}
-                    {esAdmin
-                      ? 'Agrégalos en Configuración → Categorías y automóviles.'
-                      : 'Pídele al administrador que los agregue.'}
-                  </p>
-                )}
-              </>
-            )}
-
-            {paso === 'kilometraje' && (
-              <form
-                className="grid-gap-8"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const error = validarKilometrajeCaptura(kilometrajeInput, automovilElegido, fotoKilometraje);
-                  if (error) {
-                    setMensaje(error);
-                    return;
-                  }
-                  setMensaje(null);
-                  setPaso('importe');
-                }}
-              >
-                <h3>¿Cuántos kilómetros marca el odómetro?</h3>
-                {automovilElegido && (
-                  <p className="t-tenue">
-                    {nombreAutomovil(automovilElegido)} · último registrado: {automovilElegido.kilometraje.toLocaleString('es-MX')} km
-                  </p>
-                )}
-                <input
-                  autoFocus
-                  type="number"
-                  inputMode="numeric"
-                  min={automovilElegido?.kilometraje ?? 0}
-                  value={kilometrajeInput}
-                  onChange={(e) => setKilometrajeInput(e.target.value)}
-                  placeholder="Ej. 45210"
-                />
-                <CampoFoto
-                  id="foto-kilometraje-gasto"
-                  etiqueta="Foto del odómetro (obligatoria)"
-                  archivo={fotoKilometraje}
-                  onCambio={setFotoKilometraje}
-                />
-                <button type="submit">Siguiente</button>
-              </form>
-            )}
-
-            {paso === 'importe' && (
-              <form className="grid-gap-8" onSubmit={(e) => siguienteDesde(e, Number(monto) > 0, 'Escribe un importe mayor a cero.', 'concepto')}>
-                <h3>¿Cuál es el importe?</h3>
-                <input autoFocus value={monto} onChange={(e) => setMonto(e.target.value)} type="number" inputMode="decimal" step="0.01" min="0.01" placeholder="$0.00" />
-                <button type="submit">Siguiente</button>
-              </form>
-            )}
-
-            {paso === 'concepto' && (
-              <form className="grid-gap-8" onSubmit={(e) => siguienteDesde(e, !!concepto.trim(), 'Escribe el concepto del gasto.', 'metodo')}>
-                <h3>¿Cuál es el concepto?</h3>
-                <input autoFocus value={concepto} onChange={(e) => setConcepto(e.target.value)} placeholder="Ej. Recibo de luz de octubre" />
-                <button type="submit">Siguiente</button>
-              </form>
-            )}
-
-            {paso === 'metodo' && (
-              <>
-                <h3>¿Cómo se pagó?</h3>
-                <div className="grid-gap-8">
-                  {METODOS_PAGO.map((m) => (
-                    <div
-                      key={m.valor}
-                      className="tarjeta-menu"
-                      onClick={() => {
-                        setMetodoPago(m.valor);
-                        setPaso('comprobante');
-                      }}
-                    >
-                      <div className="icono-menu" style={{ background: m.color }}><Icono nombre={m.icono} size={22} /></div>
-                      <div>
-                        <p className="titulo-menu">{m.titulo}</p>
-                        <p className="descripcion-menu">{m.descripcion}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </>
-            )}
-
-            {paso === 'comprobante' && (
-              <form onSubmit={handleSubmit} className="grid-gap-8">
-                <h3>Comprobante y guardar</h3>
-                {esAdmin && (
-                  <>
-                    <label className="etiqueta">Día en que se aplica el gasto</label>
-                    <input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
-                  </>
-                )}
-
-              <label className="etiqueta">Proveedor (obligatorio)</label>
-              {proveedorElegido ? (
-                <div className="cliente-chip">
-                  <span>{proveedorElegido.nombre}</span>
-                  <button type="button" onClick={() => setProveedorElegido(null)}>Cambiar</button>
-                </div>
-              ) : (
-                <div style={{ position: 'relative' }}>
-                  <input
-                    className="buscador"
-                    placeholder="Escribe o elige un proveedor"
-                    value={busquedaProveedor}
-                    autoComplete="off"
-                    role="combobox"
-                    aria-expanded={listaProveedorAbierta}
-                    onFocus={() => setListaProveedorAbierta(true)}
-                    onBlur={() => setListaProveedorAbierta(false)}
-                    onChange={(e) => buscarProveedor(e.target.value)}
-                    onKeyDown={(e) => {
-                      const total = opcionesProveedor.length + (puedeAgregarProveedor ? 1 : 0);
-                      if (e.key === 'ArrowDown') {
-                        e.preventDefault();
-                        setListaProveedorAbierta(true);
-                        setIndiceProveedor((i) => Math.min(i + 1, Math.max(total - 1, 0)));
-                      } else if (e.key === 'ArrowUp') {
-                        e.preventDefault();
-                        setIndiceProveedor((i) => Math.max(i - 1, 0));
-                      } else if (e.key === 'Enter') {
-                        // Enter elige la opcion resaltada en vez de mandar el formulario.
-                        e.preventDefault();
-                        if (!listaProveedorAbierta || total === 0) return;
-                        if (indiceProveedor < opcionesProveedor.length) elegirProveedor(opcionesProveedor[indiceProveedor].proveedor);
-                        else crearProveedorDesdeGasto();
-                      } else if (e.key === 'Escape') {
-                        setListaProveedorAbierta(false);
-                      }
-                    }}
-                  />
-                  {listaProveedorAbierta && (opcionesProveedor.length > 0 || puedeAgregarProveedor) && (
-                    <div
-                      role="listbox"
-                      style={{
-                        position: 'absolute',
-                        top: '100%',
-                        left: 0,
-                        right: 0,
-                        zIndex: 20,
-                        marginTop: 4,
-                        maxHeight: 260,
-                        overflowY: 'auto',
-                        background: 'var(--superficie)',
-                        borderRadius: 12,
-                        boxShadow: '0 6px 24px rgba(0,0,0,0.18)',
-                      }}
-                    >
-                      {opcionesProveedor.map((o, i) => (
-                        <div key={o.proveedor.id}>
-                          {(i === 0 || opcionesProveedor[i - 1].usado !== o.usado) && (
-                            <div style={{ padding: '6px 12px 2px', fontSize: 11, opacity: 0.6, textTransform: 'uppercase' }}>
-                              {o.usado ? 'Usados anteriormente' : 'Otros proveedores'}
-                            </div>
-                          )}
-                          <div
-                            role="option"
-                            aria-selected={i === indiceProveedor}
-                            className="resultado-cliente"
-                            style={i === indiceProveedor ? { background: 'var(--ios-gray-fill)' } : undefined}
-                            // onMouseDown para elegir antes de que el blur cierre la lista.
-                            onMouseDown={(e) => {
-                              e.preventDefault();
-                              elegirProveedor(o.proveedor);
-                            }}
-                            onMouseEnter={() => setIndiceProveedor(i)}
-                          >
-                            {o.proveedor.nombre}
-                          </div>
-                        </div>
-                      ))}
-                      {puedeAgregarProveedor && (
-                        <div
-                          role="option"
-                          aria-selected={indiceProveedor === opcionesProveedor.length}
-                          className="resultado-cliente"
-                          style={{
-                            fontWeight: 600,
-                            ...(indiceProveedor === opcionesProveedor.length ? { background: 'var(--ios-gray-fill)' } : {}),
-                          }}
-                          onMouseDown={(e) => {
-                            e.preventDefault();
-                            crearProveedorDesdeGasto();
-                          }}
-                          onMouseEnter={() => setIndiceProveedor(opcionesProveedor.length)}
-                        >
-                          + Agregar "{busquedaProveedor.trim()}" como proveedor nuevo
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <label className="etiqueta">Foto del comprobante (obligatoria)</label>
-              {/* El <input type="file"> nativo queda oculto y se dispara desde
-                  este botón grande de verdad -- en computadora el input solo
-                  se ve como un texto gris chiquito ("Seleccionar archivo") que
-                  es facil no notar; asi siempre hay algo obviamente clickeable
-                  sin importar el navegador. Sin "capture": en celular el
-                  navegador ofrece elegir entre tomar foto o subir de la
-                  galeria, en vez de forzar la camara. */}
-              <label
-                htmlFor="foto-comprobante-gasto"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 8,
-                  border: '2px dashed var(--ios-gray-3)',
-                  borderRadius: 12,
-                  padding: '1.25rem',
-                  cursor: 'pointer',
-                  color: 'var(--acento)',
-                  fontWeight: 600,
-                  textAlign: 'center',
-                }}
-              >
-                {fotoComprobante ? <><Icono nombre="adjunto" size={16} /> {fotoComprobante.name} (toca para cambiarla)</> : <><Icono nombre="camara" size={16} /> Toca para elegir o tomar la foto</>}
-              </label>
-              <input
-                id="foto-comprobante-gasto"
-                type="file"
-                accept="image/*"
-                onChange={elegirFotoComprobante}
-                style={{ position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }}
-              />
-              {previaFoto && (
-                <img
-                  src={previaFoto}
-                  alt="Comprobante"
-                  style={{ maxWidth: '100%', maxHeight: 200, borderRadius: 8, objectFit: 'contain' }}
-                />
-              )}
-
-                <button type="submit" disabled={guardando}>
-                  {guardando ? 'Guardando...' : 'Guardar gasto'}
-                </button>
-              </form>
-            )}
-          </div>
+        {registrando && (
+          <RegistrarGasto
+            categorias={categorias}
+            automoviles={automoviles}
+            esAdmin={esAdmin}
+            onCategoriaCreada={(c) => setCategorias((prev) => [...prev, c])}
+            onGuardado={gastoRegistrado}
+            onCerrar={() => setRegistrando(false)}
+          />
         )}
 
         {pestana === 'historico' && (
