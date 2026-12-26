@@ -1,16 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   actualizarPedido,
   cancelarPedido,
   obtenerPedido,
   obtenerPedidos,
+  obtenerTodosLosPedidos,
   type Pedido,
   type PedidoItem,
   type PedidoPayload,
   type VarianteCatalogo,
 } from './api';
 import { formatoFecha, formatoKg, formatoMoneda, redondearKg } from './formato';
-import { etiquetaCantidad } from './pedidosPorDia';
+import { etiquetaCantidad, ordenarDiasParaLista, pesoInicial } from './pedidosPorDia';
 import { PedidoFormulario } from './PedidoFormulario';
 import { hoyISO, sumarDiasISO } from './zonaHoraria';
 
@@ -23,8 +24,7 @@ interface Props {
   recargarClave: number;
   // Abre directo el formulario de nuevo pedido (botón de Inicio).
   abrirNuevo?: boolean;
-  // Desde la ficha de Inicio: abre en "Todos los pendientes", o directo en un pedido.
-  verPendientes?: boolean;
+  // Desde la ficha de Inicio: abre directo en un pedido.
   pedidoInicial?: Pedido | null;
 }
 
@@ -42,9 +42,9 @@ function textoOrigen(item: PedidoItem): string {
   return item.proveedorId ? item.proveedorNombre ?? 'Proveedor' : 'Mi stock';
 }
 
-export function Pedidos({ onCerrar, onConvertir, recargarClave, abrirNuevo, verPendientes, pedidoInicial }: Props) {
+export function Pedidos({ onCerrar, onConvertir, recargarClave, abrirNuevo, pedidoInicial }: Props) {
   const [dia, setDia] = useState(hoyISO());
-  const [soloPendientes, setSoloPendientes] = useState(!!verPendientes);
+  const [filtro, setFiltro] = useState<'todos' | 'pendientes' | 'dia'>('todos');
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
   const [cargando, setCargando] = useState(true);
   const [mensaje, setMensaje] = useState<string | null>(null);
@@ -54,20 +54,29 @@ export function Pedidos({ onCerrar, onConvertir, recargarClave, abrirNuevo, verP
   );
   const [seleccionado, setSeleccionado] = useState<Pedido | null>(pedidoInicial ?? null);
 
+  // Si se cambia de filtro antes de que responda el anterior, solo cuenta el ultimo.
+  const ultimaCarga = useRef(0);
+
   async function cargar() {
+    const carga = ++ultimaCarga.current;
     setCargando(true);
     try {
-      setPedidos(await obtenerPedidos(soloPendientes ? { estado: 'pendiente' } : { fecha: dia }));
+      const lista =
+        filtro === 'todos'
+          ? await obtenerTodosLosPedidos()
+          : await obtenerPedidos(filtro === 'pendientes' ? { estado: 'pendiente' } : { fecha: dia });
+      if (carga === ultimaCarga.current) setPedidos(lista);
     } catch (err: any) {
+      if (carga !== ultimaCarga.current) return;
       setMensaje(err.message || 'No se pudieron cargar los pedidos.');
     } finally {
-      setCargando(false);
+      if (carga === ultimaCarga.current) setCargando(false);
     }
   }
 
   useEffect(() => {
     cargar();
-  }, [dia, soloPendientes, recargarClave]);
+  }, [dia, filtro, recargarClave]);
 
   // Si se estaba viendo un pedido y acaba de convertirse, se refresca su detalle.
   useEffect(() => {
@@ -132,63 +141,71 @@ export function Pedidos({ onCerrar, onConvertir, recargarClave, abrirNuevo, verP
         + Nuevo pedido
       </button>
 
-      <div className="pedido-selector-dia">
-        {!soloPendientes && (
-          <>
-            <button className="boton-secundario pedido-btn-chico" aria-label="Día anterior" onClick={() => setDia(sumarDiasISO(dia, -1))}>‹</button>
-            <input type="date" value={dia} onChange={(e) => e.target.value && setDia(e.target.value)} />
-            <button className="boton-secundario pedido-btn-chico" aria-label="Día siguiente" onClick={() => setDia(sumarDiasISO(dia, 1))}>›</button>
-          </>
-        )}
-      </div>
+      {filtro === 'dia' && (
+        <div className="pedido-selector-dia">
+          <button className="boton-secundario pedido-btn-chico" aria-label="Día anterior" onClick={() => setDia(sumarDiasISO(dia, -1))}>‹</button>
+          <input type="date" value={dia} onChange={(e) => e.target.value && setDia(e.target.value)} />
+          <button className="boton-secundario pedido-btn-chico" aria-label="Día siguiente" onClick={() => setDia(sumarDiasISO(dia, 1))}>›</button>
+        </div>
+      )}
       <div className="pedido-filtros">
+        <button className={`pedido-chip ${filtro === 'todos' ? 'activo' : ''}`} onClick={() => setFiltro('todos')}>
+          Todos
+        </button>
+        <button className={`pedido-chip ${filtro === 'pendientes' ? 'activo' : ''}`} onClick={() => setFiltro('pendientes')}>
+          Pendientes
+        </button>
         <button
-          className={`pedido-chip ${!soloPendientes && esHoy ? 'activo' : ''}`}
+          className={`pedido-chip ${filtro === 'dia' && esHoy ? 'activo' : ''}`}
           onClick={() => {
-            setSoloPendientes(false);
+            setFiltro('dia');
             setDia(hoyISO());
           }}
         >
           Hoy
         </button>
-        <button className={`pedido-chip ${soloPendientes ? 'activo' : ''}`} onClick={() => setSoloPendientes(true)}>
-          Todos los pendientes
-        </button>
       </div>
-      <p className="t-tenue-13-m0">{soloPendientes ? 'Todos los pedidos pendientes' : formatoFecha(dia)}</p>
 
       {cargando ? (
         <p className="sin-resultados">Cargando pedidos...</p>
       ) : pedidos.length === 0 ? (
-        <p className="sin-resultados">No hay pedidos {soloPendientes ? 'pendientes' : 'para este día'}.</p>
+        <p className="sin-resultados">{filtro === 'todos' ? 'Todavía no hay pedidos' : filtro === 'pendientes' ? 'No hay pedidos pendientes' : 'No hay pedidos para este día'}.</p>
       ) : (
-        pedidos.map((p) => (
-          <div
-            key={p.id}
-            className="pedido-tarjeta"
-            onClick={() => {
-              setSeleccionado(p);
-              setVista('detalle');
-            }}
-          >
-            <div className="pedido-tarjeta-cabeza">
-              <strong>#{p.folio} · {p.cliente.nombre}</strong>
-              <span className={`pedido-estado ${p.estado}`}>{ETIQUETA_ESTADO[p.estado]}</span>
-            </div>
-            <div className="t-tenue-13">
-              Entrega: {formatoFecha(diaDe(p))}
-              {esAtrasado(p) && <span className="pedido-atrasado"> · Atrasado</span>}
-            </div>
-            <ul className="pedido-resumen">
-              {p.items.map((i) => (
-                <li key={i.id}>
-                  {etiquetaCantidad(i)} · {i.producto} — {textoOrigen(i)}
-                  {i.nota && <span className="pedido-nota-renglon"> · {i.nota}</span>}
-                </li>
-              ))}
-            </ul>
-            {p.pesosCompletos && <div className="pedido-total">Total: {formatoMoneda(Number(p.totalEstimado))}</div>}
-          </div>
+        ordenarDiasParaLista(pedidos, hoyISO()).map((d) => (
+          <section key={d.dia} className="pedido-dia">
+            <h2 className={`pedido-dia-titulo${d.atrasado ? ' atrasado' : ''}`}>
+              <span>{d.titulo}{d.atrasado && ' · Atrasado'}</span>
+              <span>{d.pedidos.length} {d.pedidos.length === 1 ? 'pedido' : 'pedidos'}</span>
+            </h2>
+            {d.pedidos.map((p) => (
+              <div
+                key={p.id}
+                className="pedido-tarjeta"
+                onClick={() => {
+                  setSeleccionado(p);
+                  setVista('detalle');
+                }}
+              >
+                <div className="pedido-tarjeta-cabeza">
+                  <strong>#{p.folio} · {p.cliente.nombre}</strong>
+                  <span className={`pedido-estado ${p.estado}`}>{ETIQUETA_ESTADO[p.estado]}</span>
+                </div>
+                <div className="t-tenue-13">
+                  Entrega: {formatoFecha(diaDe(p))}
+                  {esAtrasado(p) && <span className="pedido-atrasado"> · Atrasado</span>}
+                </div>
+                <ul className="pedido-resumen">
+                  {p.items.map((i) => (
+                    <li key={i.id}>
+                      {etiquetaCantidad(i)} · {i.producto} — {textoOrigen(i)}
+                      {i.nota && <span className="pedido-nota-renglon"> · {i.nota}</span>}
+                    </li>
+                  ))}
+                </ul>
+                {p.pesosCompletos && <div className="pedido-total">Total: {formatoMoneda(Number(p.totalEstimado))}</div>}
+              </div>
+            ))}
+          </section>
         ))
       )}
     </div>
@@ -206,7 +223,7 @@ interface DetalleProps {
 function PedidoDetalle({ pedido, onActualizado, onEditar, onConvertir, onVolver }: DetalleProps) {
   const pendiente = pedido.estado === 'pendiente';
   const [pesos, setPesos] = useState<Record<string, string>>(() =>
-    Object.fromEntries(pedido.items.map((i) => [i.id, i.pesoReal != null ? String(Number(i.pesoReal)) : '']))
+    Object.fromEntries(pedido.items.map((i) => [i.id, pesoInicial(i)]))
   );
   const [precios, setPrecios] = useState<Record<string, string>>(() =>
     Object.fromEntries(pedido.items.map((i) => [i.id, String(Number(i.precioUnitario))]))
@@ -326,7 +343,9 @@ function PedidoDetalle({ pedido, onActualizado, onEditar, onConvertir, onVolver 
                   inputMode="decimal"
                   min="0"
                   step="any"
+                  placeholder="Falta pesar"
                   value={pesos[i.id]}
+                  onFocus={(e) => e.target.select()}
                   onChange={(e) => setPesos((prev) => ({ ...prev, [i.id]: e.target.value }))}
                 />
               </div>

@@ -14,6 +14,7 @@ import {
   obtenerResumenCartera,
   obtenerAntiguedadStock,
   obtenerNotasAntiguas,
+  obtenerClientesEnRiesgo,
   obtenerLlamadasDeHoy,
   obtenerProspectosDeHoy,
   obtenerPendientes,
@@ -393,7 +394,7 @@ export default function App() {
   const [pedidosRecarga, setPedidosRecarga] = useState(0);
   // Inicio > Crear pedido abre Pedidos directo en el formulario nuevo.
   const [abrirPedidoNuevo, setAbrirPedidoNuevo] = useState(false);
-  // Ficha de pedidos de Inicio: abre todos los pendientes, o directo en un pedido.
+  // Ficha de pedidos de Inicio: abre la lista, o directo en un pedido.
   const [pedidosDesdeInicio, setPedidosDesdeInicio] = useState<{ pedido: Pedido | null } | null>(null);
   useEffect(() => {
     if (pantallaActiva !== 'pedidos') {
@@ -626,7 +627,7 @@ export default function App() {
     }
   }
 
-  // Fichas de Pedidos, Cartera e Inventario critico de Inicio. Cada una falla por separado.
+  // Fichas de Pedidos, Cartera, Clientes en riesgo e Inventario critico de Inicio. Cada una falla por separado.
   async function cargarFichasInicio() {
     if (!usuario) return;
     obtenerPedidos({ estado: 'pendiente' })
@@ -637,6 +638,10 @@ export default function App() {
         .then((c) => { guardarPrevia('cartera', c); guardarPrevia('carteraError', false); })
         .catch(() => guardarPrevia('carteraError', true));
     }
+    if (puedeVer('analiticaVentas', usuario))
+      obtenerClientesEnRiesgo()
+        .then((c) => { guardarPrevia('riesgo', c); guardarPrevia('riesgoError', false); })
+        .catch(() => guardarPrevia('riesgoError', true));
     if (puedeVer('antiguedadStock', usuario))
       obtenerAntiguedadStock()
       .then((c) => { guardarPrevia('criticos', c); guardarPrevia('criticosError', false); })
@@ -1269,7 +1274,6 @@ export default function App() {
         <Pedidos
           catalogo={catalogo}
           abrirNuevo={abrirPedidoNuevo}
-          verPendientes={!!pedidosDesdeInicio}
           pedidoInicial={pedidosDesdeInicio?.pedido}
           onCerrar={() => abrirPantalla('inicio')}
           onConvertir={convertirPedidoEnVenta}
@@ -1416,6 +1420,7 @@ export default function App() {
           inventario: puedeVer('productos', usuario),
           cartera: puedeVer('cartera', usuario),
           notas: puedeVer('notasAntiguas', usuario),
+          clientesEnRiesgo: puedeVer('analiticaVentas', usuario),
           antiguedadStock: puedeVer('antiguedadStock', usuario),
         }}
         onNuevaVenta={iniciarVentaUnaPantalla}
@@ -1444,6 +1449,7 @@ export default function App() {
         llamadasPendientesHoyCount={llamadasPendientesHoyCount}
         onVerNotasAntiguas={() => abrirPantalla('notasAntiguas')}
         notasAntiguasCount={notasAntiguasCount}
+        onVerClientesEnRiesgo={() => abrirPantalla('analiticaVentas')}
         onVerAntiguedadStock={() => abrirPantalla('antiguedadStock')}
         mensajeGlobal={mensaje}
         onCerrarMensajeGlobal={() => setMensaje(null)}

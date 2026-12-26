@@ -30,6 +30,29 @@ export function agruparPedidosPorDia(pedidos: Pedido[], hoy: string): DiaDePedid
     });
 }
 
+/**
+ * Para la lista de Pedidos: primero lo que falta (dias con pendientes atrasados,
+ * hoy y lo que sigue) y al final los dias pasados ya resueltos, del mas reciente
+ * al mas viejo. Un dia pasado solo cuenta como atrasado si le queda un pendiente.
+ */
+export function ordenarDiasParaLista(pedidos: Pedido[], hoy: string): DiaDePedidos[] {
+  const dias = agruparPedidosPorDia(pedidos, hoy).map((d) => ({
+    ...d,
+    atrasado: d.atrasado && d.pedidos.some((p) => p.estado === 'pendiente'),
+  }));
+  const resuelto = (d: DiaDePedidos) => d.dia < hoy && !d.atrasado;
+  return [...dias.filter((d) => !resuelto(d)), ...dias.filter(resuelto).reverse()];
+}
+
+/**
+ * Kg con los que abre cada renglon: el peso ya guardado o, si se pidio por kilo,
+ * lo pedido. Cajas y piezas quedan vacias: 2 cajas no son 2 kg, hay que pesarlas.
+ */
+export function pesoInicial(item: Pick<PedidoItem, 'cantidad' | 'unidad' | 'pesoReal'>): string {
+  if (item.pesoReal != null) return String(Number(item.pesoReal));
+  return item.unidad === 'kg' ? String(Number(item.cantidad)) : '';
+}
+
 /** "3 cajas", "1 pieza" o "12.50 kg aprox.". */
 export function etiquetaCantidad(item: Pick<PedidoItem, 'cantidad' | 'unidad'>): string {
   const n = Number(item.cantidad);

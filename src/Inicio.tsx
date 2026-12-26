@@ -6,16 +6,19 @@ import type {
   NotaAntigua,
   Pendiente,
   ClienteCartera,
+  ClienteEnRiesgo,
   LoteAntiguo,
   Pedido,
 } from './api';
 import type { VentaPendiente } from './offline';
 import { hoyISO, partesEnZona } from './zonaHoraria';
 import { FichaPedidos } from './FichaPedidos';
+import { totalesCartera } from './totalesCartera';
+import { etiquetaMotivo } from './AdminAnaliticaVentas';
 
 // Listas completas de cada ficha, para la vista previa.
 // App.tsx ya las descarga para contarlas; aqui solo se muestran las primeras.
-// cartera/criticos en null = todavia cargando; *Error = fallo la carga.
+// cartera/criticos/riesgo en null = todavia cargando; *Error = fallo la carga.
 export interface PreviasInicio {
   ventasOffline: VentaPendiente[];
   llamadas: LlamadaHoy[];
@@ -26,6 +29,8 @@ export interface PreviasInicio {
   carteraError: boolean;
   criticos: LoteAntiguo[] | null;
   criticosError: boolean;
+  riesgo: ClienteEnRiesgo[] | null;
+  riesgoError: boolean;
   pedidos: Pedido[] | null; // todos los pendientes de entregar
   pedidosError: boolean;
 }
@@ -40,6 +45,8 @@ export const PREVIAS_VACIAS: PreviasInicio = {
   carteraError: false,
   criticos: null,
   criticosError: false,
+  riesgo: null,
+  riesgoError: false,
   pedidos: null,
   pedidosError: false,
 };
@@ -67,7 +74,7 @@ interface Ficha {
 const FILAS_POR_FICHA = 3;
 
 // Pantalla principal (landing) del POS: saludo, pedidos por dia, botones de accion y
-// cinco fichas de seguimiento. A proposito NO muestra el historial de
+// las fichas de seguimiento. A proposito NO muestra el historial de
 // ventas -- ese vive en su propia pantalla ("Ventas").
 
 // Que botones y fichas puede usar el usuario (lo decide App.tsx con puedeVer).
@@ -80,6 +87,7 @@ export interface PermisosInicio {
   inventario: boolean;
   cartera: boolean;
   notas: boolean;
+  clientesEnRiesgo: boolean;
   antiguedadStock: boolean;
 }
 
@@ -104,6 +112,7 @@ interface Props {
   llamadasPendientesHoyCount: number;
   onVerNotasAntiguas: () => void;
   notasAntiguasCount: number;
+  onVerClientesEnRiesgo: () => void;
   onVerAntiguedadStock: () => void;
   mensajeGlobal: string | null;
   onCerrarMensajeGlobal: () => void;
@@ -148,9 +157,8 @@ export function Inicio(props: Props) {
   if (props.puede.cartera) {
     // Solo saldos positivos: un saldo a favor no es deuda.
     const deudores = (p.cartera ?? []).filter((c) => Number(c.saldoTotal) > 0);
-    const totalCartera = deudores.reduce((acc, c) => acc + Number(c.saldoTotal), 0);
     fichas.push({
-      clave: 'cartera', icono: 'cartera', titulo: 'Cartera por cobrar', total: formatoMoneda(Math.round(totalCartera * 100) / 100), color: '#b45309',
+      clave: 'cartera', icono: 'cartera', titulo: 'Cartera por cobrar', total: formatoMoneda(totalesCartera(deudores).porCobrar), color: '#b45309',
       vacio: 'Sin saldos por cobrar',
       cargando: p.cartera === null && !p.carteraError,
       error: p.carteraError,
@@ -191,6 +199,25 @@ export function Inicio(props: Props) {
         derecha: formatoMoneda(n.saldoPendiente),
       })),
     });
+
+  // Dejaron de comprar o compran menos de lo normal para ellos. El servidor ya
+  // los manda del más urgente al menos.
+  if (props.puede.clientesEnRiesgo) {
+    const riesgo = p.riesgo ?? [];
+    fichas.push({
+      clave: 'riesgo', icono: 'objetivo', titulo: 'Clientes en riesgo', total: riesgo.length, color: '#a3375f',
+      vacio: 'Sin clientes en riesgo',
+      cargando: p.riesgo === null && !p.riesgoError,
+      error: p.riesgoError,
+      onAbrir: props.onVerClientesEnRiesgo,
+      filas: riesgo.map((c) => ({
+        clave: c.id,
+        principal: c.nombre,
+        secundario: etiquetaMotivo(c.motivo),
+        derecha: `Hace ${plural(c.diasSinComprar, 'día')}`, // de su última compra
+      })),
+    });
+  }
 
   // Lotes con más de 15 días en stock (solo quien puede ver costos/antigüedad).
   if (props.puede.antiguedadStock) {

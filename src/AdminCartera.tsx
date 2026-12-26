@@ -35,6 +35,7 @@ import {
   type PagoNota,
   type GrupoPagoCliente,
 } from './api';
+import { totalesCartera } from './totalesCartera';
 
 interface Props {
   onCerrar: () => void;
@@ -87,6 +88,10 @@ export function AdminCartera({ onCerrar, vencida = false, esAdmin = false }: Pro
 
   // Nivel 1: clientes
   const [clientes, setClientes] = useState<ClienteCartera[]>([]);
+  // Si no cargo, no se muestra un total de $0 que seria falso.
+  const [errorClientes, setErrorClientes] = useState(false);
+  // Solo en Cartera: lo vencido, para sumar toda la cartera. null = no se pudo cargar.
+  const [clientesVencida, setClientesVencida] = useState<ClienteCartera[] | null>(null);
 
   // Nivel 2: notas de un cliente
   const [clienteElegido, setClienteElegido] = useState<ClienteCartera | null>(null);
@@ -158,9 +163,15 @@ export function AdminCartera({ onCerrar, vencida = false, esAdmin = false }: Pro
   async function cargarClientes() {
     setCargando(true);
     try {
-      const data = await obtenerResumenCartera(vencida);
+      const [data, dataVencida] = await Promise.all([
+        obtenerResumenCartera(vencida),
+        vencida ? null : obtenerResumenCartera(true).catch(() => null),
+      ]);
       setClientes(data);
+      setClientesVencida(dataVencida);
+      setErrorClientes(false);
     } catch {
+      setErrorClientes(true);
       setMensaje('No se pudo cargar la cartera.');
     } finally {
       setCargando(false);
@@ -547,6 +558,9 @@ export function AdminCartera({ onCerrar, vencida = false, esAdmin = false }: Pro
     return coincideBusqueda(busquedaCartera, [c.nombre, c.telefono], [c.saldoTotal]);
   });
   const totalCartera = clientesFiltrados.reduce((acc, c) => acc + c.saldoTotal, 0);
+  // El de arriba es de toda la cartera: no cambia con la busqueda.
+  const totales = totalesCartera(clientes);
+  const totalVencida = clientesVencida && totalesCartera(clientesVencida).porCobrar;
 
   async function exportar() {
     setExportando(true);
@@ -723,7 +737,7 @@ export function AdminCartera({ onCerrar, vencida = false, esAdmin = false }: Pro
   return (
     <div className="pantalla-centrada pantalla-arriba">
       <div className="contenido-pantalla contenido-760">
-        <div className="fila-entre-centro">
+        <div className="fila-entre-centro cartera-encabezado">
           <h2>
             {nivel === 'clientes' && (vencida ? 'Cartera vencida' : 'Cartera')}
             {nivel === 'notas' && `Notas de ${clienteElegido?.nombre}`}
@@ -790,6 +804,38 @@ export function AdminCartera({ onCerrar, vencida = false, esAdmin = false }: Pro
         {/* ---------- NIVEL 1: CLIENTES ---------- */}
         {!cargando && nivel === 'clientes' && (
           <>
+            {!errorClientes && (
+              <div className="cartera-total">
+                {vencida ? (
+                  <div className="cartera-total-suma">
+                    <span>Total vencido</span>
+                    <strong>{formatoMoneda(totales.porCobrar)}</strong>
+                  </div>
+                ) : (
+                  <>
+                    <div>
+                      <span>Cartera</span>
+                      <span>{formatoMoneda(totales.porCobrar)}</span>
+                    </div>
+                    <div>
+                      <span>Cartera vencida</span>
+                      <span>{totalVencida === null ? 'No se pudo cargar' : formatoMoneda(totalVencida)}</span>
+                    </div>
+                    {totalVencida !== null && (
+                      <div className="cartera-total-suma">
+                        <span>Toda la cartera</span>
+                        <strong>{formatoMoneda(Math.round((totales.porCobrar + totalVencida) * 100) / 100)}</strong>
+                      </div>
+                    )}
+                  </>
+                )}
+                {totales.aFavor > 0 && (
+                  <span className="t-tenue-13">
+                    No se restan saldos a favor de clientes: {formatoMoneda(totales.aFavor)}
+                  </span>
+                )}
+              </div>
+            )}
             {vencida && (
               <p className="t-tenue-13-m0">
                 Notas a crédito con más de 1 año sin liquidarse y saldos heredados de antes del sistema. Se les

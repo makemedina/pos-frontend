@@ -239,13 +239,13 @@ export function PedidoFormulario({ pedido, diaInicial, onGuardado, onCancelar }:
                   min="0"
                   step="any"
                   value={r.cantidad}
-                  onChange={(e) => cambiar(r.clave, { cantidad: e.target.value })}
+                  onChange={(e) => cambiar(r.clave, { cantidad: e.target.value, pesoReal: null })}
                 />
                 <select
                   className="pf-unidad"
                   aria-label="Unidad"
                   value={r.unidad}
-                  onChange={(e) => cambiar(r.clave, { unidad: e.target.value as UnidadPedido })}
+                  onChange={(e) => cambiar(r.clave, { unidad: e.target.value as UnidadPedido, pesoReal: null })}
                 >
                   {(Object.keys(ETIQUETA_UNIDAD) as UnidadPedido[]).map((u) => (
                     <option key={u} value={u}>{ETIQUETA_UNIDAD[u]}</option>

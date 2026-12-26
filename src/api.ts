@@ -1644,11 +1644,19 @@ export async function obtenerCatalogoPedidos(): Promise<VarianteCatalogoPedido[]
   return manejarRespuesta(res);
 }
 
-/** Pedidos de un dia (si es hoy incluye los pendientes atrasados) o todos los pendientes. */
-export async function obtenerPedidos(filtro: { fecha: string } | { estado: 'pendiente' }): Promise<Pedido[]> {
+/** Pedidos de un dia (si es hoy incluye los pendientes atrasados) o todos los de un estado. */
+export async function obtenerPedidos(filtro: { fecha: string } | { estado: EstadoPedido }): Promise<Pedido[]> {
   const q = 'fecha' in filtro ? `fecha=${encodeURIComponent(filtro.fecha)}` : `estado=${filtro.estado}`;
   const res = await fetch(`${API_URL}/pedidos?${q}`, { headers: headerAuth() });
   return manejarRespuesta(res);
+}
+
+/** Todos los pedidos, en cualquier estado (el servidor filtra de a un estado). */
+export async function obtenerTodosLosPedidos(): Promise<Pedido[]> {
+  const estados: EstadoPedido[] = ['pendiente', 'convertido', 'cancelado'];
+  const listas = await Promise.all(estados.map((estado) => obtenerPedidos({ estado })));
+  // Si uno cambio de estado entre consultas podria venir dos veces.
+  return [...new Map(listas.flat().map((p) => [p.id, p])).values()];
 }
 
 export async function obtenerPedido(id: string): Promise<Pedido> {
