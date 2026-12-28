@@ -35,7 +35,7 @@ import {
   type PagoNota,
   type GrupoPagoCliente,
 } from './api';
-import { favorParaCompletar, totalesCartera } from './totalesCartera';
+import { favorParaCompletar, repartirSobrante, totalesCartera } from './totalesCartera';
 
 interface Props {
   onCerrar: () => void;
@@ -281,14 +281,14 @@ export function AdminCartera({ onCerrar, vencida = false, esAdmin = false }: Pro
         return resto;
       }
       const quedanSinMarcar = notasPendientesPago.some((m) => m.id !== n.id && !(m.id in prev));
-      const restante = Math.round((dineroPagoMultiple - totalAsignadoPago) * 100) / 100;
+      const restante = Math.round((dineroPagoMultiple - totalCapturadoPago) * 100) / 100;
       const monto = !quedanSinMarcar && restante > n.saldoPendiente ? restante : n.saldoPendiente;
       return { ...prev, [n.id]: String(monto) };
     });
   }
 
   const notasPendientesPago = notas.filter((n) => n.saldoPendiente > 0);
-  const totalAsignadoPago = notasPendientesPago.reduce(
+  const totalCapturadoPago = notasPendientesPago.reduce(
     (acc, n) => acc + (Number(asignacionesPago[n.id]) || 0),
     0
   );
@@ -301,6 +301,13 @@ export function AdminCartera({ onCerrar, vencida = false, esAdmin = false }: Pro
         notasPendientesPago.map((n) => ({ asignado: Number(asignacionesPago[n.id]) || 0, saldo: n.saldoPendiente }))
       )
     : 0;
+  // Con todas las notas cubiertas, lo que sobra queda como saldo a favor.
+  const { montos: montosPagoMultiple, aFavor: quedaAFavorMultiple } = repartirSobrante(
+    dineroPagoMultiple + favorPagoMultiple,
+    notasPendientesPago.map((n) => ({ asignado: Number(asignacionesPago[n.id]) || 0, saldo: n.saldoPendiente }))
+  );
+  const totalAsignadoPago = montosPagoMultiple.reduce((acc, m) => acc + m, 0);
+  const quedanNotasSinCubrir = notasPendientesPago.some((n, i) => montosPagoMultiple[i] < n.saldoPendiente);
   const restantePorDistribuir = Math.round((dineroPagoMultiple + favorPagoMultiple - totalAsignadoPago) * 100) / 100;
 
   async function handlePagoMultiple(e: React.FormEvent) {
@@ -308,7 +315,7 @@ export function AdminCartera({ onCerrar, vencida = false, esAdmin = false }: Pro
     if (!clienteElegido) return;
 
     const asignaciones = notasPendientesPago
-      .map((n) => ({ ventaId: n.id, monto: Number(asignacionesPago[n.id]) || 0 }))
+      .map((n, i) => ({ ventaId: n.id, monto: montosPagoMultiple[i] }))
       .filter((a) => a.monto > 0);
 
     if (asignaciones.length === 0) {
@@ -483,6 +490,11 @@ export function AdminCartera({ onCerrar, vencida = false, esAdmin = false }: Pro
       saldoTotalCliente: clienteElegido.saldoTotal,
     });
   }
+
+  const totalAbono = (Number(montoEfectivo) || 0) + (Number(montoTransferencia) || 0) + (Number(montoSaldoFavor) || 0);
+  const quedaAFavorAbono = notaElegida
+    ? repartirSobrante(totalAbono, [{ asignado: totalAbono, saldo: Math.max(0, notaElegida.saldoPendiente) }]).aFavor
+    : 0;
 
   async function handlePago(e: React.FormEvent) {
     e.preventDefault();
@@ -1072,6 +1084,14 @@ export function AdminCartera({ onCerrar, vencida = false, esAdmin = false }: Pro
                   </p>
                 )}
 
+                {quedaAFavorMultiple > 0 && Math.abs(restantePorDistribuir) <= 0.01 && (
+                  <div className="banner-mensaje" role="status" style={{ margin: 0, cursor: 'default' }}>
+                    El pago es mayor al saldo de las notas marcadas: {formatoMoneda(quedaAFavorMultiple)} quedarán como saldo a favor de{' '}
+                    {clienteElegido?.nombre}.
+                    {quedanNotasSinCubrir && ' Todavía tiene otras notas pendientes a las que puedes asignarlo.'}
+                  </div>
+                )}
+
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, paddingTop: 4 }}>
                   <span>Total a registrar</span>
                   <span>{formatoMoneda(totalAsignadoPago)}</span>
@@ -1368,11 +1388,15 @@ export function AdminCartera({ onCerrar, vencida = false, esAdmin = false }: Pro
                 <div className="subtotal-linea">
                   <span>Total a abonar</span>
                   <strong>
-                    {formatoMoneda(
-                      (Number(montoEfectivo) || 0) + (Number(montoTransferencia) || 0) + (Number(montoSaldoFavor) || 0)
-                    )}
+                    {formatoMoneda(totalAbono)}
                   </strong>
                 </div>
+                {quedaAFavorAbono > 0 && (
+                  <div className="banner-mensaje" role="status" style={{ margin: 0, cursor: 'default' }}>
+                    El abono es mayor al saldo de la nota: {formatoMoneda(quedaAFavorAbono)} quedarán como saldo a favor de{' '}
+                    {clienteElegido?.nombre}.
+                  </div>
+                )}
                 <button type="submit" disabled={guardandoPago}>
                   {guardandoPago ? 'Guardando...' : 'Guardar pago'}
                 </button>

@@ -20,3 +20,19 @@ export function favorParaCompletar(disponible: number, dinero: number, notas: { 
   const deuda = notas.reduce((acc, n) => acc + Math.min(n.asignado, n.saldo), 0);
   return redondear2(Math.max(0, Math.min(disponible, deuda - dinero)));
 }
+
+/**
+ * Montos finales de un pago repartido entre notas (mismo orden que `notas`).
+ * Si todas las notas pendientes ya quedaron cubiertas y sobra dinero, el resto
+ * se suma a la ultima para que se guarde como saldo a favor del cliente.
+ * `aFavor` es lo que se paga por encima de lo que deben las notas.
+ */
+export function repartirSobrante(dinero: number, notas: { asignado: number; saldo: number }[]) {
+  const montos = notas.map((n) => n.asignado);
+  const sobra = redondear2(dinero - montos.reduce((acc, m) => acc + m, 0));
+  if (sobra > 0 && notas.length > 0 && notas.every((n) => n.asignado >= n.saldo)) {
+    montos[montos.length - 1] = redondear2(montos[montos.length - 1] + sobra);
+  }
+  const aFavor = redondear2(notas.reduce((acc, n, i) => acc + Math.max(0, montos[i] - n.saldo), 0));
+  return { montos, aFavor };
+}
