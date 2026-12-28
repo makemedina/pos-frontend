@@ -97,7 +97,6 @@ import {
 import { VentasOffline } from './VentasOffline';
 import { AdminAutorizaciones } from './AdminAutorizaciones';
 import { EsperaAutorizacion } from './EsperaAutorizacion';
-import { hoyISO } from './zonaHoraria';
 
 type Pantalla =
   | 'inicio'
@@ -489,7 +488,7 @@ export default function App() {
       cargarCatalogo();
       refrescarCacheOffline();
       cargarCotizacionesPendientesCount();
-      cargarPendientesHoy();
+      cargarPendientes();
       if (usuario.rolBase === 'administrador' || usuario.permisos?.puedeVerCarteraGeneral) {
         cargarNotasAntiguasCount();
       }
@@ -658,12 +657,10 @@ export default function App() {
     }
   }
 
-  // Recordatorios/tareas (Pendientes) que ya tocan: de hoy o vencidos.
-  async function cargarPendientesHoy() {
+  // Recordatorios/tareas (Pendientes) sin hacer: vencidos, de hoy y futuros.
+  async function cargarPendientes() {
     try {
-      const hoy = hoyISO();
-      const todos = await obtenerPendientes(false);
-      guardarPrevia('pendientes', todos.filter((p) => !p.hecho && p.fecha.slice(0, 10) <= hoy));
+      guardarPrevia('pendientes', await obtenerPendientes(false));
     } catch {
       // Sin conexion: se deja como estaba.
     }
@@ -922,7 +919,7 @@ export default function App() {
     if (pantalla === 'inicio') {
       cargarFichasInicio();
       cargarCotizacionesPendientesCount();
-      cargarPendientesHoy();
+      cargarPendientes();
     }
   }
 

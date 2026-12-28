@@ -13,6 +13,7 @@ import type {
 import type { VentaPendiente } from './offline';
 import { hoyISO, partesEnZona } from './zonaHoraria';
 import { FichaPedidos } from './FichaPedidos';
+import { agruparPendientesPorDia } from './pendientesPorDia';
 import { totalesCartera } from './totalesCartera';
 import { etiquetaMotivo } from './AdminAnaliticaVentas';
 
@@ -65,6 +66,8 @@ interface Ficha {
   total: string | number;
   color: string;
   filas: FilaPrevia[];
+  // Con esto se muestran TODAS las filas, agrupadas por dia y a todo lo ancho.
+  dias?: { clave: string; titulo: string; vencido: boolean; filas: FilaPrevia[] }[];
   vacio: string; // texto cuando no hay nada
   cargando?: boolean;
   error?: boolean;
@@ -129,6 +132,22 @@ function plural(n: number, singular: string, pluralTexto = `${singular}s`) {
   return `${n} ${n === 1 ? singular : pluralTexto}`;
 }
 
+function FilasDeFicha({ filas }: { filas: FilaPrevia[] }) {
+  return (
+    <>
+      {filas.map((r) => (
+        <span key={r.clave} className="inicio-ficha-fila">
+          <span className="inicio-ficha-fila-texto">
+            <span className="inicio-ficha-principal">{r.principal}</span>
+            {r.secundario && <span className="inicio-ficha-secundario">{r.secundario}</span>}
+          </span>
+          {r.derecha && <span className="inicio-ficha-derecha">{r.derecha}</span>}
+        </span>
+      ))}
+    </>
+  );
+}
+
 export function Inicio(props: Props) {
   const ahora = new Date();
   const fechaTexto = formatearDia(ahora, { weekday: 'long', day: 'numeric', month: 'long' });
@@ -136,23 +155,23 @@ export function Inicio(props: Props) {
   const primerNombre = props.nombreUsuario.trim().split(/\s+/)[0] || props.nombreUsuario;
 
   const p = props.previas;
-  const hoy = hoyISO();
   const fichas: Ficha[] = [];
 
   fichas.push({
     clave: 'pendientes', icono: 'tarea', titulo: 'Pendientes', total: p.pendientes.length, color: '#5b6b9a',
     vacio: 'Todo al día',
     onAbrir: props.onVerPendientes,
-    filas: [...p.pendientes].sort((a, b) => a.fecha.localeCompare(b.fecha)).map((t) => {
-      const diaTarea = t.fecha.slice(0, 10);
-      const vencido = diaTarea < hoy;
-      return {
+    filas: [],
+    dias: agruparPendientesPorDia(p.pendientes, hoyISO()).map((d) => ({
+      clave: d.dia,
+      titulo: d.vencido ? `${d.titulo} · Vencido` : d.titulo,
+      vencido: d.vencido,
+      filas: d.pendientes.map((t) => ({
         clave: t.id,
         principal: t.concepto,
         secundario: [t.cliente?.nombre, t.notas].filter(Boolean).join(' · ') || undefined,
-        derecha: vencido ? `Vencido ${formatearDia(diaTarea, { day: 'numeric', month: 'short' })}` : 'Hoy',
-      };
-    }),
+      })),
+    })),
   });
 
   if (props.puede.cartera) {
@@ -316,19 +335,21 @@ export function Inicio(props: Props) {
                     <span className="inicio-todo-al-dia">No se pudo cargar</span>
                   ) : f.cargando ? (
                     <span className="inicio-todo-al-dia">Cargando…</span>
+                  ) : f.dias && f.dias.length > 0 ? (
+                    f.dias.map((d) => (
+                      <span key={d.clave} className="inicio-ficha-dia">
+                        <span className={`inicio-pedidos-dia${d.vencido ? ' atrasado' : ''}`}>
+                          <span>{d.titulo}</span>
+                          <span>{plural(d.filas.length, 'pendiente')}</span>
+                        </span>
+                        <FilasDeFicha filas={d.filas} />
+                      </span>
+                    ))
                   ) : visibles.length === 0 ? (
                     <span className="inicio-todo-al-dia">{f.vacio}</span>
                   ) : (
                     <span className="inicio-ficha-filas">
-                      {visibles.map((r) => (
-                        <span key={r.clave} className="inicio-ficha-fila">
-                          <span className="inicio-ficha-fila-texto">
-                            <span className="inicio-ficha-principal">{r.principal}</span>
-                            {r.secundario && <span className="inicio-ficha-secundario">{r.secundario}</span>}
-                          </span>
-                          {r.derecha && <span className="inicio-ficha-derecha">{r.derecha}</span>}
-                        </span>
-                      ))}
+                      <FilasDeFicha filas={visibles} />
                     </span>
                   )}
                   <span className="inicio-ficha-pie">
@@ -339,7 +360,7 @@ export function Inicio(props: Props) {
               );
               const estilo = { ['--color-ficha' as string]: f.color };
               return f.onAbrir ? (
-                <button key={f.clave} type="button" className="inicio-ficha" style={estilo} onClick={f.onAbrir}>
+                <button key={f.clave} type="button" className={`inicio-ficha${f.dias ? ' inicio-ficha-ancha' : ''}`} style={estilo} onClick={f.onAbrir}>
                   {contenido}
                 </button>
               ) : (

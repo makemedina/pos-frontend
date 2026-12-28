@@ -1922,6 +1922,9 @@ textarea:focus {
   border-bottom: 1px solid var(--borde-suave);
 }
 
+.inicio-ficha-ancha { grid-column: 1 / -1; }
+.inicio-ficha-dia { display: flex; flex-direction: column; }
+
 .inicio-ficha-fila-texto {
   display: flex;
   flex-direction: column;
