@@ -9,6 +9,14 @@ export interface DiaDePedidos {
   pedidos: Pedido[];
 }
 
+/** "Hoy · martes 22 dic", "Ayer · ...", "Mañana · ..." o "Domingo 20 dic" (con año si no es el actual). */
+export function tituloDia(dia: string, hoy: string): string {
+  const otroAnio = dia.slice(0, 4) !== hoy.slice(0, 4);
+  const fecha = formatearDia(dia, { weekday: 'long', day: 'numeric', month: 'short', ...(otroAnio && { year: 'numeric' as const }) }).replace(/ de /g, ' ');
+  const cerca = dia === hoy ? 'Hoy' : dia === sumarDiasISO(hoy, 1) ? 'Mañana' : dia === sumarDiasISO(hoy, -1) ? 'Ayer' : null;
+  return cerca ? `${cerca} · ${fecha}` : fecha.charAt(0).toUpperCase() + fecha.slice(1);
+}
+
 /** Agrupa por dia de entrega, del mas viejo al mas lejano; dentro del dia, por folio. */
 export function agruparPedidosPorDia(pedidos: Pedido[], hoy: string): DiaDePedidos[] {
   const porDia = new Map<string, Pedido[]>();
@@ -19,11 +27,9 @@ export function agruparPedidosPorDia(pedidos: Pedido[], hoy: string): DiaDePedid
   return [...porDia.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([dia, lista]) => {
-      const fecha = formatearDia(dia, { weekday: 'long', day: 'numeric', month: 'short' }).replace(' de ', ' ');
-      const cerca = dia === hoy ? 'Hoy' : dia === sumarDiasISO(hoy, 1) ? 'Mañana' : null;
       return {
         dia,
-        titulo: cerca ? `${cerca} · ${fecha}` : fecha.charAt(0).toUpperCase() + fecha.slice(1),
+        titulo: tituloDia(dia, hoy),
         atrasado: dia < hoy,
         pedidos: [...lista].sort((a, b) => a.folio - b.folio),
       };

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { totalesCartera } from './totalesCartera';
+import { favorParaCompletar, totalesCartera } from './totalesCartera';
 
 describe('totalesCartera', () => {
   it('separa lo que deben de los saldos a favor', () => {
@@ -13,5 +13,21 @@ describe('totalesCartera', () => {
 
   it('sin clientes todo es cero', () => {
     expect(totalesCartera([])).toEqual({ porCobrar: 0, aFavor: 0, neto: 0, deudores: 0 });
+  });
+});
+
+describe('favorParaCompletar', () => {
+  it('sin dinero cubre la nota completa si alcanza', () => {
+    expect(favorParaCompletar(0.51, 0, [{ asignado: 0.48, saldo: 0.48 }])).toBe(0.48);
+  });
+
+  it('solo cubre lo que falta despues del dinero', () => {
+    expect(favorParaCompletar(100, 1708.2, [{ asignado: 1708.68, saldo: 1708.68 }])).toBe(0.48);
+    expect(favorParaCompletar(100, 500, [{ asignado: 500, saldo: 500 }])).toBe(0);
+  });
+
+  it('no pasa de lo disponible ni paga de mas', () => {
+    expect(favorParaCompletar(30, 0, [{ asignado: 50, saldo: 50 }])).toBe(30);
+    expect(favorParaCompletar(100, 0, [{ asignado: 80, saldo: 50 }])).toBe(50);
   });
 });

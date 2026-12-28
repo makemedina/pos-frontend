@@ -13,6 +13,7 @@ import {
   type Producto,
 } from './api';
 import { hoyISO, inicioDeMesISO } from './zonaHoraria';
+import { agruparVentasPorDia } from './ventasPorDia';
 
 interface Props {
   onCerrar?: () => void;
@@ -457,49 +458,57 @@ export function AdminHistorialVentas({
         ) : ventas.length === 0 ? (
           <p className="t-tenue">No hay ventas con esos filtros.</p>
         ) : (
-          <div className="lista-tarjetas grid-gap-075">
-            {ventas.map((v) => (
-              <div
-                key={v.id}
-                className="tarjeta-click"
-                onClick={() => setNotaAbierta(v.id)}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                  <div>
-                    <strong>Venta #{v.folio}</strong>
-                    <div className="t-tenue-13">
-                      {formatoFechaHora(new Date(v.fecha))}
-                    </div>
-                    <div className="fs-13">
-                      <span style={{ fontSize: 16, fontWeight: 700, color: 'var(--acento)' }}>{v.cliente.nombre}</span> · {v.cliente.telefono}
-                    </div>
-                    <div className="t-tenue-12">
-                      Vendio: {v.vendedor.nombre} · {v.metodosPago.map(etiquetaMetodoPago).join(', ') || 'sin pago registrado'}
-                    </div>
-                  </div>
-                  <div className="t-der">
-                    <div><strong>{formatoMoneda(v.total)}</strong></div>
-                    {v.cancelada ? (
-                      <div style={{ fontSize: 12, color: 'var(--peligro)', fontWeight: 700 }}>❌ Cancelada</div>
-                    ) : (
-                      <div style={{ fontSize: 12, color: v.estadoPago === 'pagada' ? 'var(--exito)' : 'var(--peligro)' }}>
-                        {v.estadoPago === 'pagada' ? 'Pagada' : `Saldo: ${formatoMoneda(v.saldoPendiente)}`}
+          agruparVentasPorDia(ventas, hoyISO()).map((d) => (
+            <section key={d.dia} className="pedido-dia">
+              <h3 className="pedido-dia-titulo">
+                <span>{d.titulo}</span>
+                <span>{d.ventas.length} {d.ventas.length === 1 ? 'venta' : 'ventas'} · {formatoMoneda(d.total)}</span>
+              </h3>
+              <div className="lista-tarjetas grid-gap-075">
+                {d.ventas.map((v) => (
+                  <div
+                    key={v.id}
+                    className="tarjeta-click"
+                    onClick={() => setNotaAbierta(v.id)}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                      <div>
+                        <strong>Venta #{v.folio}</strong>
+                        <div className="t-tenue-13">
+                          {formatoHora(v.fecha)}
+                        </div>
+                        <div className="fs-13">
+                          <span style={{ fontSize: 16, fontWeight: 700, color: 'var(--acento)' }}>{v.cliente.nombre}</span> · {v.cliente.telefono}
+                        </div>
+                        <div className="t-tenue-12">
+                          Vendio: {v.vendedor.nombre} · {v.metodosPago.map(etiquetaMetodoPago).join(', ') || 'sin pago registrado'}
+                        </div>
                       </div>
-                    )}
-                  </div>
-                </div>
-
-                <div style={{ marginTop: 8, fontSize: 13, color: 'var(--texto-fuerte)' }}>
-                  {v.items.map((it, idx) => (
-                    <div key={idx} className="fila-entre">
-                      <span>{it.producto} {it.marca} · {formatoKg(it.cantidad)} kg</span>
-                      <span>{formatoMoneda((it.cantidad * it.precioUnitario))}</span>
+                      <div className="t-der">
+                        <div><strong>{formatoMoneda(v.total)}</strong></div>
+                        {v.cancelada ? (
+                          <div style={{ fontSize: 12, color: 'var(--peligro)', fontWeight: 700 }}>❌ Cancelada</div>
+                        ) : (
+                          <div style={{ fontSize: 12, color: v.estadoPago === 'pagada' ? 'var(--exito)' : 'var(--peligro)' }}>
+                            {v.estadoPago === 'pagada' ? 'Pagada' : `Saldo: ${formatoMoneda(v.saldoPendiente)}`}
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  ))}
-                </div>
+
+                    <div style={{ marginTop: 8, fontSize: 13, color: 'var(--texto-fuerte)' }}>
+                      {v.items.map((it, idx) => (
+                        <div key={idx} className="fila-entre">
+                          <span>{it.producto} {it.marca} · {formatoKg(it.cantidad)} kg</span>
+                          <span>{formatoMoneda((it.cantidad * it.precioUnitario))}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
+            </section>
+          ))
         )}
       </div>
 

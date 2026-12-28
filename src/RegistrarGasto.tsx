@@ -84,7 +84,7 @@ export function RegistrarGasto({ categorias, automoviles, esAdmin, onCategoriaCr
     }
     ultimaBusquedaProveedor.current = valor;
     try {
-      const encontrados = await buscarProveedores(valor.trim());
+      const encontrados = await buscarProveedores(valor.trim(), 'gastos');
       // Si el usuario siguio tecleando, no pisar con resultados viejos.
       if (ultimaBusquedaProveedor.current === valor) setResultadosProveedor(encontrados);
     } catch {
@@ -103,7 +103,7 @@ export function RegistrarGasto({ categorias, automoviles, esAdmin, onCategoriaCr
   async function crearProveedorDesdeGasto() {
     if (!busquedaProveedor.trim()) return;
     try {
-      const nuevo = await crearProveedorRapido(busquedaProveedor.trim());
+      const nuevo = await crearProveedorRapido(busquedaProveedor.trim(), undefined, 'gastos');
       setProveedorElegido(nuevo);
       setResultadosProveedor([]);
       setBusquedaProveedor('');

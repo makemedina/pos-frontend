@@ -965,16 +965,28 @@ export async function cancelarVenta(
 
 // ---------- PROVEEDORES ----------
 
+// Para que se usa el proveedor: compras de producto o gastos.
+export const TIPOS_PROVEEDOR = [
+  { valor: 'mercancia', etiqueta: 'Mercancía' },
+  { valor: 'gastos', etiqueta: 'Gastos' },
+] as const;
+
+export type TipoProveedor = (typeof TIPOS_PROVEEDOR)[number]['valor'];
+
 export interface Proveedor {
   id: string;
   nombre: string;
   telefono: string | null;
+  // null = sin clasificar.
+  tipo?: TipoProveedor | null;
   // Decimal de Prisma: llega como texto. Lo que se le pago de mas.
   saldoAFavor?: string | number;
 }
 
-export async function buscarProveedores(query: string): Promise<Proveedor[]> {
-  const res = await fetch(`${API_URL}/proveedores?q=${encodeURIComponent(query)}`, { headers: headerAuth() });
+// `preferir` solo ordena: los de ese tipo salen primero, sin ocultar los demas.
+export async function buscarProveedores(query: string, preferir?: TipoProveedor): Promise<Proveedor[]> {
+  const orden = preferir ? `&preferir=${preferir}` : '';
+  const res = await fetch(`${API_URL}/proveedores?q=${encodeURIComponent(query)}${orden}`, { headers: headerAuth() });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
     throw errorDelServidor(res.status, data, 'No se pudo buscar proveedores');
@@ -992,11 +1004,11 @@ export async function obtenerProveedoresUsadosEnGastos(): Promise<Proveedor[]> {
   return res.json();
 }
 
-export async function crearProveedorRapido(nombre: string, telefono?: string): Promise<Proveedor> {
+export async function crearProveedorRapido(nombre: string, telefono?: string, tipo?: TipoProveedor): Promise<Proveedor> {
   const res = await fetch(`${API_URL}/proveedores`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...headerAuth() },
-    body: JSON.stringify({ nombre, telefono }),
+    body: JSON.stringify({ nombre, telefono, tipo }),
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
@@ -1016,7 +1028,7 @@ export async function obtenerProveedoresTodos(): Promise<Proveedor[]> {
 
 export async function actualizarProveedor(
   id: string,
-  datos: { nombre?: string; telefono?: string }
+  datos: { nombre?: string; telefono?: string; tipo?: TipoProveedor | null }
 ): Promise<Proveedor> {
   const res = await fetch(`${API_URL}/proveedores/${id}`, {
     method: 'PUT',

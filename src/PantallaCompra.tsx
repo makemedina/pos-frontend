@@ -58,12 +58,12 @@ export function PantallaCompra({ onCompletada, onCerrar }: Props) {
       setResultadosProveedor([]);
       return;
     }
-    setResultadosProveedor(await buscarProveedores(valor));
+    setResultadosProveedor(await buscarProveedores(valor, 'mercancia'));
   }
 
   async function guardarProveedorNuevo() {
     if (!nombreProveedorNuevo) return;
-    const p = await crearProveedorRapido(nombreProveedorNuevo);
+    const p = await crearProveedorRapido(nombreProveedorNuevo, undefined, 'mercancia');
     setProveedorSeleccionado(p);
     setAltaProveedor(false);
   }

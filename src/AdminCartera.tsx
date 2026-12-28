@@ -35,7 +35,7 @@ import {
   type PagoNota,
   type GrupoPagoCliente,
 } from './api';
-import { totalesCartera } from './totalesCartera';
+import { favorParaCompletar, totalesCartera } from './totalesCartera';
 
 interface Props {
   onCerrar: () => void;
@@ -107,6 +107,8 @@ export function AdminCartera({ onCerrar, vencida = false, esAdmin = false }: Pro
   const [mostrarPagoMultiple, setMostrarPagoMultiple] = useState(false);
   const [efectivoPagoMultiple, setEfectivoPagoMultiple] = useState('');
   const [transferenciaPagoMultiple, setTransferenciaPagoMultiple] = useState('');
+  // Completar el pago con el saldo a favor del cliente (saldoFavorDisponible).
+  const [usarFavorMultiple, setUsarFavorMultiple] = useState(false);
   const [asignacionesPago, setAsignacionesPago] = useState<Record<string, string>>({});
   const [guardandoPagoMultiple, setGuardandoPagoMultiple] = useState(false);
   const [guardandoPago, setGuardandoPago] = useState(false);
@@ -243,6 +245,9 @@ export function AdminCartera({ onCerrar, vencida = false, esAdmin = false }: Pro
     setEfectivoPagoMultiple('');
     setTransferenciaPagoMultiple('');
     setFotoComprobantePagoMultiple(null);
+    setUsarFavorMultiple(false);
+    setSaldoFavorDisponible(0);
+    if (clienteElegido) obtenerSaldoAFavor(clienteElegido.id).then(setSaldoFavorDisponible).catch(() => {});
     setMostrarPagoMultiple(true);
   }
 
@@ -276,7 +281,7 @@ export function AdminCartera({ onCerrar, vencida = false, esAdmin = false }: Pro
         return resto;
       }
       const quedanSinMarcar = notasPendientesPago.some((m) => m.id !== n.id && !(m.id in prev));
-      const restante = montoPagoMultipleTotal - totalAsignadoPago;
+      const restante = Math.round((dineroPagoMultiple - totalAsignadoPago) * 100) / 100;
       const monto = !quedanSinMarcar && restante > n.saldoPendiente ? restante : n.saldoPendiente;
       return { ...prev, [n.id]: String(monto) };
     });
@@ -287,8 +292,16 @@ export function AdminCartera({ onCerrar, vencida = false, esAdmin = false }: Pro
     (acc, n) => acc + (Number(asignacionesPago[n.id]) || 0),
     0
   );
-  const montoPagoMultipleTotal = (Number(efectivoPagoMultiple) || 0) + (Number(transferenciaPagoMultiple) || 0);
-  const restantePorDistribuir = montoPagoMultipleTotal - totalAsignadoPago;
+  const dineroPagoMultiple = (Number(efectivoPagoMultiple) || 0) + (Number(transferenciaPagoMultiple) || 0);
+  // El saldo a favor solo cubre lo que el dinero no alcanza a pagar.
+  const favorPagoMultiple = usarFavorMultiple
+    ? favorParaCompletar(
+        saldoFavorDisponible,
+        dineroPagoMultiple,
+        notasPendientesPago.map((n) => ({ asignado: Number(asignacionesPago[n.id]) || 0, saldo: n.saldoPendiente }))
+      )
+    : 0;
+  const restantePorDistribuir = Math.round((dineroPagoMultiple + favorPagoMultiple - totalAsignadoPago) * 100) / 100;
 
   async function handlePagoMultiple(e: React.FormEvent) {
     e.preventDefault();
@@ -304,12 +317,13 @@ export function AdminCartera({ onCerrar, vencida = false, esAdmin = false }: Pro
     }
 
     const pagos = [
+      { monto: favorPagoMultiple, metodoPago: 'saldo_favor' },
       { monto: Number(efectivoPagoMultiple) || 0, metodoPago: 'efectivo' },
       { monto: Number(transferenciaPagoMultiple) || 0, metodoPago: 'transferencia' },
     ].filter((p) => p.monto > 0);
 
     if (pagos.length === 0) {
-      setMensaje('Captura un monto mayor a cero en efectivo o transferencia.');
+      setMensaje('Captura un monto en efectivo o transferencia, o usa el saldo a favor.');
       return;
     }
     if (Number(transferenciaPagoMultiple) > 0 && !fotoComprobantePagoMultiple) {
@@ -975,6 +989,17 @@ export function AdminCartera({ onCerrar, vencida = false, esAdmin = false }: Pro
                   </label>
                 )}
 
+                {saldoFavorDisponible > 0 && (
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <input
+                      type="checkbox"
+                      checked={usarFavorMultiple}
+                      onChange={(e) => setUsarFavorMultiple(e.target.checked)}
+                    />
+                    Usar saldo a favor (tiene {formatoMoneda(saldoFavorDisponible)})
+                  </label>
+                )}
+
                 <p className="t-tenue-13-m0">
                   Marca las notas que se pagan con este importe — cada una se rellena con su saldo, pero puedes cambiarlo.
                 </p>
@@ -1014,6 +1039,13 @@ export function AdminCartera({ onCerrar, vencida = false, esAdmin = false }: Pro
                   })}
                 </div>
 
+                {favorPagoMultiple > 0 && (
+                  <div className="fila-entre-centro">
+                    <span>Con saldo a favor</span>
+                    <span style={{ color: 'var(--exito)', fontWeight: 700 }}>{formatoMoneda(favorPagoMultiple)}</span>
+                  </div>
+                )}
+
                 <div
                   style={{
                     display: 'flex',
@@ -1031,7 +1063,7 @@ export function AdminCartera({ onCerrar, vencida = false, esAdmin = false }: Pro
                 </div>
                 {restantePorDistribuir < 0 && (
                   <p style={{ fontSize: 12, color: 'var(--peligro)', margin: 0 }}>
-                    Asignaste más de lo que dice el importe del pago recibido (efectivo + transferencia).
+                    Asignaste más de lo que dice el importe del pago recibido (efectivo + transferencia{usarFavorMultiple ? ' + saldo a favor' : ''}).
                   </p>
                 )}
                 {restantePorDistribuir > 0 && (
