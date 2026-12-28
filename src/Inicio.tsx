@@ -106,6 +106,7 @@ interface Props {
   onVerInventario: () => void;
   onVerCartera: () => void;
   onVerPendientes: () => void;
+  onNuevoPendiente: () => void;
   onVerSinSincronizar: () => void;
   ventasPendientesCount: number;
   onVerLlamadasHoy: () => void;
@@ -240,6 +241,7 @@ export function Inicio(props: Props) {
   const botones: { clave: string; icono: NombreIcono; titulo: string; onClick: () => void; principal?: boolean }[] = [
     { clave: 'venta', icono: 'ventas', titulo: 'Crear venta', onClick: props.onNuevaVenta, principal: true },
     ...(props.puede.pedidos ? [{ clave: 'pedido', icono: 'calendario' as NombreIcono, titulo: 'Crear pedido', onClick: props.onNuevoPedido }] : []),
+    { clave: 'pendiente', icono: 'tarea', titulo: 'Nuevo pendiente', onClick: props.onNuevoPendiente },
     ...(props.puede.compra ? [{ clave: 'compra', icono: 'bolsa' as NombreIcono, titulo: 'Agregar compra', onClick: props.onAgregarCompra }] : []),
     ...(props.puede.pagoFactura ? [{ clave: 'pagoFactura', icono: 'tarjeta' as NombreIcono, titulo: 'Registrar pago a factura', onClick: props.onPagarFactura }] : []),
     ...(props.puede.gastos ? [{ clave: 'gasto', icono: 'recibo' as NombreIcono, titulo: 'Agregar gasto', onClick: props.onAgregarGasto }] : []),

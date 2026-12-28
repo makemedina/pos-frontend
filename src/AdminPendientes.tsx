@@ -15,6 +15,7 @@ import { formatearDia } from './formato';
 
 interface Props {
   onCerrar: () => void;
+  abrirNuevo?: boolean; // llega con el formulario ya abierto
 }
 
 const CARD = { border: 'none', boxShadow: 'var(--sombra-tarjeta)', padding: '0.75rem', borderRadius: 14 };
@@ -25,14 +26,14 @@ function diaDelPendiente(fecha: string) {
   return fecha.slice(0, 10);
 }
 
-export function AdminPendientes({ onCerrar }: Props) {
+export function AdminPendientes({ onCerrar, abrirNuevo = false }: Props) {
   const [pendientes, setPendientes] = useState<Pendiente[]>([]);
   const [cargando, setCargando] = useState(true);
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [guardandoId, setGuardandoId] = useState<string | null>(null);
   const [mostrarCompletados, setMostrarCompletados] = useState(false);
 
-  const [formAbierto, setFormAbierto] = useState(false);
+  const [formAbierto, setFormAbierto] = useState(abrirNuevo);
   // Si hay un id aqui, el formulario edita ese pendiente en vez de crear uno nuevo.
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [concepto, setConcepto] = useState('');

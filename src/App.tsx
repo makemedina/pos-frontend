@@ -928,8 +928,11 @@ export default function App() {
 
   // Pendientes se abre desde Inicio o desde Clientes; al cerrar regresa ahi.
   const [regresoPendientes, setRegresoPendientes] = useState<Pantalla>('inicio');
-  function verPendientes(desde: Pantalla) {
+  // `nuevo`: abre directo el formulario (botón "Nuevo pendiente" de Inicio).
+  const [abrirPendienteNuevo, setAbrirPendienteNuevo] = useState(false);
+  function verPendientes(desde: Pantalla, nuevo = false) {
     setRegresoPendientes(desde);
+    setAbrirPendienteNuevo(nuevo);
     abrirPantalla('pendientes');
   }
 
@@ -1246,7 +1249,7 @@ export default function App() {
       return <AdminAutorizaciones onCerrar={volverAlInicio} onCambio={setAutorizacionesPendientes} />;
     }
     if (pantallaActiva === 'pendientes') {
-      return <AdminPendientes onCerrar={() => abrirPantalla(regresoPendientes)} />;
+      return <AdminPendientes abrirNuevo={abrirPendienteNuevo} onCerrar={() => abrirPantalla(regresoPendientes)} />;
     }
     if (pantallaActiva === 'movimientosInventario') {
       return <AdminMovimientosInventario onCerrar={() => abrirPantalla('inventarioMenu')} />;
@@ -1443,6 +1446,7 @@ export default function App() {
         onVerInventario={() => abrirPantalla('productos')}
         onVerCartera={() => abrirPantalla('cartera')}
         onVerPendientes={() => verPendientes('inicio')}
+        onNuevoPendiente={() => verPendientes('inicio', true)}
         onVerSinSincronizar={() => abrirPantalla('ventasOffline')}
         ventasPendientesCount={ventasPendientesCount}
         onVerLlamadasHoy={() => abrirPantalla('llamadasHoy')}
