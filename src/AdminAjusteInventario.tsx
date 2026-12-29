@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Palomita } from './Palomita';
-import { formatoMoneda, formatoFecha, formatoKg, redondearKg } from './formato';
+import { formatoMoneda, formatoFecha, formatoKg, formatoKgStock, esFraccionKg, cantidadDeAjuste } from './formato';
 import {
   buscarVariantes,
   obtenerLotesDeVariante,
@@ -53,11 +53,12 @@ export function AdminAjusteInventario({ onCerrar, varianteInicial }: Props) {
   }, []);
 
   const esSalida = tipo === 'merma' || tipo === 'correccion_negativa';
-  const excedeDisponible = !!loteElegido && esSalida && redondearKg(cantidad) > redondearKg(loteElegido.cantidadDisponible);
+  const cantidadAjuste = loteElegido ? cantidadDeAjuste(cantidad, loteElegido.cantidadDisponible, esSalida) : 0;
+  const excedeDisponible = !!loteElegido && esSalida && cantidadAjuste > loteElegido.cantidadDisponible;
 
   const impactoEstimado =
-    loteElegido && cantidad > 0
-      ? (tipo === 'correccion_positiva' ? 1 : -1) * redondearKg(cantidad) * loteElegido.costoUnitario
+    loteElegido && cantidadAjuste > 0
+      ? (tipo === 'correccion_positiva' ? 1 : -1) * cantidadAjuste * loteElegido.costoUnitario
       : 0;
 
   async function buscar(valor: string) {
@@ -84,14 +85,24 @@ export function AdminAjusteInventario({ onCerrar, varianteInicial }: Props) {
     setLoteElegido(null);
   }
 
+  // Deja el ajuste listo para quitar la fraccion exacta que le queda al lote;
+  // solo falta confirmarlo con "Registrar ajuste".
+  function prepararQuitarFraccion(l: LoteInventario) {
+    setError(null);
+    setLoteElegido(l);
+    setTipo('correccion_negativa');
+    setCantidad(l.cantidadDisponible);
+    setMotivo('Fracción sobrante del lote');
+  }
+
   async function confirmar() {
     setError(null);
-    if (!loteElegido || cantidad <= 0 || !motivo.trim()) {
+    if (!loteElegido || cantidadAjuste <= 0 || !motivo.trim()) {
       setError('Completa el lote, la cantidad y el motivo.');
       return;
     }
     if (excedeDisponible) {
-      setError(`No puedes dar de baja mas de lo disponible (${formatoKg(loteElegido.cantidadDisponible)} kg).`);
+      setError(`No puedes dar de baja mas de lo disponible (${formatoKgStock(loteElegido.cantidadDisponible)} kg).`);
       return;
     }
 
@@ -100,7 +111,7 @@ export function AdminAjusteInventario({ onCerrar, varianteInicial }: Props) {
       await registrarAjusteInventario({
         loteId: loteElegido.id,
         tipo,
-        cantidad: redondearKg(cantidad),
+        cantidad: cantidadAjuste,
         motivo: motivo.trim(),
       });
       setMensaje('Ajuste registrado correctamente.');
@@ -180,8 +191,19 @@ export function AdminAjusteInventario({ onCerrar, varianteInicial }: Props) {
                   <div>
                     <p className="item-nombre">{formatoFecha(new Date(l.fechaIngreso))}</p>
                     <p className="item-detalle">
-                      Costo {formatoMoneda(l.costoUnitario)}/kg · Disponible {formatoKg(l.cantidadDisponible)} kg de {formatoKg(l.cantidadInicial)} kg
+                      Costo {formatoMoneda(l.costoUnitario)}/kg · Disponible {formatoKgStock(l.cantidadDisponible)} kg de {formatoKg(l.cantidadInicial)} kg
                     </p>
+                    {esFraccionKg(l.cantidadDisponible) && (
+                      <button
+                        style={{ marginTop: 6, padding: '4px 10px', fontSize: 13 }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          prepararQuitarFraccion(l);
+                        }}
+                      >
+                        Quitar fracción de {formatoKgStock(l.cantidadDisponible)} kg
+                      </button>
+                    )}
                   </div>
                   {loteElegido?.id === l.id && <span style={{ color: 'var(--exito)' }}><Palomita key={l.id} /></span>}
                 </div>
@@ -202,13 +224,13 @@ export function AdminAjusteInventario({ onCerrar, varianteInicial }: Props) {
             <label className="etiqueta">Cantidad (kg)</label>
             <input
               type="number"
-              step="0.01"
+              step="any"
               value={cantidad || ''}
               onChange={(e) => setCantidad(Number(e.target.value))}
             />
             {excedeDisponible && (
               <div className="aviso-alerta">
-                Ese lote solo tiene {formatoKg(loteElegido.cantidadDisponible)} kg disponibles.
+                Ese lote solo tiene {formatoKgStock(loteElegido.cantidadDisponible)} kg disponibles.
               </div>
             )}
 
@@ -219,7 +241,7 @@ export function AdminAjusteInventario({ onCerrar, varianteInicial }: Props) {
               onChange={(e) => setMotivo(e.target.value)}
             />
 
-            {cantidad > 0 && (
+            {cantidadAjuste > 0 && (
               <div className="linea-resumen">
                 <span>Impacto estimado en utilidad</span>
                 <strong className={impactoEstimado < 0 ? 'texto-alerta' : ''}>

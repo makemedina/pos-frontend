@@ -105,6 +105,32 @@ export function formatoKg(cantidad: number | null | undefined): string {
   return redondearKg(numero).toString();
 }
 
+// La base guarda gramos (3 decimales), asi que un lote puede quedar con una
+// fraccion menor a 0.01 kg que a 2 decimales se veria como "0 kg" (o como
+// 0.01, que es mas de lo que hay) aunque siga contando como stock.
+const aGramos = (n: number) => Math.round((Number.isFinite(n) ? n : 0) * 1000);
+
+export function esFraccionKg(cantidad: number): boolean {
+  const gramos = aGramos(cantidad);
+  return gramos > 0 && gramos < 10;
+}
+
+// Igual que formatoKg, pero una fraccion se muestra con sus gramos
+// (0.004 -> "0.004") en vez de "0". Para existencias y movimientos.
+export function formatoKgStock(cantidad: number | null | undefined): string {
+  const numero = typeof cantidad === 'number' ? cantidad : 0;
+  return esFraccionKg(Math.abs(numero)) ? String(aGramos(numero) / 1000) : formatoKg(numero);
+}
+
+// Cantidad que se manda al servidor en un ajuste de inventario. Al dar de
+// baja todo lo que se ve del lote (12.34 de 12.344) se manda lo exacto, para
+// no dejar una fraccion; y una fraccion capturada no se redondea a 0.
+export function cantidadDeAjuste(cantidad: number, disponible: number, esSalida: boolean): number {
+  if (aGramos(cantidad) <= 0) return 0;
+  if (esSalida && redondearKg(cantidad) > 0 && redondearKg(cantidad) === redondearKg(disponible)) return disponible;
+  return esFraccionKg(cantidad) ? aGramos(cantidad) / 1000 : redondearKg(cantidad);
+}
+
 // El backend guarda "saldo_favor" tal cual (es el valor que espera la
 // logica de pagos) -- esto solo lo traduce a texto legible dondequiera
 // que se muestre un metodo de pago en pantalla o en un recibo.

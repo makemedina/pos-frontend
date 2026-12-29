@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { formatoMoneda, formatoKg, formatoFechaHora } from './formato';
+import { formatoMoneda, formatoKgStock, formatoFechaHora } from './formato';
 import { obtenerAjuste, type AjusteDetalle } from './api';
 
 interface Props {
@@ -45,7 +45,7 @@ export function AjusteDetalleModal({ ajusteId, onCerrar }: Props) {
 
             <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--ios-separator)', paddingTop: 8 }}>
               <span>Cantidad</span>
-              <strong>{formatoKg(ajuste.cantidad)} kg</strong>
+              <strong>{formatoKgStock(ajuste.cantidad)} kg</strong>
             </div>
             <div className="fila-entre">
               <span>Impacto en utilidad</span>

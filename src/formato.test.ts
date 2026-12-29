@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { formatoDia, formatoFecha, formatoFechaHora, formatoHora, haceDias, nombreDia } from './formato';
+import { formatoKgStock, esFraccionKg, cantidadDeAjuste, formatoDia, formatoFecha, formatoFechaHora, formatoHora, haceDias, nombreDia } from './formato';
 import { establecerZonaHoraria } from './zonaHoraria';
 
 // Gasto del 18/12 guardado por el servidor de Culiacan (medianoche UTC-7).
@@ -37,5 +37,31 @@ describe('fechas en la zona de la sucursal', () => {
     expect(haceDias('2026-12-18T07:00:00Z')).toBe('hoy');
     expect(haceDias('2026-12-17T20:00:00Z')).toBe('hace 1 día');
     expect(haceDias('2026-12-15T20:00:00Z')).toBe('hace 3 días');
+  });
+});
+
+describe('fracciones de kilo en el inventario', () => {
+  it('muestra los gramos que a 2 decimales se verian como 0', () => {
+    expect(formatoKgStock(0.004)).toBe('0.004');
+    expect(formatoKgStock(-0.004)).toBe('-0.004');
+    expect(formatoKgStock(0)).toBe('0');
+    expect(formatoKgStock(12.344)).toBe('12.34');
+    expect(esFraccionKg(0.009)).toBe(true);
+    expect(esFraccionKg(0.01)).toBe(false);
+    expect(esFraccionKg(0)).toBe(false);
+  });
+
+  it('el ajuste manda la fraccion exacta en vez de 0', () => {
+    expect(cantidadDeAjuste(0.004, 0.004, true)).toBe(0.004);
+    expect(cantidadDeAjuste(0.005, 0.005, true)).toBe(0.005);
+    expect(cantidadDeAjuste(0.01, 0.005, true)).toBe(0.005);
+  });
+
+  it('dar de baja todo lo visible no deja una fraccion', () => {
+    expect(cantidadDeAjuste(12.34, 12.344, true)).toBe(12.344);
+    expect(cantidadDeAjuste(12.35, 12.346, true)).toBe(12.346);
+    expect(cantidadDeAjuste(5, 12.344, true)).toBe(5);
+    expect(cantidadDeAjuste(12.34, 12.344, false)).toBe(12.34);
+    expect(cantidadDeAjuste(0, 0.004, true)).toBe(0);
   });
 });

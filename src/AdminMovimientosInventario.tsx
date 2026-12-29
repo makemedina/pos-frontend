@@ -1,7 +1,7 @@
 import { coincideBusqueda } from './busqueda';
 import { Icono } from './iconos';
 import { useEffect, useState } from 'react';
-import { formatoMoneda, formatoKg, formatoFecha, formatoFechaHora, redondearKg, formatoHora } from './formato';
+import { formatoMoneda, formatoKg, formatoKgStock, formatoFecha, formatoFechaHora, redondearKg, formatoHora } from './formato';
 import {
   obtenerMovimientosInventario,
   buscarProductos,
@@ -261,7 +261,7 @@ export function AdminMovimientosInventario({ onCerrar }: Props) {
                     </div>
                     <div className="t-der">
                       <div style={{ fontWeight: 700, color: m.cantidad >= 0 ? 'var(--exito)' : 'var(--peligro)' }}>
-                        {m.cantidad >= 0 ? '+' : ''}{formatoKg(m.cantidad)} kg
+                        {m.cantidad >= 0 ? '+' : ''}{formatoKgStock(m.cantidad)} kg
                       </div>
                       <div className="t-tenue-12">{formatoMoneda(m.valor)}</div>
                     </div>

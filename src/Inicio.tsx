@@ -1,5 +1,5 @@
 import { Icono, type NombreIcono } from './iconos';
-import { formatoMoneda, formatoKg, formatearDia, formatoFecha } from './formato';
+import { formatoMoneda, formatoKgStock, formatearDia, formatoFecha } from './formato';
 import type {
   LlamadaHoy,
   ProspectoResumen,
@@ -252,7 +252,7 @@ export function Inicio(props: Props) {
         clave: l.id,
         principal: `${l.producto} · ${l.marca}`,
         secundario: `${l.proveedor} · entró el ${formatoFecha(l.fechaIngreso)}`,
-        derecha: `${l.diasEnStock} días · ${formatoKg(l.cantidadDisponible)} kg`,
+        derecha: `${l.diasEnStock} días · ${formatoKgStock(l.cantidadDisponible)} kg`,
       })),
     });
   }

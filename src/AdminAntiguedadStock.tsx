@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { formatoMoneda, formatoKg, formatoFecha } from './formato';
+import { formatoMoneda, formatoKgStock, formatoFecha } from './formato';
 import { obtenerAntiguedadStock, type LoteAntiguo } from './api';
 
 interface Props {
@@ -89,7 +89,7 @@ export function AdminAntiguedadStock({ onCerrar }: Props) {
                       Proveedor: {l.proveedor} · Ingresó {formatoFecha(new Date(l.fechaIngreso))}
                     </div>
                     <div className="fs-13">
-                      {formatoKg(l.cantidadDisponible)} kg a {formatoMoneda(l.costoUnitario)}/kg
+                      {formatoKgStock(l.cantidadDisponible)} kg a {formatoMoneda(l.costoUnitario)}/kg
                     </div>
                   </div>
                   <div className="t-der">

@@ -5,7 +5,7 @@ import { renglonRequiereAutorizacion } from './cobrarVenta';
 import { useBajoCosto } from './bajoCosto';
 import { Checkout } from './Checkout';
 import type { ItemCarrito } from './Carrito';
-import { formatoFecha, formatoKg, formatoMoneda, redondearKg } from './formato';
+import { formatoFecha, formatoKg, formatoKgStock, formatoMoneda, redondearKg } from './formato';
 import { precioSugerido, type UltimosPrecios } from './pedidoRenglones';
 import { SeleccionarClienteVenta } from './SeleccionarClienteVenta';
 import { disponibleRestante, kilosEnNota, subtotalRenglon, totalRenglones, validarRenglon } from './ventaRenglones';
@@ -358,7 +358,7 @@ function CapturaVenta({ habilitado, catalogo, cargandoCatalogo, ultimosPrecios, 
 
       {elegido && (
         <p className="venta1-nota">
-          {disponible > 0 ? `${formatoKg(disponible)} kg disponibles` : 'Sin existencia disponible'}
+          {disponible > 0 ? `${formatoKgStock(disponible)} kg disponibles` : 'Sin existencia disponible'}
           {kilosEnNota(carrito, elegido.id) > 0 && ` (ya tienes ${formatoKg(kilosEnNota(carrito, elegido.id))} kg en la nota)`}
           {ultimo && (
             <>

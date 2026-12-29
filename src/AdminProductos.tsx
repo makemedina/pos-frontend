@@ -1,7 +1,7 @@
 import { coincideBusqueda } from './busqueda';
 import { Icono } from './iconos';
 import { useEffect, useState } from 'react';
-import { formatoMoneda, formatoKg, formatoFecha, formatoFechaHora } from './formato';
+import { formatoMoneda, formatoKg, formatoKgStock, esFraccionKg, formatoFecha, formatoFechaHora } from './formato';
 import {
   obtenerProductosGestion,
   obtenerHistorialVariante,
@@ -228,12 +228,15 @@ export function AdminProductos({ onCerrar, onIrAjusteGeneral, onRegistrarAjuste,
                       {p.pocoStock && <span style={{ color: 'var(--peligro)', fontSize: 12 }}> · poco stock</span>}
                       {p.lotes.map((l, i) => (
                         <div key={i} className="t-tenue-12">
-                          {formatoKg(l.cantidadDisponible)} kg a {formatoMoneda(l.costoUnitario)}/kg
+                          {formatoKgStock(l.cantidadDisponible)} kg a {formatoMoneda(l.costoUnitario)}/kg
+                          {esFraccionKg(l.cantidadDisponible) && (
+                            <span style={{ color: 'var(--peligro)' }}> · fracción, lote del {formatoFecha(new Date(l.fechaIngreso))}</span>
+                          )}
                         </div>
                       ))}
                     </div>
                     <div style={{ textAlign: 'right', flexShrink: 0, marginLeft: 8 }}>
-                      <div style={{ fontWeight: 700 }}>{formatoKg(p.stockDisponible)} kg</div>
+                      <div style={{ fontWeight: 700 }}>{formatoKgStock(p.stockDisponible)} kg</div>
                       {/* Costo total del inventario de esta ficha: cada lote
                           a su propio costo (kg disponibles x costo/kg). */}
                       {p.lotes.length > 0 && (
@@ -300,14 +303,15 @@ export function AdminProductos({ onCerrar, onIrAjusteGeneral, onRegistrarAjuste,
                     </button>
                   </div>
                 )}
-                <div>Stock disponible: <strong>{formatoKg(productoElegido.stockDisponible)} kg</strong></div>
+                <div>Stock disponible: <strong>{formatoKgStock(productoElegido.stockDisponible)} kg</strong></div>
                 <div className="t-tenue-13">Precio de venta: {formatoMoneda(productoElegido.precioVenta)}/kg</div>
                 {productoElegido.lotes.length > 0 && (
                   <div style={{ marginTop: 4 }}>
                     <div className="t-tenue-13">Lotes en stock (costo de compra):</div>
                     {productoElegido.lotes.map((l, i) => (
                       <div key={i} className="t-tenue-13">
-                        {formatoKg(l.cantidadDisponible)} kg a {formatoMoneda(l.costoUnitario)}/kg · ingresó {formatoFecha(new Date(l.fechaIngreso))}
+                        {formatoKgStock(l.cantidadDisponible)} kg a {formatoMoneda(l.costoUnitario)}/kg · ingresó {formatoFecha(new Date(l.fechaIngreso))}
+                        {esFraccionKg(l.cantidadDisponible) && <strong style={{ color: 'var(--peligro)' }}> · fracción</strong>}
                       </div>
                     ))}
                   </div>
@@ -352,7 +356,7 @@ export function AdminProductos({ onCerrar, onIrAjusteGeneral, onRegistrarAjuste,
                       </div>
                       <div className="t-der">
                         <div style={{ fontWeight: 700, color: m.cantidad >= 0 ? 'var(--exito)' : 'var(--peligro)' }}>
-                          {m.cantidad >= 0 ? '+' : ''}{formatoKg(m.cantidad)} kg
+                          {m.cantidad >= 0 ? '+' : ''}{formatoKgStock(m.cantidad)} kg
                         </div>
                         {clickeable && <div style={{ fontSize: 11, color: 'var(--acento)' }}>Ver detalle →</div>}
                       </div>
